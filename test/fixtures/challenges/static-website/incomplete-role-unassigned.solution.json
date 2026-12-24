@@ -1,0 +1,53 @@
+{
+  "schemaVersion": 1,
+  "packs": ["core", "aws"],
+  "components": [
+    {
+      "id": "visitors",
+      "type": "core.internet",
+      "label": "Visitors"
+    },
+    {
+      "id": "site-cdn",
+      "type": "aws.cloudfront",
+      "label": "Site CDN",
+      "properties": {
+        "origins": [
+          {
+            "path": "/*",
+            "target": "site-files"
+          }
+        ]
+      }
+    },
+    {
+      "id": "site-files",
+      "type": "aws.s3",
+      "label": "Site files",
+      "properties": {
+        "publicAccess": false
+      }
+    }
+  ],
+  "intents": [
+    {
+      "id": "visitors-to-site-cdn",
+      "from": "visitors",
+      "to": "site-cdn",
+      "action": "read"
+    },
+    {
+      "id": "site-cdn-to-site-files",
+      "from": "site-cdn",
+      "to": "site-files",
+      "action": "read"
+    }
+  ],
+  "meta": {
+    "note": "No component has the site content role yet, so the solution is not evaluated.",
+    "expected": {
+      "status": "incomplete",
+      "unassignedRoles": ["site-content"]
+    }
+  }
+}

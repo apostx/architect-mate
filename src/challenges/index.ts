@@ -1,9 +1,10 @@
 import type { Registry } from "solution-validator";
 import { type Challenge, parseChallenge } from "./challenge";
 import serverlessOrdersApi from "./serverless-orders-api.json";
+import staticWebsite from "./static-website.json";
 
 /** The challenge files that ship with the game, in play order. */
-export const CHALLENGE_FILES: readonly unknown[] = [serverlessOrdersApi];
+export const CHALLENGE_FILES: readonly unknown[] = [serverlessOrdersApi, staticWebsite];
 
 /**
  * Parses the bundled challenges. They are validated in tests, so an invalid one is a programming

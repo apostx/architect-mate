@@ -1,0 +1,58 @@
+{
+  "schemaVersion": 1,
+  "packs": ["core", "aws"],
+  "components": [
+    {
+      "id": "visitors",
+      "type": "core.internet",
+      "label": "Visitors"
+    },
+    {
+      "id": "site-api",
+      "type": "aws.api-gateway",
+      "label": "Site API",
+      "properties": {
+        "routes": [
+          {
+            "path": "/",
+            "target": "site-files"
+          }
+        ]
+      }
+    },
+    {
+      "id": "site-files",
+      "type": "aws.s3",
+      "label": "Site files",
+      "roles": ["site-content"],
+      "properties": {
+        "publicAccess": false
+      }
+    }
+  ],
+  "intents": [
+    {
+      "id": "visitors-to-site-api",
+      "from": "visitors",
+      "to": "site-api",
+      "action": "invoke"
+    },
+    {
+      "id": "site-api-to-site-files",
+      "from": "site-api",
+      "to": "site-files",
+      "action": "read"
+    }
+  ],
+  "meta": {
+    "note": "An API Gateway serves the files from the bucket: it works, but not through a CDN.",
+    "expected": {
+      "status": "evaluated",
+      "verdict": "fail",
+      "requirements": {
+        "load-site": "fail",
+        "private-bucket": "pass"
+      }
+    }
+  }
+}

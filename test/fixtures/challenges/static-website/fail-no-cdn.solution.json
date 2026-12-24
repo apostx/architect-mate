@@ -1,0 +1,40 @@
+{
+  "schemaVersion": 1,
+  "packs": ["core", "aws"],
+  "components": [
+    {
+      "id": "visitors",
+      "type": "core.internet",
+      "label": "Visitors"
+    },
+    {
+      "id": "site-files",
+      "type": "aws.s3",
+      "label": "Site files",
+      "roles": ["site-content"],
+      "properties": {
+        "publicAccess": true
+      }
+    }
+  ],
+  "intents": [
+    {
+      "id": "visitors-to-site-files",
+      "from": "visitors",
+      "to": "site-files",
+      "action": "read",
+      "port": "https"
+    }
+  ],
+  "meta": {
+    "note": "Visitors read a public bucket directly: no CDN, and the bucket is public.",
+    "expected": {
+      "status": "evaluated",
+      "verdict": "fail",
+      "requirements": {
+        "load-site": "fail",
+        "private-bucket": "fail"
+      }
+    }
+  }
+}

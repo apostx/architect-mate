@@ -1,0 +1,58 @@
+{
+  "schemaVersion": 1,
+  "packs": ["core", "aws"],
+  "components": [
+    {
+      "id": "visitors",
+      "type": "core.internet",
+      "label": "Visitors"
+    },
+    {
+      "id": "site-cdn",
+      "type": "aws.cloudfront",
+      "label": "Site CDN",
+      "properties": {
+        "origins": [
+          {
+            "path": "/*",
+            "target": "site-files"
+          }
+        ]
+      }
+    },
+    {
+      "id": "site-files",
+      "type": "aws.s3",
+      "label": "Site files",
+      "roles": ["site-content"],
+      "properties": {
+        "publicAccess": false
+      }
+    }
+  ],
+  "intents": [
+    {
+      "id": "visitors-to-site-cdn",
+      "from": "visitors",
+      "to": "site-cdn",
+      "action": "read"
+    },
+    {
+      "id": "site-cdn-to-site-files",
+      "from": "site-cdn",
+      "to": "site-files",
+      "action": "write"
+    }
+  ],
+  "meta": {
+    "note": "The distribution's connection to the bucket writes instead of reading.",
+    "expected": {
+      "status": "evaluated",
+      "verdict": "fail",
+      "requirements": {
+        "load-site": "fail",
+        "private-bucket": "pass"
+      }
+    }
+  }
+}
