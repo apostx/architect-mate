@@ -1,0 +1,57 @@
+{
+  "formatVersion": 1,
+  "difficulty": "introductory",
+  "scenario": [
+    "A marketing team publishes a static website: HTML pages, styles and images.",
+    "Visitors around the world should load it quickly, so it must be served through a content delivery network.",
+    "The files are kept in an S3 bucket, and the bucket itself must not be publicly accessible.",
+    "How would you design it?"
+  ],
+  "analysis": { "assumptions": "pack-defaults" },
+  "palette": [
+    { "type": "aws.cloudfront", "properties": ["origins"] },
+    { "type": "aws.s3", "properties": ["publicAccess"] },
+    { "type": "aws.api-gateway", "properties": ["endpoint", "routes"] },
+    { "type": "aws.lambda", "properties": ["permissions"] }
+  ],
+  "task": {
+    "schemaVersion": 1,
+    "id": "static-website",
+    "title": "Static website with a private bucket",
+    "packs": ["core", "aws"],
+    "provided": [
+      {
+        "id": "visitors",
+        "type": "core.internet",
+        "label": "Visitors",
+        "locked": true,
+        "meta": { "position": { "x": 0, "y": 160 } }
+      }
+    ],
+    "roles": [
+      {
+        "id": "site-content",
+        "label": "Site content",
+        "description": "The bucket that holds the website's files."
+      }
+    ],
+    "requirements": [
+      {
+        "id": "load-site",
+        "type": "reachable",
+        "description": "Visitors can load the website through the CDN: a chain of working connections leads from Visitors through a CloudFront distribution to the site content and ends with a read.",
+        "from": { "id": "visitors" },
+        "to": { "role": "site-content" },
+        "via": [{ "type": "aws.cloudfront" }],
+        "action": "read"
+      },
+      {
+        "id": "private-bucket",
+        "type": "not-reachable",
+        "description": "The site content is not directly accessible from the internet.",
+        "from": { "id": "visitors" },
+        "to": { "role": "site-content" }
+      }
+    ]
+  }
+}

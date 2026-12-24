@@ -1,0 +1,58 @@
+{
+  "schemaVersion": 1,
+  "packs": ["core", "aws"],
+  "components": [
+    {
+      "id": "visitors",
+      "type": "core.internet",
+      "label": "Visitors"
+    },
+    {
+      "id": "site-cdn",
+      "type": "aws.cloudfront",
+      "label": "Site CDN",
+      "properties": {
+        "origins": [
+          {
+            "path": "/*",
+            "target": "site-files"
+          }
+        ]
+      }
+    },
+    {
+      "id": "site-files",
+      "type": "aws.s3",
+      "label": "Site files",
+      "roles": ["site-content"],
+      "properties": {
+        "publicAccess": true
+      }
+    }
+  ],
+  "intents": [
+    {
+      "id": "visitors-to-site-cdn",
+      "from": "visitors",
+      "to": "site-cdn",
+      "action": "read"
+    },
+    {
+      "id": "site-cdn-to-site-files",
+      "from": "site-cdn",
+      "to": "site-files",
+      "action": "read"
+    }
+  ],
+  "meta": {
+    "note": "CloudFront serves the files, but the bucket allows public access, so anyone can read it without the CDN.",
+    "expected": {
+      "status": "evaluated",
+      "verdict": "fail",
+      "requirements": {
+        "load-site": "pass",
+        "private-bucket": "fail"
+      }
+    }
+  }
+}
