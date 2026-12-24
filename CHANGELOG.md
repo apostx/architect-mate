@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.4.0](https://github.com/apostx/architect-mate/compare/v0.3.0...v0.4.0) (2026-12-24)
+
+
+### Features
+
+* add guided walkthroughs and a shared glossary to the challenges ([34dc675](https://github.com/apostx/architect-mate/commit/34dc67523bb16479bc0df92de5a3bf9b61b684be))
+* show the guided walkthrough beside a read-only canvas ([f2b6c19](https://github.com/apostx/architect-mate/commit/f2b6c19d836ea477b3ff6cb0cd650c51c51d032a))
+
 ## [0.3.0](https://github.com/apostx/architect-mate/compare/v0.2.0...v0.3.0) (2026-12-24)
 
 
