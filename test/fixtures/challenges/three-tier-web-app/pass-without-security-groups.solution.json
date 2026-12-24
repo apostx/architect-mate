@@ -1,0 +1,114 @@
+{
+  "schemaVersion": 1,
+  "packs": ["core", "aws"],
+  "components": [
+    {
+      "id": "visitors",
+      "type": "core.internet",
+      "label": "Visitors"
+    },
+    {
+      "id": "orders-vpc",
+      "type": "aws.vpc",
+      "label": "Orders VPC"
+    },
+    {
+      "id": "private-subnet",
+      "type": "aws.subnet",
+      "label": "Private subnet",
+      "placement": ["orders-vpc"]
+    },
+    {
+      "id": "app-servers",
+      "type": "aws.autoscaling-group",
+      "label": "App servers",
+      "roles": ["app-tier"],
+      "placement": ["private-subnet"]
+    },
+    {
+      "id": "orders-db",
+      "type": "aws.rds",
+      "label": "Orders DB",
+      "roles": ["database"],
+      "placement": ["private-subnet"]
+    },
+    {
+      "id": "public-subnet",
+      "type": "aws.subnet",
+      "label": "Public subnet",
+      "placement": ["orders-vpc"]
+    },
+    {
+      "id": "internet-gateway",
+      "type": "aws.internet-gateway",
+      "label": "Internet gateway",
+      "properties": {
+        "attachedTo": ["orders-vpc"]
+      }
+    },
+    {
+      "id": "public-subnet-route-table",
+      "type": "aws.route-table",
+      "label": "Public subnet route table",
+      "properties": {
+        "routes": [
+          {
+            "destination": "internet",
+            "gateway": "internet-gateway"
+          }
+        ],
+        "associations": ["public-subnet"]
+      }
+    },
+    {
+      "id": "orders-lb",
+      "type": "aws.alb",
+      "label": "Orders LB",
+      "placement": ["public-subnet"],
+      "properties": {
+        "targets": [
+          {
+            "path": "/*",
+            "target": "app-servers"
+          }
+        ]
+      }
+    }
+  ],
+  "intents": [
+    {
+      "id": "visitors-to-orders-lb",
+      "from": "visitors",
+      "to": "orders-lb",
+      "action": "invoke",
+      "port": "https"
+    },
+    {
+      "id": "orders-lb-to-app-servers",
+      "from": "orders-lb",
+      "to": "app-servers",
+      "action": "invoke",
+      "port": "http"
+    },
+    {
+      "id": "app-servers-to-orders-db",
+      "from": "app-servers",
+      "to": "orders-db",
+      "action": "read",
+      "port": "postgresql"
+    }
+  ],
+  "meta": {
+    "note": "Without any security group the design passes: SolutionValidator treats components without a security group as unfiltered, while AWS would apply the VPC's default group (solution-validator#65). When that is resolved, this fixture fails.",
+    "expected": {
+      "status": "evaluated",
+      "verdict": "pass",
+      "requirements": {
+        "https-lb": "pass",
+        "use-app": "pass",
+        "private-app": "pass",
+        "private-db": "pass"
+      }
+    }
+  }
+}

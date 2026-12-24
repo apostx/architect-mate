@@ -46,6 +46,42 @@
       "term": "Eventual consistency",
       "definition": "After a write, a read may briefly return the old value; all copies agree soon after. DynamoDB reads are eventually consistent unless a strongly consistent read is asked for.",
       "checked": false
+    },
+    {
+      "id": "vpc",
+      "term": "VPC (virtual private cloud)",
+      "definition": "Your own private network in AWS. Components placed in it reach each other through its local routes; traffic to or from the internet needs a gateway and a route."
+    },
+    {
+      "id": "subnet",
+      "term": "Subnet",
+      "definition": "A part of a VPC's network. A public subnet's route table sends internet traffic to an internet gateway; a private subnet has no such route."
+    },
+    {
+      "id": "internet-gateway",
+      "term": "Internet gateway",
+      "definition": "Connects a VPC to the internet, in both directions. A subnet uses it only when its route table sends internet traffic to it, and only components with a public address can be reached through it."
+    },
+    {
+      "id": "route-table",
+      "term": "Route table",
+      "definition": "Says where traffic leaving a subnet goes. Traffic within the VPC always uses the local route; a route for the internet sends the rest to a gateway."
+    },
+    {
+      "id": "security-group",
+      "term": "Security group",
+      "definition": "A stateful firewall attached to a component. It lets traffic in only where a rule allows it, and replies to allowed traffic go back automatically. A rule's peer can be another security group, which stands for everything that group is attached to."
+    },
+    {
+      "id": "load-balancer",
+      "term": "Application load balancer",
+      "definition": "Receives HTTP and HTTPS requests and forwards them to its targets, such as the instances of an Auto Scaling group. Only the load balancer has to face the internet."
+    },
+    {
+      "id": "defense-in-depth",
+      "term": "Defense in depth",
+      "definition": "Several independent layers of protection, so that one mistake does not expose a system: for example a private address, a private subnet and a security group around a database.",
+      "checked": false
     }
   ]
 }

@@ -1,6 +1,6 @@
 # Challenge format
 
-> **Status:** Implemented in Iteration 1 (format version 1); `summary` added in Iteration 2, `walkthrough` in Iteration 4. Delegated to the developer AI ([design.md §15](design.md#15-challenge-file-format--decided-2026-11-12-delegated)); the product owner may ask for changes.
+> **Status:** Implemented in Iteration 1 (format version 1); `summary` added in Iteration 2, `walkthrough` in Iteration 4, network types and `meta.size` in Iteration 5. Delegated to the developer AI ([design.md §15](design.md#15-challenge-file-format--decided-2026-11-12-delegated)); the product owner may ask for changes.
 
 A challenge is one JSON file in `src/challenges/`, listed in `src/challenges/index.ts`. It contains a SolutionValidator task, which the library validates unchanged with `parseTask`, and the game-only content next to it. The game does not repeat what the task already says: the title, the provided components, the roles and the requirements come from the task.
 
@@ -26,14 +26,14 @@ A challenge is one JSON file in `src/challenges/`, listed in `src/challenges/ind
 | `summary` | One or two sentences for the challenge's card in the challenge list. |
 | `scenario` | The story, one paragraph per entry, in the style of an AWS certification exam question. |
 | `analysis` | The options of SolutionValidator's `analyze` for every evaluation: `level` (`logical` or `detailed`) and `assumptions` (`strict` or `pack-defaults`). Challenges use `pack-defaults`, so that settings the player does not touch take the pack's documented defaults, and the challenge stays decidable ([design.md §12](design.md#12-scoring-and-decidability--decided-2026-11-12)). |
-| `palette` | The component types the player may add, in display order, and for each type the properties the player may edit. Every type and property must exist in the loaded packs, and the type's pack must be one the task uses. Other properties stay unset (the pack default applies under `pack-defaults`). |
+| `palette` | The component types the player may add, in display order, and for each type the properties the player may edit. Every type and property must exist in the loaded packs, and the type's pack must be one the task uses. Other properties stay unset (the pack default applies under `pack-defaults`). Network types are edited through their traits, not their listed properties ([design.md §20](design.md#20-network-editing--decided-2026-12-24)): a `zone` type (VPC, subnet) is a frame on the canvas and a `gateway` type a small card, both added from the palette; a `router` type (route table) or a `traffic-filter` type (security group, network ACL) is not on the canvas and not in the palette, and listing it enables the Routes or Security groups section of the inspector. List them with no properties. |
 | `walkthrough` | Optional: the guided walkthrough ([below](#walkthrough)). Both challenges have one. |
 | `task` | A SolutionValidator task (the library's `docs/formats.md`, section "Task", at the installed release tag; see [CLAUDE.md](../CLAUDE.md#solutionvalidator-dependency)). Its `id` is the challenge id and its `title` the challenge title. Requirements need a `description`: it is the text the player reads. |
 
 Game data inside the task and the solution uses the library's free-form `meta`, which the library returns unchanged and never interprets:
 
 - `task.provided[].meta.position` (required): `{ x, y }`, where the provided component starts on the canvas.
-- In the player's solution, `components[].meta.position` keeps where each component is on the canvas. The editor's state is a SolutionValidator solution; there is no separate game model.
+- In the player's solution, `components[].meta.position` keeps where each component is on the canvas, and `meta.size` (`{ width, height }`) the size of each zone's frame. Route tables and security groups are not drawn and have neither. The editor's state is a SolutionValidator solution; there is no separate game model. Placement in zones is the components' `placement`, derived from the drawing: keep the positions and sizes of a walkthrough step consistent with it.
 
 ## Walkthrough
 
@@ -61,7 +61,7 @@ The walkthrough ([design.md §17](design.md#17-guided-solution-walkthrough--deci
 | Field | Meaning |
 |---|---|
 | `problems` | What a solution has to cover, in the player's words: an interpretation of the scenario. `requirements` are the task's requirement ids that check it (together they must cover every requirement), and `step` is the step that deals with it, counted from 1. A problem counts as covered when all its requirements pass. |
-| `steps` | The reference solution, built up. Each `solution` is a complete SolutionValidator solution with the task's provided components and `meta.position` on every component; keep ids and positions stable between steps, because the game derives "New in this step" from the difference to the previous step. `explanation` is one paragraph per entry; `concepts` are glossary ids. |
+| `steps` | The reference solution, built up. Each `solution` is a complete SolutionValidator solution with the task's provided components, `meta.position` on every drawn component and `meta.size` on every zone; keep ids and positions stable between steps, because the game derives "New in this step" from the difference to the previous step. `explanation` is one paragraph per entry; `concepts` are glossary ids. |
 | `mistakes` | Optional typical mistakes, shown after the last step: a `title`, an `explanation` and a `solution` that fails. Take them from the failing fixtures. |
 
 Tests require that every step and mistake is evaluated (complete) with no `undecidable` verdict, that each step meets more requirements than the one before, that the last step passes and that every mistake fails.

@@ -79,13 +79,32 @@ Verification ([fixtures](../test/fixtures/challenges/static-website/)):
 
 ### C3. Three-tier web application
 
-*A company moves its web application to AWS. Visitors reach it through a load balancer; the application servers and the database must not be reachable from the internet.*
+**Implemented in Iteration 5** ([`src/challenges/three-tier-web-app.json`](../src/challenges/three-tier-web-app.json)), verified against SolutionValidator 0.22.0 on 2026-12-24, in the reduced form of [design.md §20](design.md#20-network-editing--decided-2026-12-24).
 
-- `reachable`: users → the database (role) through the load balancer and the application tier.
-- `not-reachable`: users → the application servers (role) and → the database (role) directly.
-- `uses`: `aws.alb`.
+*A growing online shop moves its web application to AWS. The application runs on a group of EC2 instances, and the orders are kept in a PostgreSQL database on RDS. Customers use the shop over HTTPS. Their requests must go through a load balancer, which forwards them to the application servers; the servers use the database. Neither the application servers nor the database may be reachable from the internet.*
 
-**Checked against 0.22.0 on 2026-12-24.** A reference design passes, and placement and routing mistakes fail: no internet gateway or no route to it, the load balancer in a private subnet, the load balancer targeting the database, a security group that does not allow the load balancer. Two library gaps limit it. With [#64](https://github.com/apostx/solution-validator/issues/64), a public endpoint whose security group opens only its port looks private. With [#65](https://github.com/apostx/solution-validator/issues/65), a design without security groups passes. Until they are fixed, C3 can only keep the endpoints private (the setting is not in the palette) and leave security groups optional.
+Palette: VPC, subnet, internet gateway, route table and security group (no properties: they are edited through the zones' and cards' network sections), an Application Load Balancer (scheme, targets), an Auto Scaling group and an RDS database (no properties). Provided: Visitors (`core.internet`, locked). Roles: `app-tier`, `database`. Analysis: logical level, `pack-defaults`. Difficulty: intermediate.
+
+| Requirement | SolutionValidator check |
+|---|---|
+| `https-lb` | `reachable` from Visitors to a type `aws.alb`, `port` https |
+| `use-app` | `reachable` from Visitors to the `database` role, `via` an `aws.alb`, then the `app-tier` role |
+| `private-app` | `not-reachable` from Visitors to the `app-tier` role |
+| `private-db` | `not-reachable` from Visitors to the `database` role |
+
+Verification ([fixtures](../test/fixtures/challenges/three-tier-web-app/)):
+
+- Pass: the reference (the load balancer in a public subnet with a route to the internet gateway, the servers and the database in a private subnet, security groups that let each tier in only from the one in front), and the same without security groups (a tripwire for [#65](https://github.com/apostx/solution-validator/issues/65): it fails once the library models the VPC's default group).
+- Fail: the load balancer in the private subnet; no route to the internet gateway; the gateway not attached to the VPC; an internal load balancer; visitors over HTTP; the servers' security group expecting HTTPS from the load balancer; no load balancer target; the database's security group open to the internet instead of the servers.
+- Incomplete: the database role is not assigned.
+- Every requirement and every connection is decidable. The editor asks for the port of every connection to the load balancer, so its security group's port rules can be checked.
+
+The walkthrough has three steps (a private subnet with the servers and the database; a public subnet, the internet gateway, a route table and the load balancer; the target and the security groups) and four typical mistakes. It says that a design without security groups also passes, and why.
+
+Limits, until the library issues are resolved:
+
+- [#64](https://github.com/apostx/solution-validator/issues/64): a public endpoint whose security group opens only its port looks private to `not-reachable`, so the endpoint setting of the servers and the database is not in the palette; they stay private by the pack's default.
+- [#65](https://github.com/apostx/solution-validator/issues/65): a design without security groups passes, so the challenge cannot require them. Added groups are checked.
 
 ### C4. Highly available web tier
 

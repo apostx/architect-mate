@@ -1,0 +1,157 @@
+{
+  "schemaVersion": 1,
+  "packs": ["core", "aws"],
+  "components": [
+    {
+      "id": "visitors",
+      "type": "core.internet",
+      "label": "Visitors"
+    },
+    {
+      "id": "orders-vpc",
+      "type": "aws.vpc",
+      "label": "Orders VPC"
+    },
+    {
+      "id": "private-subnet",
+      "type": "aws.subnet",
+      "label": "Private subnet",
+      "placement": ["orders-vpc"]
+    },
+    {
+      "id": "app-servers",
+      "type": "aws.autoscaling-group",
+      "label": "App servers",
+      "roles": ["app-tier"],
+      "placement": ["private-subnet"]
+    },
+    {
+      "id": "orders-db",
+      "type": "aws.rds",
+      "label": "Orders DB",
+      "roles": ["database"],
+      "placement": ["private-subnet"]
+    },
+    {
+      "id": "public-subnet",
+      "type": "aws.subnet",
+      "label": "Public subnet",
+      "placement": ["orders-vpc"]
+    },
+    {
+      "id": "internet-gateway",
+      "type": "aws.internet-gateway",
+      "label": "Internet gateway",
+      "properties": {
+        "attachedTo": ["orders-vpc"]
+      }
+    },
+    {
+      "id": "orders-lb",
+      "type": "aws.alb",
+      "label": "Orders LB",
+      "placement": ["public-subnet"],
+      "properties": {
+        "targets": [
+          {
+            "path": "/*",
+            "target": "app-servers"
+          }
+        ]
+      }
+    },
+    {
+      "id": "orders-lb-security-group",
+      "type": "aws.security-group",
+      "label": "Orders LB security group",
+      "properties": {
+        "attachedTo": ["orders-lb"],
+        "rules": [
+          {
+            "direction": "inbound",
+            "peer": "internet",
+            "ports": ["https"]
+          },
+          {
+            "direction": "outbound",
+            "peer": "any"
+          }
+        ]
+      }
+    },
+    {
+      "id": "app-servers-security-group",
+      "type": "aws.security-group",
+      "label": "App servers security group",
+      "properties": {
+        "attachedTo": ["app-servers"],
+        "rules": [
+          {
+            "direction": "inbound",
+            "peer": "orders-lb-security-group",
+            "ports": ["http"]
+          },
+          {
+            "direction": "outbound",
+            "peer": "any"
+          }
+        ]
+      }
+    },
+    {
+      "id": "orders-db-security-group",
+      "type": "aws.security-group",
+      "label": "Orders DB security group",
+      "properties": {
+        "attachedTo": ["orders-db"],
+        "rules": [
+          {
+            "direction": "inbound",
+            "peer": "app-servers-security-group",
+            "ports": ["postgresql"]
+          },
+          {
+            "direction": "outbound",
+            "peer": "any"
+          }
+        ]
+      }
+    }
+  ],
+  "intents": [
+    {
+      "id": "visitors-to-orders-lb",
+      "from": "visitors",
+      "to": "orders-lb",
+      "action": "invoke",
+      "port": "https"
+    },
+    {
+      "id": "orders-lb-to-app-servers",
+      "from": "orders-lb",
+      "to": "app-servers",
+      "action": "invoke",
+      "port": "http"
+    },
+    {
+      "id": "app-servers-to-orders-db",
+      "from": "app-servers",
+      "to": "orders-db",
+      "action": "read",
+      "port": "postgresql"
+    }
+  ],
+  "meta": {
+    "note": "No route table sends the public subnet's internet traffic to the internet gateway.",
+    "expected": {
+      "status": "evaluated",
+      "verdict": "fail",
+      "requirements": {
+        "https-lb": "fail",
+        "use-app": "fail",
+        "private-app": "pass",
+        "private-db": "pass"
+      }
+    }
+  }
+}

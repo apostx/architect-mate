@@ -1,0 +1,1500 @@
+{
+  "formatVersion": 1,
+  "difficulty": "intermediate",
+  "summary": "A web shop runs on application servers behind a load balancer, with a PostgreSQL database. Design the VPC so that only the load balancer faces the internet.",
+  "scenario": [
+    "A growing online shop moves its web application to AWS. The application runs on a group of EC2 instances, and the orders are kept in a PostgreSQL database on RDS.",
+    "Customers use the shop over HTTPS. Their requests must go through a load balancer, which forwards them to the application servers; the servers use the database.",
+    "Neither the application servers nor the database may be reachable from the internet.",
+    "How would you design the network?"
+  ],
+  "analysis": {
+    "assumptions": "pack-defaults"
+  },
+  "palette": [
+    {
+      "type": "aws.vpc",
+      "properties": []
+    },
+    {
+      "type": "aws.subnet",
+      "properties": []
+    },
+    {
+      "type": "aws.internet-gateway",
+      "properties": []
+    },
+    {
+      "type": "aws.route-table",
+      "properties": []
+    },
+    {
+      "type": "aws.security-group",
+      "properties": []
+    },
+    {
+      "type": "aws.alb",
+      "properties": ["scheme", "targets"]
+    },
+    {
+      "type": "aws.autoscaling-group",
+      "properties": []
+    },
+    {
+      "type": "aws.rds",
+      "properties": []
+    }
+  ],
+  "task": {
+    "schemaVersion": 1,
+    "id": "three-tier-web-app",
+    "title": "Three-tier web application",
+    "packs": ["core", "aws"],
+    "provided": [
+      {
+        "id": "visitors",
+        "type": "core.internet",
+        "label": "Visitors",
+        "locked": true,
+        "meta": {
+          "position": {
+            "x": 0,
+            "y": 330
+          }
+        }
+      }
+    ],
+    "roles": [
+      {
+        "id": "app-tier",
+        "label": "Application servers",
+        "description": "The instances that run the shop's web application."
+      },
+      {
+        "id": "database",
+        "label": "Database",
+        "description": "Where the shop keeps its orders."
+      }
+    ],
+    "requirements": [
+      {
+        "id": "https-lb",
+        "type": "reachable",
+        "description": "Visitors reach a load balancer over HTTPS: a working connection leads from Visitors to an application load balancer and uses HTTPS.",
+        "from": {
+          "id": "visitors"
+        },
+        "to": {
+          "type": "aws.alb"
+        },
+        "port": "https"
+      },
+      {
+        "id": "use-app",
+        "type": "reachable",
+        "description": "Requests reach the database through the load balancer and the application servers: a chain of working connections leads from Visitors through an application load balancer, then the application servers, to the database.",
+        "from": {
+          "id": "visitors"
+        },
+        "to": {
+          "role": "database"
+        },
+        "via": [
+          {
+            "type": "aws.alb"
+          },
+          {
+            "role": "app-tier"
+          }
+        ]
+      },
+      {
+        "id": "private-app",
+        "type": "not-reachable",
+        "description": "The application servers are not directly accessible from the internet.",
+        "from": {
+          "id": "visitors"
+        },
+        "to": {
+          "role": "app-tier"
+        }
+      },
+      {
+        "id": "private-db",
+        "type": "not-reachable",
+        "description": "The database is not directly accessible from the internet.",
+        "from": {
+          "id": "visitors"
+        },
+        "to": {
+          "role": "database"
+        }
+      }
+    ]
+  },
+  "walkthrough": {
+    "problems": [
+      {
+        "text": "Customers reach the shop over HTTPS, through a load balancer.",
+        "requirements": ["https-lb"],
+        "step": 2
+      },
+      {
+        "text": "Requests flow from the load balancer through the application servers to the database.",
+        "requirements": ["use-app"],
+        "step": 3
+      },
+      {
+        "text": "The application servers and the database stay out of reach of the internet.",
+        "requirements": ["private-app", "private-db"],
+        "step": 1
+      }
+    ],
+    "steps": [
+      {
+        "title": "Put the servers and the database in a private subnet",
+        "explanation": [
+          "A VPC is the shop's own network in AWS. Create one and give it a private subnet: a part of the network with no route to the internet.",
+          "Place an Auto Scaling group for the application servers and an RDS database in the private subnet, and mark them with their roles. Their endpoints stay private, the default: they have no public address, so nothing on the internet can open a connection to them. The private subnet is a second layer of protection on top of that."
+        ],
+        "concepts": ["vpc", "subnet", "defense-in-depth"],
+        "solution": {
+          "schemaVersion": 1,
+          "packs": ["core", "aws"],
+          "components": [
+            {
+              "id": "visitors",
+              "type": "core.internet",
+              "label": "Visitors",
+              "meta": {
+                "position": {
+                  "x": 0,
+                  "y": 330
+                }
+              }
+            },
+            {
+              "id": "orders-vpc",
+              "type": "aws.vpc",
+              "label": "Orders VPC",
+              "meta": {
+                "position": {
+                  "x": 300,
+                  "y": 40
+                },
+                "size": {
+                  "width": 1200,
+                  "height": 640
+                }
+              }
+            },
+            {
+              "id": "private-subnet",
+              "type": "aws.subnet",
+              "label": "Private subnet",
+              "placement": ["orders-vpc"],
+              "meta": {
+                "position": {
+                  "x": 800,
+                  "y": 120
+                },
+                "size": {
+                  "width": 680,
+                  "height": 520
+                }
+              }
+            },
+            {
+              "id": "app-servers",
+              "type": "aws.autoscaling-group",
+              "label": "App servers",
+              "roles": ["app-tier"],
+              "placement": ["private-subnet"],
+              "meta": {
+                "position": {
+                  "x": 860,
+                  "y": 330
+                }
+              }
+            },
+            {
+              "id": "orders-db",
+              "type": "aws.rds",
+              "label": "Orders DB",
+              "roles": ["database"],
+              "placement": ["private-subnet"],
+              "meta": {
+                "position": {
+                  "x": 1240,
+                  "y": 330
+                }
+              }
+            }
+          ],
+          "intents": []
+        }
+      },
+      {
+        "title": "Let visitors in through a public subnet and a load balancer",
+        "explanation": [
+          "Add a public subnet and attach an internet gateway to the VPC. The public subnet's route table sends internet traffic to the gateway; that route is what makes the subnet public.",
+          "Place an application load balancer in the public subnet; its scheme is public, the default. Connect Visitors to it over HTTPS, and give it a security group that lets HTTPS in from the internet."
+        ],
+        "concepts": ["internet-gateway", "route-table", "load-balancer", "security-group"],
+        "solution": {
+          "schemaVersion": 1,
+          "packs": ["core", "aws"],
+          "components": [
+            {
+              "id": "visitors",
+              "type": "core.internet",
+              "label": "Visitors",
+              "meta": {
+                "position": {
+                  "x": 0,
+                  "y": 330
+                }
+              }
+            },
+            {
+              "id": "orders-vpc",
+              "type": "aws.vpc",
+              "label": "Orders VPC",
+              "meta": {
+                "position": {
+                  "x": 300,
+                  "y": 40
+                },
+                "size": {
+                  "width": 1200,
+                  "height": 640
+                }
+              }
+            },
+            {
+              "id": "private-subnet",
+              "type": "aws.subnet",
+              "label": "Private subnet",
+              "placement": ["orders-vpc"],
+              "meta": {
+                "position": {
+                  "x": 800,
+                  "y": 120
+                },
+                "size": {
+                  "width": 680,
+                  "height": 520
+                }
+              }
+            },
+            {
+              "id": "app-servers",
+              "type": "aws.autoscaling-group",
+              "label": "App servers",
+              "roles": ["app-tier"],
+              "placement": ["private-subnet"],
+              "meta": {
+                "position": {
+                  "x": 860,
+                  "y": 330
+                }
+              }
+            },
+            {
+              "id": "orders-db",
+              "type": "aws.rds",
+              "label": "Orders DB",
+              "roles": ["database"],
+              "placement": ["private-subnet"],
+              "meta": {
+                "position": {
+                  "x": 1240,
+                  "y": 330
+                }
+              }
+            },
+            {
+              "id": "public-subnet",
+              "type": "aws.subnet",
+              "label": "Public subnet",
+              "placement": ["orders-vpc"],
+              "meta": {
+                "position": {
+                  "x": 440,
+                  "y": 120
+                },
+                "size": {
+                  "width": 300,
+                  "height": 520
+                }
+              }
+            },
+            {
+              "id": "internet-gateway",
+              "type": "aws.internet-gateway",
+              "label": "Internet gateway",
+              "properties": {
+                "attachedTo": ["orders-vpc"]
+              },
+              "meta": {
+                "position": {
+                  "x": 226,
+                  "y": 540
+                }
+              }
+            },
+            {
+              "id": "public-subnet-route-table",
+              "type": "aws.route-table",
+              "label": "Public subnet route table",
+              "properties": {
+                "routes": [
+                  {
+                    "destination": "internet",
+                    "gateway": "internet-gateway"
+                  }
+                ],
+                "associations": ["public-subnet"]
+              }
+            },
+            {
+              "id": "orders-lb",
+              "type": "aws.alb",
+              "label": "Orders LB",
+              "placement": ["public-subnet"],
+              "meta": {
+                "position": {
+                  "x": 486,
+                  "y": 330
+                }
+              }
+            },
+            {
+              "id": "orders-lb-security-group",
+              "type": "aws.security-group",
+              "label": "Orders LB security group",
+              "properties": {
+                "attachedTo": ["orders-lb"],
+                "rules": [
+                  {
+                    "direction": "inbound",
+                    "peer": "internet",
+                    "ports": ["https"]
+                  },
+                  {
+                    "direction": "outbound",
+                    "peer": "any"
+                  }
+                ]
+              }
+            }
+          ],
+          "intents": [
+            {
+              "id": "visitors-to-orders-lb",
+              "from": "visitors",
+              "to": "orders-lb",
+              "action": "invoke",
+              "port": "https"
+            }
+          ]
+        }
+      },
+      {
+        "title": "Forward to the app servers, and let each tier in only from the one in front",
+        "explanation": [
+          "Make the application servers the load balancer's target, and connect it to them over HTTP. Connect the application servers to the database on the PostgreSQL port.",
+          "Give the application servers a security group that lets HTTP in only from the load balancer's security group, and the database one that lets PostgreSQL in only from the application servers' group. A rule with a security group as its peer matches everything that group is attached to.",
+          "In AWS, a component without a security group of its own gets the VPC's default group. SolutionValidator does not model that group yet and treats such a component as unfiltered, so here the security groups are your own safeguard."
+        ],
+        "concepts": ["least-privilege", "security-group"],
+        "solution": {
+          "schemaVersion": 1,
+          "packs": ["core", "aws"],
+          "components": [
+            {
+              "id": "visitors",
+              "type": "core.internet",
+              "label": "Visitors",
+              "meta": {
+                "position": {
+                  "x": 0,
+                  "y": 330
+                }
+              }
+            },
+            {
+              "id": "orders-vpc",
+              "type": "aws.vpc",
+              "label": "Orders VPC",
+              "meta": {
+                "position": {
+                  "x": 300,
+                  "y": 40
+                },
+                "size": {
+                  "width": 1200,
+                  "height": 640
+                }
+              }
+            },
+            {
+              "id": "private-subnet",
+              "type": "aws.subnet",
+              "label": "Private subnet",
+              "placement": ["orders-vpc"],
+              "meta": {
+                "position": {
+                  "x": 800,
+                  "y": 120
+                },
+                "size": {
+                  "width": 680,
+                  "height": 520
+                }
+              }
+            },
+            {
+              "id": "app-servers",
+              "type": "aws.autoscaling-group",
+              "label": "App servers",
+              "roles": ["app-tier"],
+              "placement": ["private-subnet"],
+              "meta": {
+                "position": {
+                  "x": 860,
+                  "y": 330
+                }
+              }
+            },
+            {
+              "id": "orders-db",
+              "type": "aws.rds",
+              "label": "Orders DB",
+              "roles": ["database"],
+              "placement": ["private-subnet"],
+              "meta": {
+                "position": {
+                  "x": 1240,
+                  "y": 330
+                }
+              }
+            },
+            {
+              "id": "public-subnet",
+              "type": "aws.subnet",
+              "label": "Public subnet",
+              "placement": ["orders-vpc"],
+              "meta": {
+                "position": {
+                  "x": 440,
+                  "y": 120
+                },
+                "size": {
+                  "width": 300,
+                  "height": 520
+                }
+              }
+            },
+            {
+              "id": "internet-gateway",
+              "type": "aws.internet-gateway",
+              "label": "Internet gateway",
+              "properties": {
+                "attachedTo": ["orders-vpc"]
+              },
+              "meta": {
+                "position": {
+                  "x": 226,
+                  "y": 540
+                }
+              }
+            },
+            {
+              "id": "public-subnet-route-table",
+              "type": "aws.route-table",
+              "label": "Public subnet route table",
+              "properties": {
+                "routes": [
+                  {
+                    "destination": "internet",
+                    "gateway": "internet-gateway"
+                  }
+                ],
+                "associations": ["public-subnet"]
+              }
+            },
+            {
+              "id": "orders-lb",
+              "type": "aws.alb",
+              "label": "Orders LB",
+              "placement": ["public-subnet"],
+              "meta": {
+                "position": {
+                  "x": 486,
+                  "y": 330
+                }
+              },
+              "properties": {
+                "targets": [
+                  {
+                    "path": "/*",
+                    "target": "app-servers"
+                  }
+                ]
+              }
+            },
+            {
+              "id": "orders-lb-security-group",
+              "type": "aws.security-group",
+              "label": "Orders LB security group",
+              "properties": {
+                "attachedTo": ["orders-lb"],
+                "rules": [
+                  {
+                    "direction": "inbound",
+                    "peer": "internet",
+                    "ports": ["https"]
+                  },
+                  {
+                    "direction": "outbound",
+                    "peer": "any"
+                  }
+                ]
+              }
+            },
+            {
+              "id": "app-servers-security-group",
+              "type": "aws.security-group",
+              "label": "App servers security group",
+              "properties": {
+                "attachedTo": ["app-servers"],
+                "rules": [
+                  {
+                    "direction": "inbound",
+                    "peer": "orders-lb-security-group",
+                    "ports": ["http"]
+                  },
+                  {
+                    "direction": "outbound",
+                    "peer": "any"
+                  }
+                ]
+              }
+            },
+            {
+              "id": "orders-db-security-group",
+              "type": "aws.security-group",
+              "label": "Orders DB security group",
+              "properties": {
+                "attachedTo": ["orders-db"],
+                "rules": [
+                  {
+                    "direction": "inbound",
+                    "peer": "app-servers-security-group",
+                    "ports": ["postgresql"]
+                  },
+                  {
+                    "direction": "outbound",
+                    "peer": "any"
+                  }
+                ]
+              }
+            }
+          ],
+          "intents": [
+            {
+              "id": "visitors-to-orders-lb",
+              "from": "visitors",
+              "to": "orders-lb",
+              "action": "invoke",
+              "port": "https"
+            },
+            {
+              "id": "orders-lb-to-app-servers",
+              "from": "orders-lb",
+              "to": "app-servers",
+              "action": "invoke",
+              "port": "http"
+            },
+            {
+              "id": "app-servers-to-orders-db",
+              "from": "app-servers",
+              "to": "orders-db",
+              "action": "read",
+              "port": "postgresql"
+            }
+          ]
+        }
+      }
+    ],
+    "mistakes": [
+      {
+        "title": "The load balancer is in the private subnet",
+        "explanation": "The private subnet has no route to the internet gateway, so visitors cannot reach the load balancer, and nothing reaches the application servers or the database through it.",
+        "solution": {
+          "schemaVersion": 1,
+          "packs": ["core", "aws"],
+          "components": [
+            {
+              "id": "visitors",
+              "type": "core.internet",
+              "label": "Visitors",
+              "meta": {
+                "position": {
+                  "x": 0,
+                  "y": 330
+                }
+              }
+            },
+            {
+              "id": "orders-vpc",
+              "type": "aws.vpc",
+              "label": "Orders VPC",
+              "meta": {
+                "position": {
+                  "x": 300,
+                  "y": 40
+                },
+                "size": {
+                  "width": 1200,
+                  "height": 640
+                }
+              }
+            },
+            {
+              "id": "private-subnet",
+              "type": "aws.subnet",
+              "label": "Private subnet",
+              "placement": ["orders-vpc"],
+              "meta": {
+                "position": {
+                  "x": 800,
+                  "y": 120
+                },
+                "size": {
+                  "width": 680,
+                  "height": 520
+                }
+              }
+            },
+            {
+              "id": "app-servers",
+              "type": "aws.autoscaling-group",
+              "label": "App servers",
+              "roles": ["app-tier"],
+              "placement": ["private-subnet"],
+              "meta": {
+                "position": {
+                  "x": 860,
+                  "y": 200
+                }
+              }
+            },
+            {
+              "id": "orders-db",
+              "type": "aws.rds",
+              "label": "Orders DB",
+              "roles": ["database"],
+              "placement": ["private-subnet"],
+              "meta": {
+                "position": {
+                  "x": 1240,
+                  "y": 330
+                }
+              }
+            },
+            {
+              "id": "public-subnet",
+              "type": "aws.subnet",
+              "label": "Public subnet",
+              "placement": ["orders-vpc"],
+              "meta": {
+                "position": {
+                  "x": 440,
+                  "y": 120
+                },
+                "size": {
+                  "width": 300,
+                  "height": 520
+                }
+              }
+            },
+            {
+              "id": "internet-gateway",
+              "type": "aws.internet-gateway",
+              "label": "Internet gateway",
+              "properties": {
+                "attachedTo": ["orders-vpc"]
+              },
+              "meta": {
+                "position": {
+                  "x": 226,
+                  "y": 540
+                }
+              }
+            },
+            {
+              "id": "public-subnet-route-table",
+              "type": "aws.route-table",
+              "label": "Public subnet route table",
+              "properties": {
+                "routes": [
+                  {
+                    "destination": "internet",
+                    "gateway": "internet-gateway"
+                  }
+                ],
+                "associations": ["public-subnet"]
+              }
+            },
+            {
+              "id": "orders-lb",
+              "type": "aws.alb",
+              "label": "Orders LB",
+              "placement": ["private-subnet"],
+              "meta": {
+                "position": {
+                  "x": 860,
+                  "y": 470
+                }
+              },
+              "properties": {
+                "targets": [
+                  {
+                    "path": "/*",
+                    "target": "app-servers"
+                  }
+                ]
+              }
+            },
+            {
+              "id": "orders-lb-security-group",
+              "type": "aws.security-group",
+              "label": "Orders LB security group",
+              "properties": {
+                "attachedTo": ["orders-lb"],
+                "rules": [
+                  {
+                    "direction": "inbound",
+                    "peer": "internet",
+                    "ports": ["https"]
+                  },
+                  {
+                    "direction": "outbound",
+                    "peer": "any"
+                  }
+                ]
+              }
+            },
+            {
+              "id": "app-servers-security-group",
+              "type": "aws.security-group",
+              "label": "App servers security group",
+              "properties": {
+                "attachedTo": ["app-servers"],
+                "rules": [
+                  {
+                    "direction": "inbound",
+                    "peer": "orders-lb-security-group",
+                    "ports": ["http"]
+                  },
+                  {
+                    "direction": "outbound",
+                    "peer": "any"
+                  }
+                ]
+              }
+            },
+            {
+              "id": "orders-db-security-group",
+              "type": "aws.security-group",
+              "label": "Orders DB security group",
+              "properties": {
+                "attachedTo": ["orders-db"],
+                "rules": [
+                  {
+                    "direction": "inbound",
+                    "peer": "app-servers-security-group",
+                    "ports": ["postgresql"]
+                  },
+                  {
+                    "direction": "outbound",
+                    "peer": "any"
+                  }
+                ]
+              }
+            }
+          ],
+          "intents": [
+            {
+              "id": "visitors-to-orders-lb",
+              "from": "visitors",
+              "to": "orders-lb",
+              "action": "invoke",
+              "port": "https"
+            },
+            {
+              "id": "orders-lb-to-app-servers",
+              "from": "orders-lb",
+              "to": "app-servers",
+              "action": "invoke",
+              "port": "http"
+            },
+            {
+              "id": "app-servers-to-orders-db",
+              "from": "app-servers",
+              "to": "orders-db",
+              "action": "read",
+              "port": "postgresql"
+            }
+          ]
+        }
+      },
+      {
+        "title": "The public subnet has no route to the internet",
+        "explanation": "The internet gateway is attached to the VPC, but no route table of the public subnet sends internet traffic to it. Without that route the subnet is not public, and visitors cannot reach the load balancer.",
+        "solution": {
+          "schemaVersion": 1,
+          "packs": ["core", "aws"],
+          "components": [
+            {
+              "id": "visitors",
+              "type": "core.internet",
+              "label": "Visitors",
+              "meta": {
+                "position": {
+                  "x": 0,
+                  "y": 330
+                }
+              }
+            },
+            {
+              "id": "orders-vpc",
+              "type": "aws.vpc",
+              "label": "Orders VPC",
+              "meta": {
+                "position": {
+                  "x": 300,
+                  "y": 40
+                },
+                "size": {
+                  "width": 1200,
+                  "height": 640
+                }
+              }
+            },
+            {
+              "id": "private-subnet",
+              "type": "aws.subnet",
+              "label": "Private subnet",
+              "placement": ["orders-vpc"],
+              "meta": {
+                "position": {
+                  "x": 800,
+                  "y": 120
+                },
+                "size": {
+                  "width": 680,
+                  "height": 520
+                }
+              }
+            },
+            {
+              "id": "app-servers",
+              "type": "aws.autoscaling-group",
+              "label": "App servers",
+              "roles": ["app-tier"],
+              "placement": ["private-subnet"],
+              "meta": {
+                "position": {
+                  "x": 860,
+                  "y": 330
+                }
+              }
+            },
+            {
+              "id": "orders-db",
+              "type": "aws.rds",
+              "label": "Orders DB",
+              "roles": ["database"],
+              "placement": ["private-subnet"],
+              "meta": {
+                "position": {
+                  "x": 1240,
+                  "y": 330
+                }
+              }
+            },
+            {
+              "id": "public-subnet",
+              "type": "aws.subnet",
+              "label": "Public subnet",
+              "placement": ["orders-vpc"],
+              "meta": {
+                "position": {
+                  "x": 440,
+                  "y": 120
+                },
+                "size": {
+                  "width": 300,
+                  "height": 520
+                }
+              }
+            },
+            {
+              "id": "internet-gateway",
+              "type": "aws.internet-gateway",
+              "label": "Internet gateway",
+              "properties": {
+                "attachedTo": ["orders-vpc"]
+              },
+              "meta": {
+                "position": {
+                  "x": 226,
+                  "y": 540
+                }
+              }
+            },
+            {
+              "id": "orders-lb",
+              "type": "aws.alb",
+              "label": "Orders LB",
+              "placement": ["public-subnet"],
+              "meta": {
+                "position": {
+                  "x": 486,
+                  "y": 330
+                }
+              },
+              "properties": {
+                "targets": [
+                  {
+                    "path": "/*",
+                    "target": "app-servers"
+                  }
+                ]
+              }
+            },
+            {
+              "id": "orders-lb-security-group",
+              "type": "aws.security-group",
+              "label": "Orders LB security group",
+              "properties": {
+                "attachedTo": ["orders-lb"],
+                "rules": [
+                  {
+                    "direction": "inbound",
+                    "peer": "internet",
+                    "ports": ["https"]
+                  },
+                  {
+                    "direction": "outbound",
+                    "peer": "any"
+                  }
+                ]
+              }
+            },
+            {
+              "id": "app-servers-security-group",
+              "type": "aws.security-group",
+              "label": "App servers security group",
+              "properties": {
+                "attachedTo": ["app-servers"],
+                "rules": [
+                  {
+                    "direction": "inbound",
+                    "peer": "orders-lb-security-group",
+                    "ports": ["http"]
+                  },
+                  {
+                    "direction": "outbound",
+                    "peer": "any"
+                  }
+                ]
+              }
+            },
+            {
+              "id": "orders-db-security-group",
+              "type": "aws.security-group",
+              "label": "Orders DB security group",
+              "properties": {
+                "attachedTo": ["orders-db"],
+                "rules": [
+                  {
+                    "direction": "inbound",
+                    "peer": "app-servers-security-group",
+                    "ports": ["postgresql"]
+                  },
+                  {
+                    "direction": "outbound",
+                    "peer": "any"
+                  }
+                ]
+              }
+            }
+          ],
+          "intents": [
+            {
+              "id": "visitors-to-orders-lb",
+              "from": "visitors",
+              "to": "orders-lb",
+              "action": "invoke",
+              "port": "https"
+            },
+            {
+              "id": "orders-lb-to-app-servers",
+              "from": "orders-lb",
+              "to": "app-servers",
+              "action": "invoke",
+              "port": "http"
+            },
+            {
+              "id": "app-servers-to-orders-db",
+              "from": "app-servers",
+              "to": "orders-db",
+              "action": "read",
+              "port": "postgresql"
+            }
+          ]
+        }
+      },
+      {
+        "title": "The app servers' security group expects HTTPS",
+        "explanation": "The load balancer forwards the requests over HTTP, but the application servers' security group only lets HTTPS in from the load balancer. The rule must allow the port the connection uses.",
+        "solution": {
+          "schemaVersion": 1,
+          "packs": ["core", "aws"],
+          "components": [
+            {
+              "id": "visitors",
+              "type": "core.internet",
+              "label": "Visitors",
+              "meta": {
+                "position": {
+                  "x": 0,
+                  "y": 330
+                }
+              }
+            },
+            {
+              "id": "orders-vpc",
+              "type": "aws.vpc",
+              "label": "Orders VPC",
+              "meta": {
+                "position": {
+                  "x": 300,
+                  "y": 40
+                },
+                "size": {
+                  "width": 1200,
+                  "height": 640
+                }
+              }
+            },
+            {
+              "id": "private-subnet",
+              "type": "aws.subnet",
+              "label": "Private subnet",
+              "placement": ["orders-vpc"],
+              "meta": {
+                "position": {
+                  "x": 800,
+                  "y": 120
+                },
+                "size": {
+                  "width": 680,
+                  "height": 520
+                }
+              }
+            },
+            {
+              "id": "app-servers",
+              "type": "aws.autoscaling-group",
+              "label": "App servers",
+              "roles": ["app-tier"],
+              "placement": ["private-subnet"],
+              "meta": {
+                "position": {
+                  "x": 860,
+                  "y": 330
+                }
+              }
+            },
+            {
+              "id": "orders-db",
+              "type": "aws.rds",
+              "label": "Orders DB",
+              "roles": ["database"],
+              "placement": ["private-subnet"],
+              "meta": {
+                "position": {
+                  "x": 1240,
+                  "y": 330
+                }
+              }
+            },
+            {
+              "id": "public-subnet",
+              "type": "aws.subnet",
+              "label": "Public subnet",
+              "placement": ["orders-vpc"],
+              "meta": {
+                "position": {
+                  "x": 440,
+                  "y": 120
+                },
+                "size": {
+                  "width": 300,
+                  "height": 520
+                }
+              }
+            },
+            {
+              "id": "internet-gateway",
+              "type": "aws.internet-gateway",
+              "label": "Internet gateway",
+              "properties": {
+                "attachedTo": ["orders-vpc"]
+              },
+              "meta": {
+                "position": {
+                  "x": 226,
+                  "y": 540
+                }
+              }
+            },
+            {
+              "id": "public-subnet-route-table",
+              "type": "aws.route-table",
+              "label": "Public subnet route table",
+              "properties": {
+                "routes": [
+                  {
+                    "destination": "internet",
+                    "gateway": "internet-gateway"
+                  }
+                ],
+                "associations": ["public-subnet"]
+              }
+            },
+            {
+              "id": "orders-lb",
+              "type": "aws.alb",
+              "label": "Orders LB",
+              "placement": ["public-subnet"],
+              "meta": {
+                "position": {
+                  "x": 486,
+                  "y": 330
+                }
+              },
+              "properties": {
+                "targets": [
+                  {
+                    "path": "/*",
+                    "target": "app-servers"
+                  }
+                ]
+              }
+            },
+            {
+              "id": "orders-lb-security-group",
+              "type": "aws.security-group",
+              "label": "Orders LB security group",
+              "properties": {
+                "attachedTo": ["orders-lb"],
+                "rules": [
+                  {
+                    "direction": "inbound",
+                    "peer": "internet",
+                    "ports": ["https"]
+                  },
+                  {
+                    "direction": "outbound",
+                    "peer": "any"
+                  }
+                ]
+              }
+            },
+            {
+              "id": "app-servers-security-group",
+              "type": "aws.security-group",
+              "label": "App servers security group",
+              "properties": {
+                "attachedTo": ["app-servers"],
+                "rules": [
+                  {
+                    "direction": "inbound",
+                    "peer": "orders-lb-security-group",
+                    "ports": ["https"]
+                  },
+                  {
+                    "direction": "outbound",
+                    "peer": "any"
+                  }
+                ]
+              }
+            },
+            {
+              "id": "orders-db-security-group",
+              "type": "aws.security-group",
+              "label": "Orders DB security group",
+              "properties": {
+                "attachedTo": ["orders-db"],
+                "rules": [
+                  {
+                    "direction": "inbound",
+                    "peer": "app-servers-security-group",
+                    "ports": ["postgresql"]
+                  },
+                  {
+                    "direction": "outbound",
+                    "peer": "any"
+                  }
+                ]
+              }
+            }
+          ],
+          "intents": [
+            {
+              "id": "visitors-to-orders-lb",
+              "from": "visitors",
+              "to": "orders-lb",
+              "action": "invoke",
+              "port": "https"
+            },
+            {
+              "id": "orders-lb-to-app-servers",
+              "from": "orders-lb",
+              "to": "app-servers",
+              "action": "invoke",
+              "port": "http"
+            },
+            {
+              "id": "app-servers-to-orders-db",
+              "from": "app-servers",
+              "to": "orders-db",
+              "action": "read",
+              "port": "postgresql"
+            }
+          ]
+        }
+      },
+      {
+        "title": "The load balancer has no target",
+        "explanation": "The connection from the load balancer to the application servers is drawn, but the load balancer's targets do not include them, so it does not forward any request there.",
+        "solution": {
+          "schemaVersion": 1,
+          "packs": ["core", "aws"],
+          "components": [
+            {
+              "id": "visitors",
+              "type": "core.internet",
+              "label": "Visitors",
+              "meta": {
+                "position": {
+                  "x": 0,
+                  "y": 330
+                }
+              }
+            },
+            {
+              "id": "orders-vpc",
+              "type": "aws.vpc",
+              "label": "Orders VPC",
+              "meta": {
+                "position": {
+                  "x": 300,
+                  "y": 40
+                },
+                "size": {
+                  "width": 1200,
+                  "height": 640
+                }
+              }
+            },
+            {
+              "id": "private-subnet",
+              "type": "aws.subnet",
+              "label": "Private subnet",
+              "placement": ["orders-vpc"],
+              "meta": {
+                "position": {
+                  "x": 800,
+                  "y": 120
+                },
+                "size": {
+                  "width": 680,
+                  "height": 520
+                }
+              }
+            },
+            {
+              "id": "app-servers",
+              "type": "aws.autoscaling-group",
+              "label": "App servers",
+              "roles": ["app-tier"],
+              "placement": ["private-subnet"],
+              "meta": {
+                "position": {
+                  "x": 860,
+                  "y": 330
+                }
+              }
+            },
+            {
+              "id": "orders-db",
+              "type": "aws.rds",
+              "label": "Orders DB",
+              "roles": ["database"],
+              "placement": ["private-subnet"],
+              "meta": {
+                "position": {
+                  "x": 1240,
+                  "y": 330
+                }
+              }
+            },
+            {
+              "id": "public-subnet",
+              "type": "aws.subnet",
+              "label": "Public subnet",
+              "placement": ["orders-vpc"],
+              "meta": {
+                "position": {
+                  "x": 440,
+                  "y": 120
+                },
+                "size": {
+                  "width": 300,
+                  "height": 520
+                }
+              }
+            },
+            {
+              "id": "internet-gateway",
+              "type": "aws.internet-gateway",
+              "label": "Internet gateway",
+              "properties": {
+                "attachedTo": ["orders-vpc"]
+              },
+              "meta": {
+                "position": {
+                  "x": 226,
+                  "y": 540
+                }
+              }
+            },
+            {
+              "id": "public-subnet-route-table",
+              "type": "aws.route-table",
+              "label": "Public subnet route table",
+              "properties": {
+                "routes": [
+                  {
+                    "destination": "internet",
+                    "gateway": "internet-gateway"
+                  }
+                ],
+                "associations": ["public-subnet"]
+              }
+            },
+            {
+              "id": "orders-lb",
+              "type": "aws.alb",
+              "label": "Orders LB",
+              "placement": ["public-subnet"],
+              "meta": {
+                "position": {
+                  "x": 486,
+                  "y": 330
+                }
+              }
+            },
+            {
+              "id": "orders-lb-security-group",
+              "type": "aws.security-group",
+              "label": "Orders LB security group",
+              "properties": {
+                "attachedTo": ["orders-lb"],
+                "rules": [
+                  {
+                    "direction": "inbound",
+                    "peer": "internet",
+                    "ports": ["https"]
+                  },
+                  {
+                    "direction": "outbound",
+                    "peer": "any"
+                  }
+                ]
+              }
+            },
+            {
+              "id": "app-servers-security-group",
+              "type": "aws.security-group",
+              "label": "App servers security group",
+              "properties": {
+                "attachedTo": ["app-servers"],
+                "rules": [
+                  {
+                    "direction": "inbound",
+                    "peer": "orders-lb-security-group",
+                    "ports": ["http"]
+                  },
+                  {
+                    "direction": "outbound",
+                    "peer": "any"
+                  }
+                ]
+              }
+            },
+            {
+              "id": "orders-db-security-group",
+              "type": "aws.security-group",
+              "label": "Orders DB security group",
+              "properties": {
+                "attachedTo": ["orders-db"],
+                "rules": [
+                  {
+                    "direction": "inbound",
+                    "peer": "app-servers-security-group",
+                    "ports": ["postgresql"]
+                  },
+                  {
+                    "direction": "outbound",
+                    "peer": "any"
+                  }
+                ]
+              }
+            }
+          ],
+          "intents": [
+            {
+              "id": "visitors-to-orders-lb",
+              "from": "visitors",
+              "to": "orders-lb",
+              "action": "invoke",
+              "port": "https"
+            },
+            {
+              "id": "orders-lb-to-app-servers",
+              "from": "orders-lb",
+              "to": "app-servers",
+              "action": "invoke",
+              "port": "http"
+            },
+            {
+              "id": "app-servers-to-orders-db",
+              "from": "app-servers",
+              "to": "orders-db",
+              "action": "read",
+              "port": "postgresql"
+            }
+          ]
+        }
+      }
+    ]
+  }
+}

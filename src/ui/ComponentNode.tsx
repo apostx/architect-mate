@@ -1,5 +1,6 @@
 import { Handle, type Node, type NodeProps, Position } from "@xyflow/react";
 import { Icon, iconFor } from "./icons";
+import type { Chip } from "./ZoneNode";
 
 export type ComponentNodeData = {
   label: string;
@@ -15,6 +16,8 @@ export type ComponentNodeData = {
   locked: boolean;
   /** Added by the walkthrough step shown. */
   isNew: boolean;
+  /** Traffic filters attached to it, such as security groups. */
+  filters: readonly Chip[];
 };
 
 export type ComponentNodeType = Node<ComponentNodeData, "component">;
@@ -58,6 +61,20 @@ export function ComponentNode({ data, selected }: NodeProps<ComponentNodeType>) 
           {data.roles.map((role) => (
             <span key={role} className="role-badge">
               {role}
+            </span>
+          ))}
+        </span>
+      )}
+      {data.filters.length > 0 && (
+        <span className="component-node-filters">
+          {data.filters.map((filter) => (
+            <span
+              key={filter.id}
+              className={`filter-badge${filter.isNew ? " is-new" : ""}`}
+              title={filter.label}
+            >
+              <Icon name="shield" size={10} strokeWidth={2.4} />
+              {filter.label}
             </span>
           ))}
         </span>

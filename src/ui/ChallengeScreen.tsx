@@ -6,11 +6,20 @@ import type { GlossaryTerm } from "../challenges/glossary";
 import { type Evaluation, evaluate } from "../game/evaluate";
 import { componentLabel, type MessageContext } from "../game/messages";
 import {
+  defaultBoxes,
+  fitZones,
+  placeComponent,
+  resizeZone,
+  type Size,
+  zoneFor,
+} from "../game/network";
+import {
   addComponent,
   addConnection,
   connectionOptions,
   initialSolution,
   lockedIds,
+  portsFor,
   positionOf,
   removeComponent,
   removeConnection,
@@ -60,6 +69,9 @@ interface PendingConnection {
   from: string;
   to: string;
   actions: readonly string[];
+  /** The action chosen, when the target accepts it on several ports and a port is asked next. */
+  action?: string;
+  ports?: readonly string[];
   /** Where the chooser opens, relative to the canvas. */
   point: Position;
 }
@@ -174,9 +186,16 @@ function ChallengeWorkspace({ challenge, registry, glossary, onBack }: Challenge
     else setLeaving(true);
   }
 
-  function add(type: string, position: Position) {
+  function add(type: string, position: Position, zone?: string, size?: Size) {
     const added = addComponent(solution, registry, type, position);
-    setSolution(added.solution);
+    let next = added.solution;
+    if (size) next = resizeZone(next, added.id, size);
+    if (zone) next = placeComponent(next, registry, added.id, zone);
+    // Placement follows the frame the component is drawn in, as on every later move.
+    const placed = zoneFor(next, registry, defaultBoxes(next, registry), added.id);
+    if (placed !== zone) next = placeComponent(next, registry, added.id, placed);
+    next = fitZones(next, registry, defaultBoxes(next, registry));
+    setSolution(next);
     setSelection({ kind: "component", id: added.id });
   }
 
@@ -223,21 +242,27 @@ function ChallengeWorkspace({ challenge, registry, glossary, onBack }: Challenge
       setNotice(`${componentLabel(context, to)} does not accept requests from other components.`);
       return;
     }
-    if (actions.length === 1) {
-      finishConnection(from, to, actions[0] as string);
-      return;
-    }
     const rect = canvasRef.current?.getBoundingClientRect();
-    setPending({
+    const asked: PendingConnection = {
       from,
       to,
       actions,
       point: { x: point.x - (rect?.left ?? 0), y: point.y - (rect?.top ?? 0) },
-    });
+    };
+    if (actions.length === 1) chooseAction(asked, actions[0] as string);
+    else setPending(asked);
   }
 
-  function finishConnection(from: string, to: string, action: string) {
-    const added = addConnection(solution, registry, from, to, action);
+  /** After the action, the port, when the target accepts the action on more than one. */
+  function chooseAction(asked: PendingConnection, action: string) {
+    const target = solution.components.find((component) => component.id === asked.to);
+    const ports = target ? portsFor(registry, target.type, action) : [];
+    if (ports.length > 1) setPending({ ...asked, action, ports });
+    else finishConnection(asked.from, asked.to, action, ports[0]);
+  }
+
+  function finishConnection(from: string, to: string, action: string, port?: string) {
+    const added = addConnection(solution, registry, from, to, action, port);
     setSolution(added.solution);
     setSelection({ kind: "connection", id: added.id });
     setPending(null);
@@ -401,24 +426,52 @@ function ChallengeWorkspace({ challenge, registry, glossary, onBack }: Challenge
               <div
                 className="action-chooser floating-panel"
                 role="dialog"
-                aria-label="Choose the connection's action"
+                aria-label={
+                  pending.action ? "Choose the connection's port" : "Choose the connection's action"
+                }
                 style={{ left: pending.point.x, top: pending.point.y }}
               >
-                <p>
-                  What does {componentLabel(context, pending.from)} do with{" "}
-                  {componentLabel(context, pending.to)}?
-                </p>
+                {pending.action && pending.ports ? (
+                  <p>
+                    Which port does {componentLabel(context, pending.from)} use to{" "}
+                    {(registry.getAction(pending.action)?.label ?? pending.action).toLowerCase()}{" "}
+                    {componentLabel(context, pending.to)}?
+                  </p>
+                ) : (
+                  <p>
+                    What does {componentLabel(context, pending.from)} do with{" "}
+                    {componentLabel(context, pending.to)}?
+                  </p>
+                )}
                 <div className="action-chooser-buttons">
-                  {pending.actions.map((action) => (
-                    <button
-                      key={action}
-                      type="button"
-                      className="secondary-button"
-                      onClick={() => finishConnection(pending.from, pending.to, action)}
-                    >
-                      {registry.getAction(action)?.label ?? action}
-                    </button>
-                  ))}
+                  {pending.action && pending.ports
+                    ? pending.ports.map((port) => (
+                        <button
+                          key={port}
+                          type="button"
+                          className="secondary-button"
+                          onClick={() =>
+                            finishConnection(
+                              pending.from,
+                              pending.to,
+                              pending.action as string,
+                              port,
+                            )
+                          }
+                        >
+                          {registry.getPort(port)?.label ?? port}
+                        </button>
+                      ))
+                    : pending.actions.map((action) => (
+                        <button
+                          key={action}
+                          type="button"
+                          className="secondary-button"
+                          onClick={() => chooseAction(pending, action)}
+                        >
+                          {registry.getAction(action)?.label ?? action}
+                        </button>
+                      ))}
                   <button type="button" className="link-button" onClick={() => setPending(null)}>
                     Cancel
                   </button>

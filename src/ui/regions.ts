@@ -1,11 +1,12 @@
 import type { Registry, Solution } from "solution-validator";
 import type { Position } from "../challenges/challenge";
+import { isDrawn } from "../game/network";
 
 /**
  * The regions drawn behind the components, after DomainMap's map (design.md §18): one for the
  * parties on the internet and one per provider pack, around the components that belong to it.
  * They are only a drawing. They are not network zones and nothing is validated by them; network
- * zones come with Iteration 5.
+ * zones, such as a VPC, are components of their own, drawn inside the regions (design.md §20).
  */
 export interface Region {
   /** `region:internet` or `region:<pack>`; component ids cannot contain a colon. */
@@ -51,7 +52,8 @@ export function regionsOf(
   const boxes = new Map<string, { left: number; top: number; right: number; bottom: number }>();
   for (const component of solution.components) {
     const kind = regionKind(registry, component.type);
-    if (!kind) continue;
+    // Routers and filters are shown on what they are attached to.
+    if (!kind || !isDrawn(registry, component.type)) continue;
     const position = positionOf(component.id);
     const size = sizeOf(component.id) ?? DEFAULT_SIZE;
     const box = boxes.get(kind);
