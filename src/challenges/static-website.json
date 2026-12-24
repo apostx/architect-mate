@@ -85,5 +85,284 @@
         }
       }
     ]
+  },
+  "walkthrough": {
+    "problems": [
+      {
+        "text": "Visitors around the world load the site quickly: a CDN serves it.",
+        "requirements": ["load-site"],
+        "step": 2
+      },
+      {
+        "text": "The bucket is private: nothing on the internet reads it directly.",
+        "requirements": ["private-bucket"],
+        "step": 1
+      },
+      {
+        "text": "The CDN may still read the private bucket.",
+        "requirements": ["load-site"],
+        "step": 2
+      }
+    ],
+    "steps": [
+      {
+        "title": "Keep the files in a private S3 bucket",
+        "explanation": [
+          "S3 keeps the site's files durably. New buckets block public access, and that is what this site needs: visitors must not read the bucket directly.",
+          "Mark the bucket as the site content."
+        ],
+        "concepts": ["managed-service"],
+        "solution": {
+          "schemaVersion": 1,
+          "packs": ["core", "aws"],
+          "components": [
+            {
+              "id": "visitors",
+              "type": "core.internet",
+              "label": "Visitors",
+              "meta": {
+                "position": {
+                  "x": 0,
+                  "y": 160
+                }
+              }
+            },
+            {
+              "id": "site-files",
+              "type": "aws.s3",
+              "label": "Site files",
+              "roles": ["site-content"],
+              "properties": {
+                "publicAccess": false
+              },
+              "meta": {
+                "position": {
+                  "x": 720,
+                  "y": 160
+                }
+              }
+            }
+          ],
+          "intents": []
+        }
+      },
+      {
+        "title": "Serve the site through CloudFront",
+        "explanation": [
+          "CloudFront is a content delivery network: it serves the files from locations near the visitors and caches them.",
+          "Give the distribution an origin for the bucket. With origin access control, CloudFront may read a bucket that blocks public access, so the bucket stays private."
+        ],
+        "concepts": ["cdn", "origin-access-control"],
+        "solution": {
+          "schemaVersion": 1,
+          "packs": ["core", "aws"],
+          "components": [
+            {
+              "id": "visitors",
+              "type": "core.internet",
+              "label": "Visitors",
+              "meta": {
+                "position": {
+                  "x": 0,
+                  "y": 160
+                }
+              }
+            },
+            {
+              "id": "site-cdn",
+              "type": "aws.cloudfront",
+              "label": "Site CDN",
+              "properties": {
+                "origins": [
+                  {
+                    "path": "/*",
+                    "target": "site-files"
+                  }
+                ]
+              },
+              "meta": {
+                "position": {
+                  "x": 360,
+                  "y": 160
+                }
+              }
+            },
+            {
+              "id": "site-files",
+              "type": "aws.s3",
+              "label": "Site files",
+              "roles": ["site-content"],
+              "properties": {
+                "publicAccess": false
+              },
+              "meta": {
+                "position": {
+                  "x": 720,
+                  "y": 160
+                }
+              }
+            }
+          ],
+          "intents": [
+            {
+              "id": "visitors-to-site-cdn",
+              "from": "visitors",
+              "to": "site-cdn",
+              "action": "read"
+            },
+            {
+              "id": "site-cdn-to-site-files",
+              "from": "site-cdn",
+              "to": "site-files",
+              "action": "read",
+              "port": "https"
+            }
+          ]
+        }
+      }
+    ],
+    "mistakes": [
+      {
+        "title": "The bucket is public",
+        "explanation": "The site loads through the CDN, but the bucket allows public access, so anyone can read it without CloudFront.",
+        "solution": {
+          "schemaVersion": 1,
+          "packs": ["core", "aws"],
+          "components": [
+            {
+              "id": "visitors",
+              "type": "core.internet",
+              "label": "Visitors",
+              "meta": {
+                "position": {
+                  "x": 0,
+                  "y": 160
+                }
+              }
+            },
+            {
+              "id": "site-cdn",
+              "type": "aws.cloudfront",
+              "label": "Site CDN",
+              "properties": {
+                "origins": [
+                  {
+                    "path": "/*",
+                    "target": "site-files"
+                  }
+                ]
+              },
+              "meta": {
+                "position": {
+                  "x": 360,
+                  "y": 160
+                }
+              }
+            },
+            {
+              "id": "site-files",
+              "type": "aws.s3",
+              "label": "Site files",
+              "roles": ["site-content"],
+              "properties": {
+                "publicAccess": true
+              },
+              "meta": {
+                "position": {
+                  "x": 720,
+                  "y": 160
+                }
+              }
+            }
+          ],
+          "intents": [
+            {
+              "id": "visitors-to-site-cdn",
+              "from": "visitors",
+              "to": "site-cdn",
+              "action": "read"
+            },
+            {
+              "id": "site-cdn-to-site-files",
+              "from": "site-cdn",
+              "to": "site-files",
+              "action": "read",
+              "port": "https"
+            }
+          ]
+        }
+      },
+      {
+        "title": "An API Gateway serves the files",
+        "explanation": "API Gateway can read the bucket through a service integration, so the files arrive. But nothing caches them near the visitors: the site must go through a CDN.",
+        "solution": {
+          "schemaVersion": 1,
+          "packs": ["core", "aws"],
+          "components": [
+            {
+              "id": "visitors",
+              "type": "core.internet",
+              "label": "Visitors",
+              "meta": {
+                "position": {
+                  "x": 0,
+                  "y": 160
+                }
+              }
+            },
+            {
+              "id": "site-api",
+              "type": "aws.api-gateway",
+              "label": "Site API",
+              "properties": {
+                "endpoint": "public",
+                "routes": [
+                  {
+                    "path": "/",
+                    "target": "site-files"
+                  }
+                ]
+              },
+              "meta": {
+                "position": {
+                  "x": 360,
+                  "y": 160
+                }
+              }
+            },
+            {
+              "id": "site-files",
+              "type": "aws.s3",
+              "label": "Site files",
+              "roles": ["site-content"],
+              "properties": {
+                "publicAccess": false
+              },
+              "meta": {
+                "position": {
+                  "x": 720,
+                  "y": 160
+                }
+              }
+            }
+          ],
+          "intents": [
+            {
+              "id": "visitors-to-site-api",
+              "from": "visitors",
+              "to": "site-api",
+              "action": "invoke",
+              "port": "https"
+            },
+            {
+              "id": "site-api-to-site-files",
+              "from": "site-api",
+              "to": "site-files",
+              "action": "read"
+            }
+          ]
+        }
+      }
+    ]
   }
 }

@@ -119,5 +119,565 @@
         "max": 0
       }
     ]
+  },
+  "walkthrough": {
+    "problems": [
+      {
+        "text": "Customers need a public HTTPS entry point.",
+        "requirements": ["https-api"],
+        "step": 2
+      },
+      {
+        "text": "The order logic runs without servers to manage.",
+        "requirements": ["uses-lambda", "no-servers"],
+        "step": 3
+      },
+      {
+        "text": "Every order is stored.",
+        "requirements": ["place-orders"],
+        "step": 1
+      },
+      {
+        "text": "The order data is not directly accessible from the internet.",
+        "requirements": ["private-orders"],
+        "step": 1
+      },
+      {
+        "text": "Each hop is allowed explicitly: the API's route and the function's permission.",
+        "requirements": ["place-orders"],
+        "step": 4
+      }
+    ],
+    "steps": [
+      {
+        "title": "Store the orders in a DynamoDB table",
+        "explanation": [
+          "DynamoDB is a managed NoSQL database: AWS runs, replicates and backs up the table, so there is no database server to look after.",
+          "A table has no public access of its own: only components that are given a permission can use it. Mark it as the order store so that the requirements know where the orders go."
+        ],
+        "concepts": ["managed-service", "eventual-consistency"],
+        "solution": {
+          "schemaVersion": 1,
+          "packs": ["core", "aws"],
+          "components": [
+            {
+              "id": "customers",
+              "type": "core.internet",
+              "label": "Customers",
+              "meta": {
+                "position": {
+                  "x": 0,
+                  "y": 160
+                }
+              }
+            },
+            {
+              "id": "orders",
+              "type": "aws.dynamodb",
+              "label": "Orders table",
+              "roles": ["order-store"],
+              "meta": {
+                "position": {
+                  "x": 720,
+                  "y": 420
+                }
+              }
+            }
+          ],
+          "intents": []
+        }
+      },
+      {
+        "title": "Open a public HTTPS API",
+        "explanation": [
+          "API Gateway is the managed front door of the shop: it has a public endpoint and only listens on HTTPS.",
+          "Connect the customers to it. They call the API; the API decides what happens next."
+        ],
+        "concepts": ["public-endpoint", "managed-service"],
+        "solution": {
+          "schemaVersion": 1,
+          "packs": ["core", "aws"],
+          "components": [
+            {
+              "id": "customers",
+              "type": "core.internet",
+              "label": "Customers",
+              "meta": {
+                "position": {
+                  "x": 0,
+                  "y": 160
+                }
+              }
+            },
+            {
+              "id": "orders-api",
+              "type": "aws.api-gateway",
+              "label": "Orders API",
+              "properties": {
+                "endpoint": "public"
+              },
+              "meta": {
+                "position": {
+                  "x": 360,
+                  "y": 160
+                }
+              }
+            },
+            {
+              "id": "orders",
+              "type": "aws.dynamodb",
+              "label": "Orders table",
+              "roles": ["order-store"],
+              "meta": {
+                "position": {
+                  "x": 720,
+                  "y": 420
+                }
+              }
+            }
+          ],
+          "intents": [
+            {
+              "id": "customers-to-orders-api",
+              "from": "customers",
+              "to": "orders-api",
+              "action": "invoke",
+              "port": "https"
+            }
+          ]
+        }
+      },
+      {
+        "title": "Run the order logic in Lambda",
+        "explanation": [
+          "A Lambda function runs code on demand: AWS provides and scales the machines, so the team has no server to manage.",
+          "The API only calls the function because a route says so. Drawing the line is not enough: the route on the API is what invokes the function."
+        ],
+        "concepts": ["serverless", "api-route"],
+        "solution": {
+          "schemaVersion": 1,
+          "packs": ["core", "aws"],
+          "components": [
+            {
+              "id": "customers",
+              "type": "core.internet",
+              "label": "Customers",
+              "meta": {
+                "position": {
+                  "x": 0,
+                  "y": 160
+                }
+              }
+            },
+            {
+              "id": "orders-api",
+              "type": "aws.api-gateway",
+              "label": "Orders API",
+              "properties": {
+                "endpoint": "public",
+                "routes": [
+                  {
+                    "path": "/orders",
+                    "target": "place-order"
+                  }
+                ]
+              },
+              "meta": {
+                "position": {
+                  "x": 360,
+                  "y": 160
+                }
+              }
+            },
+            {
+              "id": "place-order",
+              "type": "aws.lambda",
+              "label": "Place order",
+              "meta": {
+                "position": {
+                  "x": 720,
+                  "y": 160
+                }
+              }
+            },
+            {
+              "id": "orders",
+              "type": "aws.dynamodb",
+              "label": "Orders table",
+              "roles": ["order-store"],
+              "meta": {
+                "position": {
+                  "x": 720,
+                  "y": 420
+                }
+              }
+            }
+          ],
+          "intents": [
+            {
+              "id": "customers-to-orders-api",
+              "from": "customers",
+              "to": "orders-api",
+              "action": "invoke",
+              "port": "https"
+            },
+            {
+              "id": "orders-api-to-place-order",
+              "from": "orders-api",
+              "to": "place-order",
+              "action": "invoke"
+            }
+          ]
+        }
+      },
+      {
+        "title": "Let the function write the orders, and nothing more",
+        "explanation": [
+          "A new Lambda function may access nothing. Its execution role needs a permission on the table that allows write.",
+          "Give it write, not read-write: the function never reads the orders, and the smallest permission that works is the safest."
+        ],
+        "concepts": ["execution-role", "least-privilege"],
+        "solution": {
+          "schemaVersion": 1,
+          "packs": ["core", "aws"],
+          "components": [
+            {
+              "id": "customers",
+              "type": "core.internet",
+              "label": "Customers",
+              "meta": {
+                "position": {
+                  "x": 0,
+                  "y": 160
+                }
+              }
+            },
+            {
+              "id": "orders-api",
+              "type": "aws.api-gateway",
+              "label": "Orders API",
+              "properties": {
+                "endpoint": "public",
+                "routes": [
+                  {
+                    "path": "/orders",
+                    "target": "place-order"
+                  }
+                ]
+              },
+              "meta": {
+                "position": {
+                  "x": 360,
+                  "y": 160
+                }
+              }
+            },
+            {
+              "id": "place-order",
+              "type": "aws.lambda",
+              "label": "Place order",
+              "meta": {
+                "position": {
+                  "x": 720,
+                  "y": 160
+                }
+              },
+              "properties": {
+                "permissions": [
+                  {
+                    "resource": "orders",
+                    "access": "write"
+                  }
+                ]
+              }
+            },
+            {
+              "id": "orders",
+              "type": "aws.dynamodb",
+              "label": "Orders table",
+              "roles": ["order-store"],
+              "meta": {
+                "position": {
+                  "x": 720,
+                  "y": 420
+                }
+              }
+            }
+          ],
+          "intents": [
+            {
+              "id": "customers-to-orders-api",
+              "from": "customers",
+              "to": "orders-api",
+              "action": "invoke",
+              "port": "https"
+            },
+            {
+              "id": "orders-api-to-place-order",
+              "from": "orders-api",
+              "to": "place-order",
+              "action": "invoke"
+            },
+            {
+              "id": "place-order-to-orders",
+              "from": "place-order",
+              "to": "orders",
+              "action": "write"
+            }
+          ]
+        }
+      }
+    ],
+    "mistakes": [
+      {
+        "title": "The orders go into a public S3 bucket",
+        "explanation": "The function can write the orders, but the bucket allows public access, so anyone on the internet can read them.",
+        "solution": {
+          "schemaVersion": 1,
+          "packs": ["core", "aws"],
+          "components": [
+            {
+              "id": "customers",
+              "type": "core.internet",
+              "label": "Customers",
+              "meta": {
+                "position": {
+                  "x": 0,
+                  "y": 160
+                }
+              }
+            },
+            {
+              "id": "orders-api",
+              "type": "aws.api-gateway",
+              "label": "Orders API",
+              "properties": {
+                "endpoint": "public",
+                "routes": [
+                  {
+                    "path": "/orders",
+                    "target": "place-order"
+                  }
+                ]
+              },
+              "meta": {
+                "position": {
+                  "x": 360,
+                  "y": 160
+                }
+              }
+            },
+            {
+              "id": "place-order",
+              "type": "aws.lambda",
+              "label": "Place order",
+              "meta": {
+                "position": {
+                  "x": 720,
+                  "y": 160
+                }
+              },
+              "properties": {
+                "permissions": [
+                  {
+                    "resource": "orders",
+                    "access": "write"
+                  }
+                ]
+              }
+            },
+            {
+              "id": "orders",
+              "type": "aws.s3",
+              "label": "Orders bucket",
+              "roles": ["order-store"],
+              "properties": {
+                "publicAccess": true
+              },
+              "meta": {
+                "position": {
+                  "x": 720,
+                  "y": 420
+                }
+              }
+            }
+          ],
+          "intents": [
+            {
+              "id": "customers-to-orders-api",
+              "from": "customers",
+              "to": "orders-api",
+              "action": "invoke",
+              "port": "https"
+            },
+            {
+              "id": "orders-api-to-place-order",
+              "from": "orders-api",
+              "to": "place-order",
+              "action": "invoke"
+            },
+            {
+              "id": "place-order-to-orders",
+              "from": "place-order",
+              "to": "orders",
+              "action": "write"
+            }
+          ]
+        }
+      },
+      {
+        "title": "The API writes to the table directly",
+        "explanation": "API Gateway can write to DynamoDB through a service integration, so the orders arrive. But the order logic must run in Lambda, and no function is on the way.",
+        "solution": {
+          "schemaVersion": 1,
+          "packs": ["core", "aws"],
+          "components": [
+            {
+              "id": "customers",
+              "type": "core.internet",
+              "label": "Customers",
+              "meta": {
+                "position": {
+                  "x": 0,
+                  "y": 160
+                }
+              }
+            },
+            {
+              "id": "orders-api",
+              "type": "aws.api-gateway",
+              "label": "Orders API",
+              "properties": {
+                "endpoint": "public",
+                "routes": [
+                  {
+                    "path": "/orders",
+                    "target": "orders"
+                  }
+                ]
+              },
+              "meta": {
+                "position": {
+                  "x": 360,
+                  "y": 160
+                }
+              }
+            },
+            {
+              "id": "orders",
+              "type": "aws.dynamodb",
+              "label": "Orders table",
+              "roles": ["order-store"],
+              "meta": {
+                "position": {
+                  "x": 720,
+                  "y": 420
+                }
+              }
+            }
+          ],
+          "intents": [
+            {
+              "id": "customers-to-orders-api",
+              "from": "customers",
+              "to": "orders-api",
+              "action": "invoke",
+              "port": "https"
+            },
+            {
+              "id": "orders-api-to-orders",
+              "from": "orders-api",
+              "to": "orders",
+              "action": "write"
+            }
+          ]
+        }
+      },
+      {
+        "title": "The function has no permission",
+        "explanation": "The connection to the table is drawn, but a drawn line allows nothing: without a permission the function cannot write.",
+        "solution": {
+          "schemaVersion": 1,
+          "packs": ["core", "aws"],
+          "components": [
+            {
+              "id": "customers",
+              "type": "core.internet",
+              "label": "Customers",
+              "meta": {
+                "position": {
+                  "x": 0,
+                  "y": 160
+                }
+              }
+            },
+            {
+              "id": "orders-api",
+              "type": "aws.api-gateway",
+              "label": "Orders API",
+              "properties": {
+                "endpoint": "public",
+                "routes": [
+                  {
+                    "path": "/orders",
+                    "target": "place-order"
+                  }
+                ]
+              },
+              "meta": {
+                "position": {
+                  "x": 360,
+                  "y": 160
+                }
+              }
+            },
+            {
+              "id": "place-order",
+              "type": "aws.lambda",
+              "label": "Place order",
+              "meta": {
+                "position": {
+                  "x": 720,
+                  "y": 160
+                }
+              }
+            },
+            {
+              "id": "orders",
+              "type": "aws.dynamodb",
+              "label": "Orders table",
+              "roles": ["order-store"],
+              "meta": {
+                "position": {
+                  "x": 720,
+                  "y": 420
+                }
+              }
+            }
+          ],
+          "intents": [
+            {
+              "id": "customers-to-orders-api",
+              "from": "customers",
+              "to": "orders-api",
+              "action": "invoke",
+              "port": "https"
+            },
+            {
+              "id": "orders-api-to-place-order",
+              "from": "orders-api",
+              "to": "place-order",
+              "action": "invoke"
+            },
+            {
+              "id": "place-order-to-orders",
+              "from": "place-order",
+              "to": "orders",
+              "action": "write"
+            }
+          ]
+        }
+      }
+    ]
   }
 }

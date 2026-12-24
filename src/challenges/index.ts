@@ -1,5 +1,7 @@
 import type { Registry } from "solution-validator";
 import { type Challenge, parseChallenge } from "./challenge";
+import { type GlossaryTerm, parseGlossary } from "./glossary";
+import glossaryFile from "./glossary.json";
 import serverlessOrdersApi from "./serverless-orders-api.json";
 import staticWebsite from "./static-website.json";
 
@@ -11,12 +13,23 @@ export const CHALLENGE_FILES: readonly unknown[] = [serverlessOrdersApi, staticW
  * error and throws.
  */
 export function loadChallenges(registry: Registry): Challenge[] {
+  const concepts = new Set(loadGlossary().map((term) => term.id));
   return CHALLENGE_FILES.map((file, index) => {
-    const parsed = parseChallenge(file, registry);
+    const parsed = parseChallenge(file, registry, concepts);
     if (!parsed.ok) {
       const problems = [...parsed.errors, ...parsed.taskFindings.map((f) => f.message)];
       throw new Error(`Challenge ${index} is invalid: ${problems.join(" ")}`);
     }
     return parsed.challenge;
   });
+}
+
+/** The glossary file that ships with the game, as data for the tests. */
+export const GLOSSARY_FILE: unknown = glossaryFile;
+
+/** The shared glossary. It is validated in tests, so an invalid one throws. */
+export function loadGlossary(): GlossaryTerm[] {
+  const parsed = parseGlossary(glossaryFile);
+  if (!parsed.ok) throw new Error(`The glossary is invalid: ${parsed.errors.join(" ")}`);
+  return [...parsed.terms];
 }

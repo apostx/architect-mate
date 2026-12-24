@@ -1,0 +1,51 @@
+{
+  "formatVersion": 1,
+  "terms": [
+    {
+      "id": "managed-service",
+      "term": "Managed service",
+      "definition": "A service that the provider operates for you: it runs, patches, scales and replicates the servers underneath. You configure it; you do not look after machines."
+    },
+    {
+      "id": "serverless",
+      "term": "Serverless",
+      "definition": "You deploy code or use managed services and pay for what runs; there are no servers for you to provision or patch. Lambda functions are the usual example."
+    },
+    {
+      "id": "public-endpoint",
+      "term": "Public endpoint",
+      "definition": "An address that anyone on the internet can reach. Whether they may use what is behind it is a separate question: access control decides that."
+    },
+    {
+      "id": "api-route",
+      "term": "API route",
+      "definition": "A rule on an API that sends requests on a path to a target. In API Gateway the route also allows the API to invoke its target."
+    },
+    {
+      "id": "execution-role",
+      "term": "Execution role",
+      "definition": "The identity a Lambda function runs as. Its permissions decide what the function may access; a new function's role allows nothing."
+    },
+    {
+      "id": "least-privilege",
+      "term": "Least privilege",
+      "definition": "Give each component only the permissions it needs, and no more. A function that only writes gets write, not read-write."
+    },
+    {
+      "id": "cdn",
+      "term": "Content delivery network (CDN)",
+      "definition": "A network of locations close to the users that serves and caches content, so pages load quickly everywhere. CloudFront is the CDN of AWS."
+    },
+    {
+      "id": "origin-access-control",
+      "term": "Origin access control",
+      "definition": "Lets a CloudFront distribution read an S3 bucket that blocks public access, so visitors get the files only through the CDN."
+    },
+    {
+      "id": "eventual-consistency",
+      "term": "Eventual consistency",
+      "definition": "After a write, a read may briefly return the old value; all copies agree soon after. DynamoDB reads are eventually consistent unless a strongly consistent read is asked for.",
+      "checked": false
+    }
+  ]
+}
