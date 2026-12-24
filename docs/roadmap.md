@@ -76,6 +76,8 @@ Out of scope: remembering that a walkthrough was seen, hints that depend on the 
 
 ## Iteration 5 — Networks in the editor (approved 2026-12-24)
 
+Starts on SolutionValidator 0.22.0 (upgraded first, in its own pull request).
+
 VPCs, subnets, route tables, gateways and security groups on the canvas: placing components into zones and attaching filters, as SolutionValidator models them. It unlocks the three-tier (C3), high-availability (C4), private-subnet (C5) and VPC endpoint (C6) candidates, and caching (DAX, ElastiCache), file storage (EFS) and container (ECS, EKS) challenges, whose endpoints are private. Designs first.
 
 Release (every iteration): its `feat` commits produce the next minor version; merge the release pull request when the iteration is complete.
