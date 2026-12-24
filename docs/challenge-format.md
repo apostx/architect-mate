@@ -25,7 +25,7 @@ A challenge is one JSON file in `src/challenges/`, listed in `src/challenges/ind
 | `scenario` | The story, one paragraph per entry, in the style of an AWS certification exam question. |
 | `analysis` | The options of SolutionValidator's `analyze` for every evaluation: `level` (`logical` or `detailed`) and `assumptions` (`strict` or `pack-defaults`). Challenges use `pack-defaults`, so that settings the player does not touch take the pack's documented defaults, and the challenge stays decidable ([design.md §12](design.md#12-scoring-and-decidability--decided-2026-11-12)). |
 | `palette` | The component types the player may add, in display order, and for each type the properties the player may edit. Every type and property must exist in the loaded packs, and the type's pack must be one the task uses. Other properties stay unset (the pack default applies under `pack-defaults`). |
-| `task` | A SolutionValidator task ([formats.md](../node_modules/solution-validator/docs/formats.md#task) of the installed version). Its `id` is the challenge id and its `title` the challenge title. Requirements need a `description`: it is the text the player reads. |
+| `task` | A SolutionValidator task (the library's `docs/formats.md`, section "Task", at the installed release tag; see [CLAUDE.md](../CLAUDE.md#solutionvalidator-dependency)). Its `id` is the challenge id and its `title` the challenge title. Requirements need a `description`: it is the text the player reads. |
 
 Game data inside the task and the solution uses the library's free-form `meta`, which the library returns unchanged and never interprets:
 
@@ -35,7 +35,8 @@ Game data inside the task and the solution uses the library's free-form `meta`, 
 ## Rules for challenge content
 
 - Every requirement maps to a SolutionValidator requirement; the requirement's `description` says only what the library checks.
-- What the palette leaves out cannot be used. A challenge may use this to keep the design space small, but it must not claim that the library checked it. For example, C1 offers no servers, which makes "no servers to manage" true by construction; the library cannot forbid components yet ([solution-validator#30](https://github.com/apostx/solution-validator/issues/30)).
+- What the palette leaves out cannot be used. A challenge may use this to keep the design space small, but it must not claim that the library checked it. For example, C1 offers no servers, which makes "no servers to manage" true by construction. Since SolutionValidator 0.16.0 a requirement can forbid components (`uses` with `max: 0`), which a challenge can use instead when the palette offers them as distractors.
+- When the scenario says that something must happen *through* a component ("the order logic runs in Lambda", "reads go through the cache"), say it with `via` on the `reachable` requirement: a `uses` requirement only counts components, which an unconnected one satisfies.
 - The challenge must be decidable: for a complete solution every requirement is `pass` or `fail`.
 
 ## Fixtures and tests

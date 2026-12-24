@@ -1,6 +1,6 @@
 # Design decisions
 
-> **Status:** Iteration 1 implemented, in review · last updated 2026-11-13
+> **Status:** Iteration 1 merged, awaiting feedback · last updated 2026-12-24
 
 This document records the decisions about ArchitectMate. Items marked **Decided** are settled by the product owner. Items marked **Proposed** are suggestions and are not requirements until approved. The [product vision](product-vision.md) states the intent; where a decision here is more specific, this document wins.
 
@@ -30,11 +30,13 @@ Proposed, not decided: `elkjs` for automatic layout (Domain Map uses it) only if
 
 The Domain Map viewer has more UI experience to reuse (navigation, zoom, layout). Before building a comparable UI feature, review how Domain Map solves it, and reuse what fits. Domain Map is Apache-2.0; code taken from it keeps its notice.
 
-## 3. SolutionValidator dependency — Decided (2026-11-12)
+## 3. SolutionValidator dependency — Decided (2026-11-12), updated 2026-12-24
 
-The product owner chose to depend on a release tag of the library rather than an npm package. SolutionValidator is not on npm yet, and an npm `github:` dependency does not build it (npm packs only `dist`, `packs` and `schemas`, and `dist` is not committed). The game therefore installs the source tarball of the release tag from `codeload.github.com` and compiles the library from source, the way the library's own demo does. The lockfile pins the tarball's integrity hash. See [CLAUDE.md](../CLAUDE.md#solutionvalidator-dependency) for the upgrade procedure.
+The product owner chose to depend on a release of the library rather than waiting for an npm package. Until 0.13.0 the game installed the source tarball of the release tag from `codeload.github.com` and compiled the library from source, because an npm `github:` dependency does not build it (`dist` is not committed).
 
-When SolutionValidator is published to npm, switch to the npm package. Reported as [solution-validator#29](https://github.com/apostx/solution-validator/issues/29).
+Since 0.14.0 every SolutionValidator release has its built package attached ([solution-validator#29](https://github.com/apostx/solution-validator/issues/29)). With the upgrade to 0.17.0 (approved by the product owner on 2026-12-24), the game installs that release asset and imports the built library; the Vite aliases and TypeScript paths to the source are gone. The lockfile pins the asset's integrity hash. See [CLAUDE.md](../CLAUDE.md#solutionvalidator-dependency) for the upgrade procedure.
+
+When SolutionValidator is published to npm, switch to the npm package.
 
 ## 4. Hosting — Decided (2026-11-12)
 
@@ -99,7 +101,7 @@ The product owner delegated the editing interactions and the logical properties 
 **Built in Iteration 1 (2026-11-13), awaiting the product owner's feedback:**
 
 - **Adding components:** drag a type from the palette onto the canvas, or click it to place it to the right of the others (the view pans to it). New components are named after their type ("Lambda function 1"); the player can rename them.
-- **Connecting:** drag from a component's right handle to another component's left handle. The connection's action comes from what the target's type accepts (its `accepts` rules in the pack, from any source, so the player can draw a wrong connection and the library explains why it fails). One possible action is set directly; with several (for example read or write), a small chooser asks. The port is set when the action implies a single one (API Gateway: https; see [solution-validator#43](https://github.com/apostx/solution-validator/issues/43)). A connection's action can be changed in the inspector.
+- **Connecting:** drag from a component's right handle to another component's left handle. The connection's action comes from what the target's type accepts (its `accepts` rules in the pack, from any source, so the player can draw a wrong connection and the library explains why it fails). One possible action is set directly; with several (for example read or write), a small chooser asks. The port is set when the action implies a single one (API Gateway: https), so the connection's label shows it. Since SolutionValidator 0.15.0 the library implies such a port itself ([solution-validator#43](https://github.com/apostx/solution-validator/issues/43)), so this is only for the label. A connection's action can be changed in the inspector.
 - **Inspector:** selecting a component shows its type's description, its name, the challenge's roles as checkboxes, and the properties the challenge's palette exposes, edited from the pack's property schemas (enumerations as selects with the default marked, booleans as checkboxes, lists such as routes and permissions as rows with Add and Remove). A new list row is filled in, preferring the components this one connects to. Provided components are locked: they can be moved, but not edited or deleted.
 - **Deleting:** the inspector's Delete button, or Delete/Backspace on the canvas. Deleting a component also deletes its connections and the references to it in other components' settings (for example a permission on a deleted table), so the solution stays valid.
 - **Evaluating:** the Evaluate button. The results drawer opens below the canvas and the view fits the whole design. An incomplete solution (a role not assigned, or errors the library reports) is not evaluated; the drawer says what is missing. Otherwise it shows the overall result, each requirement's verdict with the library's evidence, and every connection's verdict with the evidence of the checks that did not pass; the connections on the canvas take their verdict's color (pass solid, fail dashed, undecidable dotted). After any change other than moving a component, the results are kept but marked as outdated and the canvas colors are removed, until the next evaluation.

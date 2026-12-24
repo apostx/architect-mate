@@ -1,18 +1,18 @@
 # Roadmap
 
-> **Status:** 2026-11-13 · **Current iteration: 1 (First playable challenge), implemented, in review**
+> **Status:** 2026-12-24 · **Current iteration: 1 (First playable challenge), merged, awaiting feedback**
 
 Only the current iteration is a commitment. Later iterations are proposals: their scope is confirmed with the product owner before each one starts. Decisions and open questions are in [design.md](design.md).
 
 | # | Iteration | Version | Status |
 |---|---|---|---|
 | 0 | Foundations | none (no `feat` commits) | Done |
-| 1 | First playable challenge | 0.1.0 | Implemented, in review |
+| 1 | First playable challenge | 0.1.0 | Merged, awaiting feedback |
 
 ## Iteration 0 — Foundations (done)
 
 - Repository setup: Vite, React, TypeScript, Vitest, Biome, commitlint.
-- SolutionValidator installed from its `v0.13.0` release tag ([design.md §3](design.md#3-solutionvalidator-dependency--decided-2026-11-12)), with a test that checks a sample solution against a sample task through the library.
+- SolutionValidator installed from its `v0.13.0` release tag ([design.md §3](design.md#3-solutionvalidator-dependency--decided-2026-11-12-updated-2026-12-24)), with a test that checks a sample solution against a sample task through the library.
 - GitHub Actions: CI (typecheck, lint, tests, build), commit message checks, release-please, GitHub Pages deployment.
 - Placeholder page ([design.md §10](design.md#10-iteration-0-shell--decided-2026-11-12)).
 - Documentation for online sessions: `CLAUDE.md`, `docs/design.md`, this roadmap, `docs/challenges.md`, `docs/validator-issues.md`.
@@ -40,6 +40,8 @@ Done (2026-11-13):
 3. Visual editing as described in [design.md §14](design.md#14-editing-interactions--decided-2026-11-12-delegated).
 4. Evaluation on the Evaluate button, with the incomplete, evaluated and outdated states.
 5. The placeholder page is replaced; the footer keeps the versions and the source link.
+
+Follow-up (2026-12-24): SolutionValidator upgraded to 0.17.0 and installed from its release asset ([design.md §3](design.md#3-solutionvalidator-dependency--decided-2026-11-12-updated-2026-12-24)); C1 now requires the order path to go through Lambda, and paths are shown from the library's chain data.
 
 Next: the product owner's feedback on the editing interactions (§14), then the release pull request for `0.1.0`.
 
