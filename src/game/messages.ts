@@ -68,7 +68,7 @@ export function connectionLabel(context: MessageContext, id: string): string {
 }
 
 /** "a Lambda function", "an EC2 instance", "an S3 bucket": the article as the name is spoken. */
-function withArticle(name: string): string {
+export function withArticle(name: string): string {
   const acronym = /^[A-Z0-9]{2,}/.test(name);
   const vowelSound = acronym ? /^[AEFHILMNORSX]/.test(name) : /^[aeiou]/i.test(name);
   return `${vowelSound ? "an" : "a"} ${name}`;

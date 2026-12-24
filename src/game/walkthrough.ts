@@ -1,0 +1,110 @@
+import type { PropertySchema, Registry, Solution } from "solution-validator";
+import type { WalkthroughProblem } from "../challenges/walkthrough";
+import type { Evaluation } from "./evaluate";
+import { componentLabel, connectionLabel, type MessageContext, withArticle } from "./messages";
+
+/** What a walkthrough step adds to the previous one, as text, and which ids are new. */
+export interface StepChanges {
+  readonly changes: readonly string[];
+  /** Components and connections that the step adds. */
+  readonly newIds: ReadonlySet<string>;
+}
+
+type FieldSchema = Extract<PropertySchema, { type: "array" }>["items"];
+
+function describeScalar(
+  context: MessageContext,
+  schema: FieldSchema | PropertySchema | undefined,
+  value: unknown,
+): string {
+  if (typeof value === "boolean") return value ? "on" : "off";
+  if (typeof value === "string" && schema?.type === "string" && schema["x-component-ref"]) {
+    return componentLabel(context, value);
+  }
+  return String(value);
+}
+
+/** A property value in words: "Path /orders, Target Place order". */
+function describeValue(
+  context: MessageContext,
+  schema: PropertySchema | undefined,
+  value: unknown,
+): string {
+  if (Array.isArray(value)) {
+    if (value.length === 0) return "none";
+    const items = schema?.type === "array" ? schema.items : undefined;
+    return value
+      .map((item) => {
+        if (typeof item !== "object" || item === null) return describeScalar(context, items, item);
+        const fields = items?.type === "object" ? items.properties : {};
+        return Object.entries(item as Record<string, unknown>)
+          .map(([name, field]) => {
+            const fieldSchema = fields[name];
+            return `${fieldSchema?.title ?? name} ${describeScalar(context, fieldSchema, field)}`;
+          })
+          .join(", ");
+      })
+      .join("; ");
+  }
+  return describeScalar(context, schema, value);
+}
+
+/**
+ * The changes from `previous` to `next`, in words, from the solutions themselves: new
+ * components, settings that are new or changed, and new connections.
+ */
+export function stepChanges(
+  registry: Registry,
+  context: MessageContext,
+  previous: Solution | undefined,
+  next: Solution,
+): StepChanges {
+  const changes: string[] = [];
+  const newIds = new Set<string>();
+  const before = new Map(
+    (previous?.components ?? []).map((component) => [component.id, component]),
+  );
+  for (const component of next.components) {
+    const type = registry.getType(component.type);
+    const old = before.get(component.id);
+    const label = componentLabel(context, component.id);
+    if (!old) {
+      newIds.add(component.id);
+      changes.push(`${label}, ${withArticle(type?.label ?? component.type)}`);
+    }
+    for (const role of component.roles ?? []) {
+      if (!old?.roles?.includes(role)) {
+        const roleLabel = context.challenge.task.roles?.find((r) => r.id === role)?.label ?? role;
+        changes.push(`${label} gets the role ${roleLabel}`);
+      }
+    }
+    for (const [name, value] of Object.entries(component.properties ?? {})) {
+      if (JSON.stringify(old?.properties?.[name]) === JSON.stringify(value)) continue;
+      const schema = type?.properties[name];
+      changes.push(
+        `On ${label}, ${schema?.title ?? name}: ${describeValue(context, schema, value)}`,
+      );
+    }
+  }
+  const beforeIntents = new Set((previous?.intents ?? []).map((intent) => intent.id));
+  for (const intent of next.intents ?? []) {
+    if (beforeIntents.has(intent.id)) continue;
+    newIds.add(intent.id);
+    const purpose = [intent.action, intent.port].filter((part) => part !== undefined).join(", ");
+    changes.push(
+      `Connection ${connectionLabel(context, intent.id)}${purpose ? ` (${purpose})` : ""}`,
+    );
+  }
+  return { changes, newIds };
+}
+
+/** Whether every requirement of a problem passes in an evaluation; undefined when not evaluated. */
+export function problemCovered(
+  problem: WalkthroughProblem,
+  evaluation: Evaluation | undefined,
+): boolean | undefined {
+  if (evaluation?.status !== "evaluated") return undefined;
+  return problem.requirements.every(
+    (id) => evaluation.requirements.find((result) => result.requirement === id)?.verdict === "pass",
+  );
+}

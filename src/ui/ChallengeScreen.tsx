@@ -2,6 +2,7 @@ import { ReactFlowProvider, useReactFlow } from "@xyflow/react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { IntentVerdict, Registry, Solution, Verdict } from "solution-validator";
 import type { Challenge, Position } from "../challenges/challenge";
+import type { GlossaryTerm } from "../challenges/glossary";
 import { type Evaluation, evaluate } from "../game/evaluate";
 import { componentLabel, type MessageContext } from "../game/messages";
 import {
@@ -14,16 +15,19 @@ import {
   removeComponent,
   removeConnection,
 } from "../game/solution";
+import { stepChanges } from "../game/walkthrough";
 import { Brief } from "./Brief";
 import { Canvas, type Selection } from "./Canvas";
 import { Inspector } from "./Inspector";
 import { Icon } from "./icons";
 import { Palette } from "./Palette";
 import { ResultsDrawer } from "./ResultsDrawer";
+import { WalkthroughPanel } from "./WalkthroughPanel";
 
 interface ChallengeScreenProps {
   challenge: Challenge;
   registry: Registry;
+  glossary: readonly GlossaryTerm[];
   /** Goes back to the challenge list. */
   onBack(): void;
 }
@@ -60,7 +64,15 @@ interface PendingConnection {
   point: Position;
 }
 
-function ChallengeWorkspace({ challenge, registry, onBack }: ChallengeScreenProps) {
+/** Where the walkthrough is: a step (0-based) or, past the steps, the typical mistakes. */
+interface WalkState {
+  page: number;
+  mistake: number;
+  /** Whether the brief was open before the walkthrough, to restore it afterwards. */
+  brief: boolean;
+}
+
+function ChallengeWorkspace({ challenge, registry, glossary, onBack }: ChallengeScreenProps) {
   const flow = useReactFlow();
   const canvasRef = useRef<HTMLDivElement>(null);
   const locked = useMemo(() => lockedIds(challenge), [challenge]);
@@ -72,10 +84,31 @@ function ChallengeWorkspace({ challenge, registry, onBack }: ChallengeScreenProp
   const [pending, setPending] = useState<PendingConnection | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [leaving, setLeaving] = useState(false);
+  const [walk, setWalk] = useState<WalkState | null>(null);
   const startKey = useMemo(() => designKey(initialSolution(challenge)), [challenge]);
 
   const context: MessageContext = { registry, challenge, solution };
   const outdated = evaluation !== null && evaluation.key !== designKey(solution);
+  const walkthrough = challenge.walkthrough;
+
+  // The walkthrough's page: the solution on the canvas, its evaluation and what it adds.
+  const walkView = useMemo(() => {
+    if (!walk || !walkthrough) return null;
+    const step = walkthrough.steps[walk.page];
+    const shown = step?.solution ?? walkthrough.mistakes[walk.mistake]?.solution;
+    if (!shown) return null;
+    const previous = step ? walkthrough.steps[walk.page - 1]?.solution : undefined;
+    const { changes, newIds } = step
+      ? stepChanges(registry, { registry, challenge, solution: shown }, previous, shown)
+      : { changes: [], newIds: new Set<string>() };
+    const result = evaluate(challenge, shown, registry);
+    const shownVerdicts = new Map<string, Verdict>(
+      result.status === "evaluated"
+        ? result.intents.map((intent) => [intent.intent, intent.verdict])
+        : [],
+    );
+    return { solution: shown, evaluation: result, changes, newIds, verdicts: shownVerdicts };
+  }, [walk, walkthrough, registry, challenge]);
   const intentResults =
     evaluation && !outdated && evaluation.result.status === "evaluated"
       ? evaluation.result.intents
@@ -93,6 +126,34 @@ function ChallengeWorkspace({ challenge, registry, onBack }: ChallengeScreenProp
     });
     return () => cancelAnimationFrame(frame);
   }, [evaluation, flow]);
+
+  // Each walkthrough page shows its whole solution.
+  useEffect(() => {
+    if (!walkView) return;
+    const frame = requestAnimationFrame(() => {
+      void flow.fitView({ padding: 0.2, maxZoom: 1, duration: 250 });
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [walkView, flow]);
+
+  /** Opens the walkthrough at a step, counted from 1. The panel needs the room of the brief. */
+  function openWalkthrough(step: number) {
+    setSelection(null);
+    setPending(null);
+    setNotice(null);
+    setWalk((current) => ({
+      page: Math.max(0, step - 1),
+      mistake: 0,
+      brief: current?.brief ?? briefOpen,
+    }));
+    setBriefOpen(false);
+  }
+
+  /** Back to the player's own design, with the brief as it was. */
+  function closeWalkthrough() {
+    if (walk) setBriefOpen(walk.brief);
+    setWalk(null);
+  }
 
   useEffect(() => {
     if (!pending && !notice && !leaving) return;
@@ -219,85 +280,166 @@ function ChallengeWorkspace({ challenge, registry, onBack }: ChallengeScreenProp
         >
           {briefOpen ? "Hide brief" : "Show brief"}
         </button>
-        <button type="button" className="primary-button" onClick={runEvaluation}>
+        {walkthrough && (
+          <button
+            type="button"
+            className={`secondary-button${walk ? " pressed" : ""}`}
+            aria-pressed={walk !== null}
+            disabled={!evaluation}
+            title={evaluation ? undefined : "Evaluate your design once to open the walkthrough."}
+            onClick={() => (walk ? closeWalkthrough() : openWalkthrough(1))}
+          >
+            <Icon name="flag" size={18} strokeWidth={2} />
+            Walkthrough
+          </button>
+        )}
+        <button
+          type="button"
+          className="primary-button"
+          disabled={walk !== null}
+          onClick={runEvaluation}
+        >
           <Icon name="check" size={18} strokeWidth={2.2} />
           Evaluate solution
         </button>
       </header>
 
-      {briefOpen && <Brief challenge={challenge} />}
+      {walk && (
+        <div className="walkthrough-banner" role="status">
+          <span>
+            You are looking at a reference solution, built step by step. Your own design is kept.
+          </span>
+          <button type="button" className="secondary-button" onClick={closeWalkthrough}>
+            Back to my design
+          </button>
+        </div>
+      )}
 
-      <main className="workspace">
-        <Canvas
+      {briefOpen && (
+        <Brief
           challenge={challenge}
-          registry={registry}
-          solution={solution}
-          locked={locked}
-          selection={selected}
-          verdicts={verdicts}
-          containerRef={canvasRef}
-          onSelect={setSelection}
-          onChange={setSolution}
-          onAdd={add}
-          onRemove={remove}
-          onConnect={connect}
+          {...(evaluation && walkthrough
+            ? {
+                problems: {
+                  evaluation: outdated ? undefined : evaluation.result,
+                  onShowHow: openWalkthrough,
+                },
+              }
+            : {})}
         />
-        <Palette registry={registry} palette={challenge.palette} onAdd={addNext} />
-        {selected && (
-          <Inspector
-            key={`${selected.kind}:${selected.id}`}
-            challenge={challenge}
-            registry={registry}
-            solution={solution}
-            locked={locked}
-            selection={selected}
-            intentResult={intentResults.find((result) => result.intent === selected.id)}
-            onChange={setSolution}
-            onRemove={remove}
-            onClose={() => setSelection(null)}
-          />
-        )}
-        {pending && (
-          <div
-            className="action-chooser floating-panel"
-            role="dialog"
-            aria-label="Choose the connection's action"
-            style={{ left: pending.point.x, top: pending.point.y }}
-          >
-            <p>
-              What does {componentLabel(context, pending.from)} do with{" "}
-              {componentLabel(context, pending.to)}?
-            </p>
-            <div className="action-chooser-buttons">
-              {pending.actions.map((action) => (
-                <button
-                  key={action}
-                  type="button"
-                  className="secondary-button"
-                  onClick={() => finishConnection(pending.from, pending.to, action)}
-                >
-                  {registry.getAction(action)?.label ?? action}
+      )}
+
+      <main className={`workspace${walkView ? " walking" : ""}`}>
+        {walkView && walk && walkthrough ? (
+          <>
+            <Canvas
+              challenge={challenge}
+              registry={registry}
+              solution={walkView.solution}
+              locked={locked}
+              selection={null}
+              verdicts={walkView.verdicts}
+              containerRef={canvasRef}
+              onSelect={() => {}}
+              onChange={() => {}}
+              onAdd={() => {}}
+              onRemove={() => {}}
+              onConnect={() => {}}
+              readOnly
+              highlighted={walkView.newIds}
+            />
+            <WalkthroughPanel
+              challenge={challenge}
+              registry={registry}
+              walkthrough={walkthrough}
+              glossary={glossary}
+              page={walk.page}
+              mistake={walk.mistake}
+              solution={walkView.solution}
+              evaluation={walkView.evaluation}
+              changes={walkView.changes}
+              onPage={(page) =>
+                setWalk((current) => (current ? { ...current, page, mistake: 0 } : current))
+              }
+              onMistake={(mistake) =>
+                setWalk((current) => (current ? { ...current, mistake } : current))
+              }
+            />
+          </>
+        ) : (
+          <>
+            <Canvas
+              challenge={challenge}
+              registry={registry}
+              solution={solution}
+              locked={locked}
+              selection={selected}
+              verdicts={verdicts}
+              containerRef={canvasRef}
+              onSelect={setSelection}
+              onChange={setSolution}
+              onAdd={add}
+              onRemove={remove}
+              onConnect={connect}
+            />
+            <Palette registry={registry} palette={challenge.palette} onAdd={addNext} />
+            {selected && (
+              <Inspector
+                key={`${selected.kind}:${selected.id}`}
+                challenge={challenge}
+                registry={registry}
+                solution={solution}
+                locked={locked}
+                selection={selected}
+                intentResult={intentResults.find((result) => result.intent === selected.id)}
+                onChange={setSolution}
+                onRemove={remove}
+                onClose={() => setSelection(null)}
+              />
+            )}
+            {pending && (
+              <div
+                className="action-chooser floating-panel"
+                role="dialog"
+                aria-label="Choose the connection's action"
+                style={{ left: pending.point.x, top: pending.point.y }}
+              >
+                <p>
+                  What does {componentLabel(context, pending.from)} do with{" "}
+                  {componentLabel(context, pending.to)}?
+                </p>
+                <div className="action-chooser-buttons">
+                  {pending.actions.map((action) => (
+                    <button
+                      key={action}
+                      type="button"
+                      className="secondary-button"
+                      onClick={() => finishConnection(pending.from, pending.to, action)}
+                    >
+                      {registry.getAction(action)?.label ?? action}
+                    </button>
+                  ))}
+                  <button type="button" className="link-button" onClick={() => setPending(null)}>
+                    Cancel
+                  </button>
+                </div>
+              </div>
+            )}
+            {notice && (
+              <div className="notice floating-panel" role="status">
+                {notice}
+                <button type="button" className="link-button" onClick={() => setNotice(null)}>
+                  Dismiss
                 </button>
-              ))}
-              <button type="button" className="link-button" onClick={() => setPending(null)}>
-                Cancel
-              </button>
-            </div>
-          </div>
-        )}
-        {notice && (
-          <div className="notice floating-panel" role="status">
-            {notice}
-            <button type="button" className="link-button" onClick={() => setNotice(null)}>
-              Dismiss
-            </button>
-          </div>
-        )}
-        {solution.components.length === (challenge.task.provided ?? []).length && (
-          <p className="canvas-hint">
-            Drag components from the left onto the canvas, then connect them from a component's
-            right edge.
-          </p>
+              </div>
+            )}
+            {solution.components.length === (challenge.task.provided ?? []).length && (
+              <p className="canvas-hint">
+                Drag components from the left onto the canvas, then connect them from a component's
+                right edge.
+              </p>
+            )}
+          </>
         )}
       </main>
 
@@ -330,7 +472,7 @@ function ChallengeWorkspace({ challenge, registry, onBack }: ChallengeScreenProp
         </div>
       )}
 
-      {evaluation && (
+      {evaluation && !walk && (
         <ResultsDrawer
           evaluation={evaluation.result}
           context={{ registry, challenge, solution: evaluation.solution }}

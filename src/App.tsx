@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { VERSION as VALIDATOR_VERSION } from "solution-validator";
-import { loadChallenges } from "./challenges/index";
+import { loadChallenges, loadGlossary } from "./challenges/index";
 import { ChallengeHome } from "./ui/ChallengeHome";
 import { ChallengeScreen } from "./ui/ChallengeScreen";
 import { createGameRegistry } from "./validation/registry";
@@ -11,6 +11,7 @@ const SOURCE_URL = "https://github.com/apostx/architect-mate";
 export function App() {
   const registry = useMemo(() => createGameRegistry(), []);
   const challenges = useMemo(() => loadChallenges(registry), [registry]);
+  const glossary = useMemo(() => loadGlossary(), []);
   const [openId, setOpenId] = useState<string | null>(null);
   const open = challenges.find((challenge) => challenge.id === openId);
 
@@ -21,6 +22,7 @@ export function App() {
           key={open.id}
           challenge={open}
           registry={registry}
+          glossary={glossary}
           onBack={() => setOpenId(null)}
         />
       ) : (
