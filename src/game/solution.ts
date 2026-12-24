@@ -220,7 +220,8 @@ export function connectionOptions(registry: Registry, targetType: string): Conne
 /**
  * The port a connection with this action uses: set when every `accepts` rule of the target's
  * type that names the action and limits ports names the same single port (API Gateway: https).
- * See solution-validator#43 for why the editor sets it.
+ * The library implies such a port itself (solution-validator#43); the editor sets it so that the
+ * connection's label shows it.
  */
 export function portFor(
   registry: Registry,

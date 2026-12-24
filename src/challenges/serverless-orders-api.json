@@ -39,9 +39,10 @@
       {
         "id": "place-orders",
         "type": "reachable",
-        "description": "Customers can place orders: a chain of working connections leads from Customers to the order store and ends with a write.",
+        "description": "Customers can place orders: a chain of working connections leads from Customers through a Lambda function to the order store and ends with a write.",
         "from": { "id": "customers" },
         "to": { "role": "order-store" },
+        "via": [{ "type": "aws.lambda" }],
         "action": "write"
       },
       {
