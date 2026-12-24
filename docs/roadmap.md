@@ -1,6 +1,6 @@
 # Roadmap
 
-> **Status:** 2026-12-24 · **Current iteration: 2 (More challenges and a challenge list), in progress**
+> **Status:** 2026-12-24 · **Current iteration: 2 (More challenges and a challenge list), implemented, in review**
 
 Only the current iteration is a commitment. Later iterations are proposals: their scope is confirmed with the product owner before each one starts. Decisions and open questions are in [design.md](design.md).
 
@@ -8,7 +8,7 @@ Only the current iteration is a commitment. Later iterations are proposals: thei
 |---|---|---|---|
 | 0 | Foundations | none (no `feat` commits) | Done |
 | 1 | First playable challenge | 0.1.0 | Done (released 2026-12-24) |
-| 2 | More challenges and a challenge list | 0.2.0 | Approved, in progress |
+| 2 | More challenges and a challenge list | 0.2.0 | Implemented, in review |
 | 3 | Diagram style after DomainMap | 0.3.0 | Approved |
 | 4 | Guided solution walkthrough | 0.4.0 | Approved |
 | 5 | Networks in the editor | 0.5.0 | Approved |
@@ -57,7 +57,7 @@ Goal: more than one challenge to play, and a way to choose between them.
 
 1. **C1 with a checked "no servers" requirement:** EC2 in the palette as a distractor, and `uses` `aws.ec2` with `max: 0` (approved 2026-12-24). Done.
 2. **C2, "Static website with a private bucket"** ([challenges.md](challenges.md#c2-static-website-with-a-private-bucket)), verified against SolutionValidator 0.17.0 with fixtures, all decidable. Done.
-3. **Challenge list:** designs first (two or three variants on the design canvas), then the chosen one. The player sees the challenges with their title and difficulty, opens one, and can go back to the list. Persistence stays out of scope, so the list does not remember what the player solved.
+3. **Challenge list:** three designs on the design canvas; the product owner chose the home with challenge cards ([design.md §19](design.md#19-challenge-list--decided-2026-12-24)). Done. Persistence stays out of scope, so the list does not remember what the player solved.
 
 Out of scope: progress tracking, points, accounts, persistence.
 
