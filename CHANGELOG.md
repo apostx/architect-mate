@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.2.0](https://github.com/apostx/architect-mate/compare/v0.1.0...v0.2.0) (2026-12-24)
+
+
+### Features
+
+* add the second challenge, "Static website with a private bucket" ([98504df](https://github.com/apostx/architect-mate/commit/98504dfbd904316755047b9e29f66536fa3f8959))
+* choose a challenge from a home screen with challenge cards ([4eeaf91](https://github.com/apostx/architect-mate/commit/4eeaf91c6576b80dbb93b10bfeef95f0501fb31d))
+* make "no servers to manage" a checked requirement of C1 ([618285b](https://github.com/apostx/architect-mate/commit/618285bf7af573d8a445aac1700868048f1f8a2f))
+
 ## 0.1.0 (2026-12-24)
 
 
