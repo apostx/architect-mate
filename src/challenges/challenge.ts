@@ -5,6 +5,10 @@ import {
   type Registry,
   type Task,
 } from "solution-validator";
+import { isPosition } from "./position";
+import { parseWalkthrough, type Walkthrough } from "./walkthrough";
+
+export { isPosition, type Position } from "./position";
 
 /** The challenge format version this game reads. See docs/challenge-format.md. */
 export const CHALLENGE_FORMAT_VERSION = 1;
@@ -34,6 +38,8 @@ export interface Challenge {
   readonly analysis: AnalyzeOptions;
   readonly palette: readonly PaletteEntry[];
   readonly task: Task;
+  /** The guided walkthrough, when the challenge has one (design.md §17). */
+  readonly walkthrough?: Walkthrough;
 }
 
 export type ParseChallengeResult =
@@ -55,6 +61,7 @@ const CHALLENGE_KEYS = new Set([
   "analysis",
   "palette",
   "task",
+  "walkthrough",
 ]);
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -118,9 +125,14 @@ function parsePalette(value: unknown, registry: Registry, errors: string[]): Pal
 
 /**
  * Validates a challenge file. The task goes through the library's `parseTask`; the game-only
- * content is checked here. Never throws for invalid input.
+ * content is checked here. `concepts`, the glossary's term ids, are checked against the
+ * walkthrough's concepts when given. Never throws for invalid input.
  */
-export function parseChallenge(input: unknown, registry: Registry): ParseChallengeResult {
+export function parseChallenge(
+  input: unknown,
+  registry: Registry,
+  concepts?: ReadonlySet<string>,
+): ParseChallengeResult {
   const errors: string[] = [];
   if (!isRecord(input)) {
     return { ok: false, errors: ["A challenge must be an object."], taskFindings: [] };
@@ -157,6 +169,11 @@ export function parseChallenge(input: unknown, registry: Registry): ParseChallen
     }
   }
 
+  const walkthrough =
+    input.walkthrough === undefined
+      ? undefined
+      : parseWalkthrough(input.walkthrough, task, registry, concepts, errors);
+
   if (errors.length > 0) return { ok: false, errors, taskFindings: parsedTask.findings };
   return {
     ok: true,
@@ -169,16 +186,7 @@ export function parseChallenge(input: unknown, registry: Registry): ParseChallen
       analysis,
       palette,
       task,
+      ...(walkthrough ? { walkthrough } : {}),
     },
   };
-}
-
-/** A position on the canvas, kept in a component's `meta.position`. */
-export interface Position {
-  readonly x: number;
-  readonly y: number;
-}
-
-export function isPosition(value: unknown): value is Position {
-  return isRecord(value) && Number.isFinite(value.x) && Number.isFinite(value.y);
 }
