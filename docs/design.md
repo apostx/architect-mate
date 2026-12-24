@@ -1,6 +1,6 @@
 # Design decisions
 
-> **Status:** Iteration 1 released (0.1.0), Iteration 2 in progress · last updated 2026-12-24
+> **Status:** Iterations 1 and 2 released (0.2.0), Iteration 3 in review · last updated 2026-12-24
 
 This document records the decisions about ArchitectMate. Items marked **Decided** are settled by the product owner. Items marked **Proposed** are suggestions and are not requirements until approved. The [product vision](product-vision.md) states the intent; where a decision here is more specific, this document wins.
 
@@ -147,9 +147,17 @@ The product owner raised the idea on 2026-11-13 and approved it on 2026-12-24 as
 - Does it show one reference solution, or also the typical mistakes (the failing fixtures) and why they fail?
 - Should the key concepts get a short glossary that the steps link to, and should it be shared across challenges?
 
-## 18. Diagram style — Approved for Iteration 3 (2026-12-24), style open
+## 18. Diagram style — Decided (2026-12-24): map cards
 
-The product owner suggested drawing the canvas in the style of DomainMap's architecture views (2026-11-13) and approved it on 2026-12-24 as Iteration 3 ([roadmap](roadmap.md)). Designs on the "Diagram styles" page of the design canvas (§8): the current style, DomainMap's map cards (white cards with a colored strip, regions for the internet and AWS) and its C4 boxes (filled shapes, cylinders for data stores, dashed relations and boundary). The product owner chooses one when the iteration starts. A region drawn around the AWS components would be visual only, not a network zone; Iteration 5 draws real zones.
+The product owner suggested drawing the canvas in the style of DomainMap's architecture views (2026-11-13), approved it as Iteration 3, and on 2026-12-24 chose **DomainMap's map cards** over its C4 boxes. Designs on the "Diagram styles" page of the design canvas (§8). Implemented in `src/ui/ComponentNode.tsx`, `RegionNode.tsx`, `regions.ts`, `ConnectionEdge.tsx`, `Palette.tsx` and `styles.css`:
+
+- **Cards:** white cards with a strip on the left in the category's color (edge teal, compute amber, data store indigo, external gray), the type's icon in that color above the name, "type · category" below it, and a tag in the corner: "Provided" with a lock for the challenge's provided components, otherwise the provider ("AWS"). Roles are pills under the type. A selected card gets a thick accent border and a ring. The connection handles sit on the card's left and right edges.
+- **Regions:** a tinted region with a large title behind the components of each provider pack ("AWS") and behind the parties on the internet ("Internet"), around the cards' bounding box; it follows the cards while they are dragged. Regions are only a drawing, computed from the component types: they are not network zones and nothing is validated by them. Network zones (VPCs, subnets) are drawn in Iteration 5, which will decide how the two relate.
+- **Connections:** a dot where a line starts, the arrowhead in the line's color, and the label as a small pill. After an evaluation the lines take their verdict's color, as before.
+- **Overview:** a minimap at the bottom right, in the strips' colors; hidden on narrow screens.
+- **Palette:** each type with a strip and an icon in its category's color.
+- Light and dark themes have their own tokens. The app keeps its system font: DomainMap's own font (Inter in the designs) is not loaded, so the page makes no requests to font services.
+- Cards added by clicking the palette go 360 px to the right of the rightmost card, so that connection labels fit between them.
 
 ## 19. Challenge list — Decided (2026-12-24)
 
@@ -169,4 +177,4 @@ These come from the vision or from the work so far. None is decided; ask the pro
 | Q5 | Is a sandbox (free design) mode wanted later? | Not a first-release requirement. |
 | Q8 | Should GitHub Pages serve every `main` push or only releases? | Currently every push to `main`. |
 
-Decided: Q1 (§11), Q2 (§12), Q3 (§14), Q4 (§13), Q6 (§15), Q7 (§16). Approved, with details open: Q9 (§17, Iteration 4), Q10 (§18, Iteration 3).
+Decided: Q1 (§11), Q2 (§12), Q3 (§14), Q4 (§13), Q6 (§15), Q7 (§16), Q10 (§18). Approved, with details open: Q9 (§17, Iteration 4).
