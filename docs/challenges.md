@@ -85,17 +85,22 @@ Verification ([fixtures](../test/fixtures/challenges/static-website/)):
 - `not-reachable`: users → the application servers (role) and → the database (role) directly.
 - `uses`: `aws.alb`.
 
+**Checked against 0.22.0 on 2026-12-24.** A reference design passes, and placement and routing mistakes fail: no internet gateway or no route to it, the load balancer in a private subnet, the load balancer targeting the database, a security group that does not allow the load balancer. Two library gaps limit it. With [#64](https://github.com/apostx/solution-validator/issues/64), a public endpoint whose security group opens only its port looks private. With [#65](https://github.com/apostx/solution-validator/issues/65), a design without security groups passes. Until they are fixed, C3 can only keep the endpoints private (the setting is not in the palette) and leave security groups optional.
+
 ### C4. Highly available web tier
 
 *The company in C3 had an outage when one data center failed. The web tier and the database must survive the loss of one availability zone.*
 
 - C3's requirements, plus `redundant` for the application tier (role) and the database (role).
 
-### C5. Private servers that download updates (needs verification)
+### C5. Private servers that download updates (blocked by #66)
 
 *Application servers in private subnets must download security updates from the internet, but nothing on the internet may open connections to them.*
 
-- `not-reachable`: users → the servers. Verify how a `reachable` requirement towards the internet (outbound through a NAT gateway) is expressed and evaluated before using it.
+- `reachable`: the servers (role) → a provided `core.internet` component ("Update servers"), port `https`.
+- `not-reachable`: users → the servers.
+
+**Checked against 0.22.0 on 2026-12-24:** blocked. Missing NAT gateways, a NAT gateway in the private subnet and missing internet gateways fail, as they should. But a private subnet routed straight to the internet gateway also passes, although servers without public addresses need a NAT gateway ([#66](https://github.com/apostx/solution-validator/issues/66)). Without that mistake the challenge does not teach the NAT gateway, so it waits for the fix.
 
 ### C6. Private access to object storage (needs verification)
 
