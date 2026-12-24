@@ -1,6 +1,6 @@
 # Design decisions
 
-> **Status:** Iteration 1 merged, awaiting feedback · last updated 2026-12-24
+> **Status:** Iteration 1 released (0.1.0), Iteration 2 in progress · last updated 2026-12-24
 
 This document records the decisions about ArchitectMate. Items marked **Decided** are settled by the product owner. Items marked **Proposed** are suggestions and are not requirements until approved. The [product vision](product-vision.md) states the intent; where a decision here is more specific, this document wins.
 
@@ -129,9 +129,9 @@ The product owner chose **variant B, "canvas first, results drawer"**, from the 
 - **Footer:** the versions of the app, SolutionValidator and its packs, and the source link.
 - On narrow screens the palette becomes a scrolling row at the top of the canvas and the inspector a sheet at its bottom.
 
-## 17. Guided solution walkthrough — Proposed (2026-11-13)
+## 17. Guided solution walkthrough — Approved for Iteration 4 (2026-12-24), details open
 
-The product owner raised the idea on 2026-11-13; it is not approved for an iteration yet.
+The product owner raised the idea on 2026-11-13 and approved it on 2026-12-24 as Iteration 4 ([roadmap](roadmap.md)). The questions below are settled with designs when the iteration starts.
 
 **The idea:** a step-by-step solver for a challenge that first lists the problems the solution has to cover (an interpretation of the scenario), then builds the solution one step at a time, showing the diagram with each new component and its settings and explaining why. It would make both the game's expectations and the architect's way of thinking visible, and anchor the key concepts (for example fault tolerance or eventual consistency) in a concrete design.
 
@@ -141,13 +141,17 @@ The product owner raised the idea on 2026-11-13; it is not approved for an itera
 - Each step is a SolutionValidator solution (the previous step plus a change) with a short explanation and the concepts it introduces. The game evaluates each step through the library and shows which requirements it meets, so the walkthrough demonstrates the same checks the player's design goes through, and tests can assert that the steps progress and that the last one passes.
 - A concept is only presented as checked when the library checks it. Concepts the library cannot check yet (consistency models, [solution-validator#40](https://github.com/apostx/solution-validator/issues/40)) can be explained, but are labelled as not verified by the game.
 
-**Questions for the product owner before it is scheduled:**
+**Questions to settle with the designs:**
 
 - When is it available: at any time, only after the player has evaluated at least once, or as a separate learning mode next to the challenge?
 - Does it show one reference solution, or also the typical mistakes (the failing fixtures) and why they fail?
 - Should the key concepts get a short glossary that the steps link to, and should it be shared across challenges?
 
-## 18. Open questions
+## 18. Diagram style — Approved for Iteration 3 (2026-12-24), style open
+
+The product owner suggested drawing the canvas in the style of DomainMap's architecture views (2026-11-13) and approved it on 2026-12-24 as Iteration 3 ([roadmap](roadmap.md)). Designs on the "Diagram styles" page of the design canvas (§8): the current style, DomainMap's map cards (white cards with a colored strip, regions for the internet and AWS) and its C4 boxes (filled shapes, cylinders for data stores, dashed relations and boundary). The product owner chooses one when the iteration starts. A region drawn around the AWS components would be visual only, not a network zone; Iteration 5 draws real zones.
+
+## 19. Open questions
 
 These come from the vision or from the work so far. None is decided; ask the product owner before building anything that depends on them.
 
@@ -155,7 +159,5 @@ These come from the vision or from the work so far. None is decided; ask the pro
 |---|---|---|
 | Q5 | Is a sandbox (free design) mode wanted later? | Not a first-release requirement. |
 | Q8 | Should GitHub Pages serve every `main` push or only releases? | Currently every push to `main`. |
-| Q9 | Should the guided solution walkthrough (§17) be built, and in which form? | Proposed on 2026-11-13. |
-| Q10 | Should the canvas draw components in the style of DomainMap's architecture views? | Optional, raised by the product owner on 2026-11-13. Designs on the "Diagram styles" page of the design canvas (§8): the current style, DomainMap's map cards (white cards with a colored strip, regions for the internet and AWS) and its C4 boxes (filled shapes, cylinders for data stores, dashed relations and boundary). A region drawn around the AWS components would be visual only, not a network zone. |
 
-Decided: Q1 (§11), Q2 (§12), Q3 (§14), Q4 (§13), Q6 (§15), Q7 (§16).
+Decided: Q1 (§11), Q2 (§12), Q3 (§14), Q4 (§13), Q6 (§15), Q7 (§16). Approved, with details open: Q9 (§17, Iteration 4), Q10 (§18, Iteration 3).

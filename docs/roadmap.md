@@ -1,13 +1,19 @@
 # Roadmap
 
-> **Status:** 2026-12-24 · **Current iteration: 1 (First playable challenge), merged, awaiting feedback**
+> **Status:** 2026-12-24 · **Current iteration: 2 (More challenges and a challenge list), in progress**
 
 Only the current iteration is a commitment. Later iterations are proposals: their scope is confirmed with the product owner before each one starts. Decisions and open questions are in [design.md](design.md).
 
 | # | Iteration | Version | Status |
 |---|---|---|---|
 | 0 | Foundations | none (no `feat` commits) | Done |
-| 1 | First playable challenge | 0.1.0 | Merged, awaiting feedback |
+| 1 | First playable challenge | 0.1.0 | Done (released 2026-12-24) |
+| 2 | More challenges and a challenge list | 0.2.0 | Approved, in progress |
+| 3 | Diagram style after DomainMap | 0.3.0 | Approved |
+| 4 | Guided solution walkthrough | 0.4.0 | Approved |
+| 5 | Networks in the editor | 0.5.0 | Approved |
+
+On 2026-12-24 the product owner approved iterations 2 to 5 together ("all of them can go"). The order is the developer AI's: the smallest and most independent first; the diagram style before the walkthrough and the networks, because both draw diagrams and network zones can reuse DomainMap's regions. Each iteration that changes the UI starts with designs for the product owner to choose from (design.md §8).
 
 ## Iteration 0 — Foundations (done)
 
@@ -17,7 +23,7 @@ Only the current iteration is a commitment. Later iterations are proposals: thei
 - Placeholder page ([design.md §10](design.md#10-iteration-0-shell--decided-2026-11-12)).
 - Documentation for online sessions: `CLAUDE.md`, `docs/design.md`, this roadmap, `docs/challenges.md`, `docs/validator-issues.md`.
 
-## Iteration 1 — First playable challenge (approved 2026-11-12)
+## Iteration 1 — First playable challenge (done, 0.1.0)
 
 Goal: the first challenge can be played end to end in the browser.
 
@@ -43,13 +49,34 @@ Done (2026-11-13):
 
 Follow-up (2026-12-24): SolutionValidator upgraded to 0.17.0 and installed from its release asset ([design.md §3](design.md#3-solutionvalidator-dependency--decided-2026-11-12-updated-2026-12-24)); C1 now requires the order path to go through Lambda, and paths are shown from the library's chain data.
 
-Next: the product owner's feedback on the editing interactions (§14), then the release pull request for `0.1.0`.
+Released as `0.1.0` on 2026-12-24. The product owner's feedback on the editing interactions (§14) is still welcome and becomes follow-up work.
+
+## Iteration 2 — More challenges and a challenge list (approved 2026-12-24)
+
+Goal: more than one challenge to play, and a way to choose between them.
+
+1. **C1 with a checked "no servers" requirement:** EC2 in the palette as a distractor, and `uses` `aws.ec2` with `max: 0` (approved 2026-12-24). Done.
+2. **C2, "Static website with a private bucket"** ([challenges.md](challenges.md#c2-static-website-with-a-private-bucket)), verified against SolutionValidator 0.17.0 with fixtures, all decidable. Done.
+3. **Challenge list:** designs first (two or three variants on the design canvas), then the chosen one. The player sees the challenges with their title and difficulty, opens one, and can go back to the list. Persistence stays out of scope, so the list does not remember what the player solved.
+
+Out of scope: progress tracking, points, accounts, persistence.
+
+## Iteration 3 — Diagram style after DomainMap (approved 2026-12-24)
+
+Restyle the canvas after one of DomainMap's architecture views (Q10, design.md §18). The designs are on the "Diagram styles" page of the design canvas; the product owner chooses between the map cards and the C4 boxes when the iteration starts.
+
+## Iteration 4 — Guided solution walkthrough (approved 2026-12-24)
+
+The step-by-step solver of design.md §17 (Q9), for the challenges there are by then. The open questions in §17 (when it is available, whether it shows the typical mistakes, a shared glossary) are settled with designs when the iteration starts.
+
+## Iteration 5 — Networks in the editor (approved 2026-12-24)
+
+VPCs, subnets, route tables, gateways and security groups on the canvas: placing components into zones and attaching filters, as SolutionValidator models them. It unlocks the three-tier (C3), high-availability (C4), private-subnet (C5) and VPC endpoint (C6) candidates, and caching (DAX, ElastiCache), file storage (EFS) and container (ECS, EKS) challenges, whose endpoints are private. Designs first.
 
 Release: the iteration's `feat` commits produce `0.1.0`; merge the release pull request when the iteration is complete.
 
 ## Later (not scheduled; each item needs approval)
 
-- A guided solution walkthrough: the problems a challenge's solution must cover, then the solution built step by step with explanations of the concepts ([design.md §17](design.md#17-guided-solution-walkthrough--proposed-2026-11-13), Q9).
 - More challenges from [challenges.md](challenges.md), from simple to harder.
 - System design interview–style challenges, once SolutionValidator can check what they need.
 - Scoring, if the product owner wants points later (§12).
