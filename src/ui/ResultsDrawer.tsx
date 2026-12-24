@@ -143,7 +143,7 @@ function EvaluatedDetails({
                   <ul className={`evidence-list${result.verdict === "pass" ? " muted" : ""}`}>
                     {result.evidence.map((evidence, index) => (
                       // biome-ignore lint/suspicious/noArrayIndexKey: evidence has no id
-                      <li key={index}>{renderEvidence(context, evidence)}</li>
+                      <li key={index}>{renderEvidence(context, evidence, result.chain)}</li>
                     ))}
                   </ul>
                 </div>

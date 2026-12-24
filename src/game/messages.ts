@@ -3,6 +3,7 @@ import {
   type Evidence,
   type EvidenceCode,
   type Registry,
+  type RequirementResult,
   renderMessage,
   type Solution,
 } from "solution-validator";
@@ -27,6 +28,10 @@ const TEMPLATES: Partial<Record<EvidenceCode, string>> = {
   PATH_FOUND: "Works: {path}.",
   PATH_UNDECIDABLE: "A chain exists, {path}, but these connections are undecidable: {intents}.",
   PATH_MISSING: "No chain of working connections leads from {from} to {to}{purpose}.",
+  PATH_BYPASSES_VIA: "Works, but not through {via}: {path}.",
+  PORT_IMPLIED: "The connection {intent} states no port, and {to} can only be reached on {port}.",
+  PORT_NOT_STATED:
+    "The connection {intent} states no port, and its target can be reached on more than one, so it is not known whether it uses {port}.",
   NOT_ACCESSIBLE: "Not directly accessible ({pairs} combinations checked).",
 };
 
@@ -85,23 +90,44 @@ function describeSelector(context: MessageContext, text: string): string {
   return rendered.every((part) => part !== undefined) ? rendered.join(" that is ") : text;
 }
 
-/** Renders a chain of the library ("users → api (i1) → fn (i2)") with labels. See #45. */
-function describePath(context: MessageContext, path: string): string {
-  return path
-    .split(" → ")
-    .map((step) => {
-      const match = /^(\S+)(?: \((\S+)\))?$/.exec(step);
-      return match?.[1] ? componentLabel(context, match[1]) : step;
-    })
+/** The chain a `reachable` result is based on (solution-validator#45). */
+export type Chain = NonNullable<RequirementResult["chain"]>;
+
+/** "Customers → Orders API → Place order", from a requirement's chain. */
+function describeChain(context: MessageContext, chain: Chain): string {
+  const first = chain[0];
+  if (!first) return "";
+  return [first.from, ...chain.map((step) => step.to)]
+    .map((id) => componentLabel(context, id))
     .join(" → ");
 }
 
-function describeValue(context: MessageContext, code: EvidenceCode, name: string, value: unknown) {
+/** Renders the library's list of `via` selectors ("type aws.lambda, then type aws.dax"). */
+function describeVia(context: MessageContext, text: string): string {
+  return text
+    .split(", then ")
+    .map((part) => describeSelector(context, part))
+    .join(", then ");
+}
+
+function describeValue(
+  context: MessageContext,
+  code: EvidenceCode,
+  name: string,
+  value: unknown,
+  chain: Chain | undefined,
+) {
   if (typeof value !== "string") return value;
   if (TYPE_PARAMS.has(name)) return typeLabel(context, value);
   if (SELECTOR_PARAMS.has(name) || (SELECTOR_CODES.has(code) && (name === "from" || name === "to")))
     return describeSelector(context, value);
-  if (name === "path") return describePath(context, value);
+  // The path text names component and connection ids; the chain has them as data.
+  if (name === "path") return chain ? describeChain(context, chain) : value;
+  if (name === "via") return describeVia(context, value);
+  if (name === "purpose") {
+    const through = /^(.*) through (.+)$/.exec(value);
+    return through ? `${through[1]} through ${describeVia(context, through[2] ?? "")}` : value;
+  }
   if (name === "intents") {
     return value
       .split(", ")
@@ -128,13 +154,17 @@ function propertyTitle(context: MessageContext, name: string): string {
   return name;
 }
 
-export function renderEvidence(context: MessageContext, evidence: Evidence): string {
+/**
+ * Renders one piece of evidence. Pass a `reachable` requirement's `chain` with its evidence, so
+ * that the path is shown with the player's names.
+ */
+export function renderEvidence(context: MessageContext, evidence: Evidence, chain?: Chain): string {
   const template = TEMPLATES[evidence.code] ?? EVIDENCE_CODES[evidence.code]?.template;
   if (!template) return evidence.message;
   const params = Object.fromEntries(
     Object.entries(evidence.params).map(([name, value]) => [
       name,
-      describeValue(context, evidence.code, name, value),
+      describeValue(context, evidence.code, name, value, chain),
     ]),
   );
   return renderMessage(template, params as Evidence["params"]);

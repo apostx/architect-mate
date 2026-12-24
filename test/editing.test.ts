@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { loadChallenges } from "../src/challenges/index";
 import { evaluate } from "../src/game/evaluate";
@@ -146,7 +147,7 @@ describe("evidence messages", () => {
     const context = { registry, challenge, solution: named };
     const place = evaluation.requirements.find((result) => result.requirement === "place-orders");
     expect(place?.evidence.map((evidence) => renderEvidence(context, evidence))).toEqual([
-      "No chain of working connections leads from Customers to the order store (write).",
+      "No chain of working connections leads from Customers to the order store (write) through a Lambda function.",
     ]);
     const failing = evaluation.intents.find((intent) => intent.verdict === "fail");
     const authorization = failing?.checks.find((check) => check.check === "authorization");
@@ -162,7 +163,7 @@ describe("evidence messages", () => {
     if (evaluation.status !== "evaluated") throw new Error("Not evaluated");
     const context = { registry, challenge, solution };
     const texts = evaluation.requirements.flatMap((result) =>
-      result.evidence.map((evidence) => renderEvidence(context, evidence)),
+      result.evidence.map((evidence) => renderEvidence(context, evidence, result.chain)),
     );
     expect(texts).toEqual([
       "Works: Customers → API Gateway 1 → Lambda function 1 → DynamoDB table 1.",
@@ -170,5 +171,24 @@ describe("evidence messages", () => {
       "Not directly accessible (2 combinations checked).",
       "1 component(s) match a Lambda function; at least 1 required.",
     ]);
+  });
+
+  it("says when the working chain bypasses the components the requirement names", () => {
+    const solution = JSON.parse(
+      readFileSync(
+        new URL(
+          "./fixtures/challenges/serverless-orders-api/fail-lambda-bypassed.solution.json",
+          import.meta.url,
+        ),
+        "utf8",
+      ),
+    );
+    const evaluation = evaluate(challenge, solution, registry);
+    if (evaluation.status !== "evaluated") throw new Error("Not evaluated");
+    const context = { registry, challenge, solution };
+    const place = evaluation.requirements.find((result) => result.requirement === "place-orders");
+    expect(
+      place?.evidence.map((evidence) => renderEvidence(context, evidence, place.chain)),
+    ).toEqual(["Works, but not through a Lambda function: Customers → Orders API → Orders table."]);
   });
 });

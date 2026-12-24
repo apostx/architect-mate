@@ -44,12 +44,12 @@
     }
   ],
   "meta": {
-    "note": "The API writes to the table directly, through an API Gateway service integration. The challenge requires Lambda.",
+    "note": "The API writes to the table directly, through an API Gateway service integration. The connection works, but the order logic must run in Lambda.",
     "expected": {
       "status": "evaluated",
       "verdict": "fail",
       "requirements": {
-        "place-orders": "pass",
+        "place-orders": "fail",
         "https-api": "pass",
         "private-orders": "pass",
         "uses-lambda": "fail"
