@@ -1224,3 +1224,311 @@ select {
   justify-content: flex-end;
   gap: 8px;
 }
+
+/* Walkthrough (design.md §17, layout A with per-problem hints) */
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+.primary-button:disabled,
+.secondary-button:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.secondary-button.pressed {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  color: var(--accent-strong);
+  font-weight: 600;
+}
+
+.walkthrough-banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+  padding: 8px 20px;
+  background: var(--accent-soft);
+  border-bottom: 1px solid var(--border);
+}
+
+.walkthrough-banner .secondary-button {
+  min-height: 36px;
+}
+
+.workspace.walking .canvas {
+  right: 400px;
+}
+
+.walkthrough {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: 400px;
+  overflow: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 20px;
+  background: var(--surface);
+  border-left: 1px solid var(--border);
+}
+
+.walkthrough-problems-toggle {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  min-height: 40px;
+  padding: 0 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--bg);
+  text-align: left;
+  cursor: pointer;
+}
+
+.walkthrough-problems,
+.brief-problems ol {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.walkthrough-problems li,
+.brief-problems li {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+
+.walkthrough-problems li > span:nth-child(2),
+.brief-problem-text {
+  flex: 1 1 auto;
+}
+
+.mark-pass {
+  color: var(--pass);
+}
+
+.mark-fail {
+  color: var(--fail);
+}
+
+.mark-open {
+  color: var(--muted);
+}
+
+.walkthrough-step {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.walkthrough-step h2 {
+  margin: 0;
+  font-size: 20px;
+}
+
+.walkthrough-step p,
+.walkthrough-section p {
+  margin: 0;
+}
+
+.walkthrough-step-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.walkthrough-progress {
+  display: flex;
+  gap: 6px;
+}
+
+.walkthrough-progress span {
+  width: 24px;
+  height: 6px;
+  border-radius: 3px;
+  background: var(--border);
+}
+
+.walkthrough-progress span.done {
+  background: var(--pass);
+}
+
+.walkthrough-progress span.current {
+  background: var(--accent);
+}
+
+.walkthrough-section {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.walkthrough-section ul {
+  margin: 0;
+  padding-left: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.concept-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.concept-chip {
+  min-height: 32px;
+  padding: 0 12px;
+  border: 1px solid var(--border-strong);
+  border-radius: 999px;
+  background: var(--surface);
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.concept-chip.open {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  color: var(--accent-strong);
+}
+
+.concept-definition {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--bg);
+}
+
+.walkthrough-section ul.walkthrough-checks {
+  padding-left: 0;
+  list-style: none;
+  gap: 6px;
+}
+
+.walkthrough-checks li {
+  display: flex;
+  gap: 8px;
+  align-items: baseline;
+}
+
+.walkthrough-checks .check-pass > span:first-child {
+  color: var(--pass);
+}
+
+.walkthrough-checks .check-fail > span:first-child {
+  color: var(--fail);
+}
+
+.walkthrough-checks .check-undecidable > span:first-child {
+  color: var(--undecided);
+}
+
+.walkthrough-evidence {
+  display: block;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.walkthrough-nav {
+  margin-top: auto;
+  padding-top: 8px;
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.mistake-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.mistake-button {
+  width: 100%;
+  min-height: 44px;
+  padding: 8px 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+  text-align: left;
+  cursor: pointer;
+}
+
+.mistake-button.current {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  font-weight: 600;
+}
+
+.component-node.is-new {
+  border: 2px dashed var(--accent);
+  box-shadow: 0 0 0 4px var(--accent-soft);
+}
+
+.component-node-new {
+  position: absolute;
+  left: 12px;
+  top: 6px;
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: var(--accent);
+  color: var(--on-accent);
+  font-size: 10px;
+  font-weight: 700;
+}
+
+.canvas .react-flow__edge.is-new .react-flow__edge-path {
+  stroke-width: 3;
+}
+
+.brief-problems {
+  flex: 1 1 420px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.brief-problems .link-button {
+  flex: none;
+  min-height: 28px;
+}
+
+@media (max-width: 760px) {
+  .workspace.walking .canvas {
+    right: 0;
+    bottom: 55%;
+  }
+
+  .walkthrough {
+    top: 45%;
+    left: 0;
+    width: auto;
+    border-left: 0;
+    border-top: 1px solid var(--border);
+  }
+}

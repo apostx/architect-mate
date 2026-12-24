@@ -59,6 +59,10 @@ interface CanvasProps {
   onRemove(selection: NonNullable<Selection>): void;
   /** The player drew a connection; the screen asks for its action where needed. */
   onConnect(from: string, to: string, point: { x: number; y: number }): void;
+  /** A walkthrough step: nothing can be moved, connected, selected or deleted. */
+  readOnly?: boolean;
+  /** Components and connections marked as new (a walkthrough step's additions). */
+  highlighted?: ReadonlySet<string>;
 }
 
 interface Size {
@@ -84,6 +88,8 @@ export function Canvas({
   onAdd,
   onRemove,
   onConnect,
+  readOnly = false,
+  highlighted,
 }: CanvasProps) {
   const flow = useReactFlow();
   const [dragging, setDragging] = useState<Record<string, Position>>({});
@@ -105,7 +111,7 @@ export function Canvas({
         ...(size ? { measured: size } : {}),
         zIndex: 1,
         selected: selection?.kind === "component" && selection.id === component.id,
-        deletable: !locked.has(component.id),
+        deletable: !readOnly && !locked.has(component.id),
         data: {
           label: component.label ?? component.id,
           type: component.type,
@@ -117,6 +123,7 @@ export function Canvas({
           provider: kind && kind !== "internet" ? regionLabel(kind) : undefined,
           roles: (component.roles ?? []).map((role) => roleLabel(context, role)),
           locked: locked.has(component.id),
+          isNew: highlighted?.has(component.id) ?? false,
         },
       };
     });
@@ -148,7 +155,7 @@ export function Canvas({
       }),
     );
     return [...regions, ...cards];
-  }, [solution, registry, challenge, dragging, measured, selection, locked]);
+  }, [solution, registry, challenge, dragging, measured, selection, locked, readOnly, highlighted]);
 
   const edges = useMemo<ConnectionEdgeType[]>(
     () =>
@@ -165,7 +172,12 @@ export function Canvas({
             height: 18,
             color: verdict ? VERDICT_COLORS[verdict] : "var(--edge)",
           },
-          className: verdict ? `verdict-${verdict}` : "",
+          className: [
+            verdict ? `verdict-${verdict}` : "",
+            highlighted?.has(intent.id) ? "is-new" : "",
+          ]
+            .filter(Boolean)
+            .join(" "),
           selected: selection?.kind === "connection" && selection.id === intent.id,
           data: {
             purpose: [intent.action, intent.port].filter((part) => part !== undefined).join(" · "),
@@ -173,7 +185,7 @@ export function Canvas({
           },
         };
       }),
-    [solution.intents, verdicts, selection],
+    [solution.intents, verdicts, selection, highlighted],
   );
 
   function onNodesChange(changes: NodeChange<CanvasNode>[]) {
@@ -213,7 +225,7 @@ export function Canvas({
 
   function onDrop(event: DragEvent) {
     const type = event.dataTransfer.getData(DRAG_FORMAT);
-    if (!type) return;
+    if (!type || readOnly) return;
     event.preventDefault();
     const position = flow.screenToFlowPosition({ x: event.clientX, y: event.clientY });
     onAdd(type, { x: position.x - 80, y: position.y - 30 });
@@ -239,17 +251,22 @@ export function Canvas({
         onEdgesChange={onEdgesChange}
         onConnect={handleConnect}
         onNodeClick={(_event, node) => {
-          if (node.type === "component") onSelect({ kind: "component", id: node.id });
+          if (!readOnly && node.type === "component") onSelect({ kind: "component", id: node.id });
         }}
-        onEdgeClick={(_event, edge) => onSelect({ kind: "connection", id: edge.id })}
+        onEdgeClick={(_event, edge) => {
+          if (!readOnly) onSelect({ kind: "connection", id: edge.id });
+        }}
         onPaneClick={() => onSelect(null)}
+        nodesDraggable={!readOnly}
+        nodesConnectable={!readOnly}
+        elementsSelectable={!readOnly}
         onDragOver={(event) => {
           event.preventDefault();
           event.dataTransfer.dropEffect = "copy";
         }}
         onDrop={onDrop}
         elevateEdgesOnSelect={false}
-        deleteKeyCode={["Backspace", "Delete"]}
+        deleteKeyCode={readOnly ? null : ["Backspace", "Delete"]}
         fitView
         fitViewOptions={{ padding: 0.4, maxZoom: 1 }}
         minZoom={0.3}
@@ -257,20 +274,22 @@ export function Canvas({
       >
         <Background gap={20} />
         <Controls showInteractive={false} position="bottom-left" />
-        <MiniMap
-          className="minimap"
-          position="bottom-right"
-          pannable
-          zoomable
-          ariaLabel="Overview of the design"
-          nodeColor={(node) =>
-            node.type === "region"
-              ? "transparent"
-              : (MINIMAP_COLORS[(node.data as { category?: string }).category ?? ""] ?? "#66758a")
-          }
-          nodeStrokeColor={(node) => (node.type === "region" ? "#b7bdf1" : "transparent")}
-          nodeBorderRadius={4}
-        />
+        {!readOnly && (
+          <MiniMap
+            className="minimap"
+            position="bottom-right"
+            pannable
+            zoomable
+            ariaLabel="Overview of the design"
+            nodeColor={(node) =>
+              node.type === "region"
+                ? "transparent"
+                : (MINIMAP_COLORS[(node.data as { category?: string }).category ?? ""] ?? "#66758a")
+            }
+            nodeStrokeColor={(node) => (node.type === "region" ? "#b7bdf1" : "transparent")}
+            nodeBorderRadius={4}
+          />
+        )}
       </ReactFlow>
     </div>
   );

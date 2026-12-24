@@ -109,3 +109,32 @@ describe.each(challenges.map((challenge) => [challenge.id, challenge] as const))
     });
   },
 );
+
+describe("step changes", () => {
+  it("lists what a step adds, with the player's words", async () => {
+    const { stepChanges } = await import("../src/game/walkthrough");
+    const challenge = challenges[0];
+    const walkthrough = challenge?.walkthrough;
+    if (!challenge || !walkthrough) throw new Error("No walkthrough");
+    const [, second, third, fourth] = walkthrough.steps;
+    if (!second || !third || !fourth) throw new Error("Missing steps");
+    const context = { registry, challenge, solution: third.solution };
+    const changes = stepChanges(registry, context, second.solution, third.solution);
+    expect(changes.changes).toEqual([
+      "On Orders API, Routes: Path /orders, Target Place order",
+      "Place order, a Lambda function",
+      "Connection Orders API → Place order (invoke)",
+    ]);
+    expect([...changes.newIds].sort()).toEqual(["orders-api-to-place-order", "place-order"]);
+    const last = stepChanges(
+      registry,
+      { ...context, solution: fourth.solution },
+      third.solution,
+      fourth.solution,
+    );
+    expect(last.changes).toEqual([
+      "On Place order, Permissions: Resource Orders table, Access write",
+      "Connection Place order → Orders table (write)",
+    ]);
+  });
+});

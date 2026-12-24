@@ -13,6 +13,8 @@ export type ComponentNodeData = {
   /** Labels of the roles the player gave the component. */
   roles: readonly string[];
   locked: boolean;
+  /** Added by the walkthrough step shown. */
+  isNew: boolean;
 };
 
 export type ComponentNodeType = Node<ComponentNodeData, "component">;
@@ -24,10 +26,12 @@ export type ComponentNodeType = Node<ComponentNodeData, "component">;
 export function ComponentNode({ data, selected }: NodeProps<ComponentNodeType>) {
   const classes = ["component-node", `category-${data.category ?? "unknown"}`];
   if (selected) classes.push("selected");
+  if (data.isNew) classes.push("is-new");
   return (
     <div className={classes.join(" ")}>
       <Handle type="target" position={Position.Left} />
       <span className="component-node-strip" aria-hidden="true" />
+      {data.isNew && <span className="component-node-new">New</span>}
       {data.locked ? (
         <span className="component-node-tag" title="Provided by the challenge">
           <Icon name="lock" size={10} strokeWidth={2.6} />
