@@ -1,7 +1,7 @@
 import type { Registry } from "solution-validator";
 import type { PaletteEntry } from "../challenges/challenge";
 import { DRAG_FORMAT } from "./Canvas";
-import { TypeIcon } from "./icons";
+import { Icon, iconFor } from "./icons";
 
 interface PaletteProps {
   registry: Registry;
@@ -30,7 +30,13 @@ export function Palette({ registry, palette, onAdd }: PaletteProps) {
             }}
             onClick={() => onAdd(entry.type)}
           >
-            <TypeIcon type={entry.type} category={type?.category} size={28} />
+            <span
+              className={`palette-item-strip category-${type?.category ?? "unknown"}`}
+              aria-hidden="true"
+            />
+            <span className={`palette-item-icon category-${type?.category ?? "unknown"}`}>
+              <Icon name={iconFor(entry.type, type?.category)} size={18} />
+            </span>
             <span>{type?.label ?? entry.type}</span>
           </button>
         );

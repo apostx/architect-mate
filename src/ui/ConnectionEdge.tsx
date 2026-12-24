@@ -47,6 +47,8 @@ export function ConnectionEdge({
   return (
     <>
       <BaseEdge id={id} path={path} {...(markerEnd ? { markerEnd } : {})} />
+      {/* A dot where the line starts, so a line from under a card does not seem to start there. */}
+      <circle className="connection-start" cx={sourceX} cy={sourceY} r={3.5} />
       <EdgeLabelRenderer>
         <div
           className={classes.join(" ")}
