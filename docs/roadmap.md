@@ -1,6 +1,6 @@
 # Roadmap
 
-> **Status:** 2026-12-24 · **Current iteration: 2 (More challenges and a challenge list), implemented, in review**
+> **Status:** 2026-12-24 · **Current iteration: 3 (Diagram style after DomainMap), implemented, in review**
 
 Only the current iteration is a commitment. Later iterations are proposals: their scope is confirmed with the product owner before each one starts. Decisions and open questions are in [design.md](design.md).
 
@@ -8,8 +8,8 @@ Only the current iteration is a commitment. Later iterations are proposals: thei
 |---|---|---|---|
 | 0 | Foundations | none (no `feat` commits) | Done |
 | 1 | First playable challenge | 0.1.0 | Done (released 2026-12-24) |
-| 2 | More challenges and a challenge list | 0.2.0 | Implemented, in review |
-| 3 | Diagram style after DomainMap | 0.3.0 | Approved |
+| 2 | More challenges and a challenge list | 0.2.0 | Done (released 2026-12-24) |
+| 3 | Diagram style after DomainMap | 0.3.0 | Implemented, in review |
 | 4 | Guided solution walkthrough | 0.4.0 | Approved |
 | 5 | Networks in the editor | 0.5.0 | Approved |
 
@@ -51,7 +51,7 @@ Follow-up (2026-12-24): SolutionValidator upgraded to 0.17.0 and installed from 
 
 Released as `0.1.0` on 2026-12-24. The product owner's feedback on the editing interactions (§14) is still welcome and becomes follow-up work.
 
-## Iteration 2 — More challenges and a challenge list (approved 2026-12-24)
+## Iteration 2 — More challenges and a challenge list (done, 0.2.0)
 
 Goal: more than one challenge to play, and a way to choose between them.
 
@@ -63,7 +63,7 @@ Out of scope: progress tracking, points, accounts, persistence.
 
 ## Iteration 3 — Diagram style after DomainMap (approved 2026-12-24)
 
-Restyle the canvas after one of DomainMap's architecture views (Q10, design.md §18). The designs are on the "Diagram styles" page of the design canvas; the product owner chooses between the map cards and the C4 boxes when the iteration starts.
+Restyle the canvas after one of DomainMap's architecture views (Q10). The product owner chose the map cards on 2026-12-24 ([design.md §18](design.md#18-diagram-style--decided-2026-12-24-map-cards)): cards with a category strip and a provider tag, regions for the internet and each provider, connection start dots and colored arrowheads, a minimap and a matching palette. Done.
 
 ## Iteration 4 — Guided solution walkthrough (approved 2026-12-24)
 
