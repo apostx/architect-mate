@@ -1,6 +1,6 @@
 # Challenges
 
-> **Status:** 2026-12-24 · C1 is the first challenge (Iteration 1), checked with SolutionValidator 0.17.0. The others are candidates.
+> **Status:** 2026-12-24 · C1 (Iteration 1) and C2 (Iteration 2) are implemented and checked with SolutionValidator 0.17.0. The others are candidates.
 
 This document records the direction for challenge content ([design.md §9](design.md#9-challenge-content--decided-2026-11-12)), candidate challenges, and what SolutionValidator cannot check yet.
 
@@ -34,7 +34,7 @@ Each candidate must be verified against SolutionValidator before it is implement
 
 *A small online shop wants its customers to place orders through a public HTTPS API. The development team is small and does not want to manage servers, so the order logic must run in AWS Lambda. Every order must be stored, and the order data must not be directly accessible from the internet.*
 
-Palette: API Gateway (endpoint, routes), Lambda (permissions), DynamoDB, S3 (public access). Provided: Customers (`core.internet`, locked). Role: `order-store`. Analysis: logical level, `pack-defaults`.
+Palette: API Gateway (endpoint, routes), Lambda (permissions), DynamoDB, S3 (public access), and EC2 (endpoint, permissions) as a distractor since Iteration 2. Provided: Customers (`core.internet`, locked). Role: `order-store`. Analysis: logical level, `pack-defaults`.
 
 | Requirement | SolutionValidator check |
 |---|---|
@@ -42,24 +42,37 @@ Palette: API Gateway (endpoint, routes), Lambda (permissions), DynamoDB, S3 (pub
 | `https-api` | `reachable` from Customers to `aws.api-gateway` on port `https` |
 | `private-orders` | `not-reachable` from Customers to the `order-store` role (every action it controls) |
 | `uses-lambda` | `uses` `aws.lambda`, at least 1 |
+| `no-servers` | `uses` `aws.ec2`, at most 0 (since Iteration 2) |
 
 Verification ([fixtures](../test/fixtures/challenges/serverless-orders-api/), [test](../test/challenges.test.ts)):
 
 - Pass: the reference (API Gateway → Lambda → DynamoDB), a private S3 bucket as the order store, and a solution that leaves the API endpoint and the bucket's public access unset (pack defaults: public API, private bucket).
-- Fail: no permission or read-only permission on the table; a public bucket; no route; a private API; no API Gateway; no Lambda (the API writes to the table through a service integration); a Lambda in the design that the orders bypass; customers writing into a bucket; a missing connection; a connection that reads instead of writing; the role on the function.
+- Fail: no permission or read-only permission on the table; a public bucket; no route; a private API; no API Gateway; no Lambda (the API writes to the table through a service integration); a Lambda in the design that the orders bypass; an EC2 instance instead of the function; the reference with an extra EC2 instance; customers writing into a bucket; a missing connection; a connection that reads instead of writing; the role on the function.
 - Incomplete (not evaluated): the role is not assigned.
 - Every requirement and every connection is decidable in all of them. Under `strict` assumptions, unset settings would make them `undecidable`; that is why the challenge uses `pack-defaults`.
 - **The order path goes through Lambda** (`via`, since 0.16.0). It became necessary with 0.15.0: API Gateway can now write to DynamoDB directly ([#44](https://github.com/apostx/solution-validator/issues/44)), so without `via` a design with an unconnected Lambda function would pass every requirement although the order logic does not run in Lambda (fixture `fail-lambda-bypassed`).
-- **No servers** still holds by construction: the palette offers none. Since 0.16.0 the library could check it ([#30](https://github.com/apostx/solution-validator/issues/30)). **Proposed, not decided:** add EC2 to the palette as a distractor and a requirement `uses` `aws.ec2` with `max: 0` ("No servers to manage"); it makes the challenge a little harder, so it waits for the product owner.
+- **No servers** is checked since Iteration 2 (approved 2026-12-24): EC2 is in the palette as a distractor and `no-servers` forbids it (`uses` with `max: 0`, [#30](https://github.com/apostx/solution-validator/issues/30)). An EC2 instance in the order path also fails `place-orders` ("not through a Lambda function").
 - Reported while verifying: [#41](https://github.com/apostx/solution-validator/issues/41)–[#45](https://github.com/apostx/solution-validator/issues/45), all resolved by 0.15.0 ([validator-issues.md](validator-issues.md)).
 
 ### C2. Static website with a private bucket
 
-*A marketing team publishes a static website. Visitors around the world should load it quickly through a CDN. The storage bucket itself must not be publicly accessible.*
+**Implemented in Iteration 2** ([`src/challenges/static-website.json`](../src/challenges/static-website.json)), verified against SolutionValidator 0.17.0 on 2026-12-24.
 
-- `reachable`: users → the content bucket (role), action `read`, through the CDN.
-- `not-reachable`: users → `aws.s3` directly.
-- `uses`: `aws.cloudfront`.
+*A marketing team publishes a static website: HTML pages, styles and images. Visitors around the world should load it quickly, so it must be served through a content delivery network. The files are kept in an S3 bucket, and the bucket itself must not be publicly accessible.*
+
+Palette: CloudFront (origins), S3 (public access), and API Gateway and Lambda as distractors. Provided: Visitors (`core.internet`, locked). Role: `site-content`. Analysis: logical level, `pack-defaults`.
+
+| Requirement | SolutionValidator check |
+|---|---|
+| `load-site` | `reachable` from Visitors to the `site-content` role, `via` a CloudFront distribution, last action `read` |
+| `private-bucket` | `not-reachable` from Visitors to the `site-content` role |
+
+Verification ([fixtures](../test/fixtures/challenges/static-website/)):
+
+- Pass: the reference (CloudFront with an origin for a private bucket; origin access control lets the distribution read it), and the same with the bucket's public access left unset (private by default).
+- Fail: a public bucket behind the CDN; visitors reading a public bucket without a CDN; visitors reading the private bucket directly; a distribution without an origin; a missing connection; an API Gateway in place of the CDN; a distribution that writes to the bucket; the role on the distribution.
+- Incomplete: the role is not assigned.
+- Every requirement and every connection is decidable. There is no HTTPS requirement: CloudFront accepts both http and https, so a connection without a port would leave a port requirement `undecidable` (`PORT_NOT_STATED`).
 
 ### C3. Three-tier web application
 
