@@ -28,7 +28,7 @@
     "@xyflow/react": "^12.12.1",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
-    "solution-validator": "https://github.com/apostx/solution-validator/releases/download/v0.17.0/solution-validator-0.17.0.tgz"
+    "solution-validator": "https://github.com/apostx/solution-validator/releases/download/v0.22.0/solution-validator-0.22.0.tgz"
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.7",
