@@ -1,6 +1,6 @@
 # Challenge format
 
-> **Status:** Implemented in Iteration 1 (format version 1). Delegated to the developer AI ([design.md §15](design.md#15-challenge-file-format--decided-2026-11-12-delegated)); the product owner may ask for changes.
+> **Status:** Implemented in Iteration 1 (format version 1); `summary` added in Iteration 2. Delegated to the developer AI ([design.md §15](design.md#15-challenge-file-format--decided-2026-11-12-delegated)); the product owner may ask for changes.
 
 A challenge is one JSON file in `src/challenges/`, listed in `src/challenges/index.ts`. It contains a SolutionValidator task, which the library validates unchanged with `parseTask`, and the game-only content next to it. The game does not repeat what the task already says: the title, the provided components, the roles and the requirements come from the task.
 
@@ -8,6 +8,7 @@ A challenge is one JSON file in `src/challenges/`, listed in `src/challenges/ind
 {
   "formatVersion": 1,
   "difficulty": "introductory",
+  "summary": "A small online shop wants its customers to place orders through a public HTTPS API …",
   "scenario": ["A small online shop wants …", "How would you design it?"],
   "analysis": { "assumptions": "pack-defaults" },
   "palette": [
@@ -22,6 +23,7 @@ A challenge is one JSON file in `src/challenges/`, listed in `src/challenges/ind
 |---|---|
 | `formatVersion` | Always `1`. |
 | `difficulty` | A short label shown with the challenge, such as `introductory`. It has no other effect. |
+| `summary` | One or two sentences for the challenge's card in the challenge list. |
 | `scenario` | The story, one paragraph per entry, in the style of an AWS certification exam question. |
 | `analysis` | The options of SolutionValidator's `analyze` for every evaluation: `level` (`logical` or `detailed`) and `assumptions` (`strict` or `pack-defaults`). Challenges use `pack-defaults`, so that settings the player does not touch take the pack's documented defaults, and the challenge stays decidable ([design.md §12](design.md#12-scoring-and-decidability--decided-2026-11-12)). |
 | `palette` | The component types the player may add, in display order, and for each type the properties the player may edit. Every type and property must exist in the loaded packs, and the type's pack must be one the task uses. Other properties stay unset (the pack default applies under `pack-defaults`). |

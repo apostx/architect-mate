@@ -63,7 +63,7 @@ Everything in the repository and the product is in English: code, documentation,
 
 **Proposed procedure:** before an iteration that changes the UI, prepare two or three design variants of the affected screens (for example as Claude Design prototypes). The product owner chooses one or asks for changes. Record the decision here with a link to the chosen design **and** a short written description of it, so that sessions that cannot open the link still know what was decided. If Claude Design is not available in the session, use another form the product owner can look at, such as static HTML mockups or screenshots of prototype builds. Where an interaction can only be judged in use, build the competing variants behind a switch, let the product owner try them, and remove the one that is not chosen (the approach Domain Map uses for its views).
 
-**Used in Iteration 1 (2026-11-12):** three variants of the challenge screen as a Claude Design canvas: <https://claude.ai/artifact/83pwgpueQG7z8RaG1vjsVe> (private to the product owner). The chosen one is recorded in §16.
+**Used in Iteration 1 (2026-11-12):** three variants of the challenge screen as a Claude Design canvas: <https://claude.ai/artifact/83pwgpueQG7z8RaG1vjsVe> (private to the product owner). The chosen one is recorded in §16. The same canvas holds the diagram styles (page 2, §18) and the challenge list variants of Iteration 2 (page 3, §19).
 
 ## 9. Challenge content — Decided (2026-11-12)
 
@@ -151,7 +151,16 @@ The product owner raised the idea on 2026-11-13 and approved it on 2026-12-24 as
 
 The product owner suggested drawing the canvas in the style of DomainMap's architecture views (2026-11-13) and approved it on 2026-12-24 as Iteration 3 ([roadmap](roadmap.md)). Designs on the "Diagram styles" page of the design canvas (§8): the current style, DomainMap's map cards (white cards with a colored strip, regions for the internet and AWS) and its C4 boxes (filled shapes, cylinders for data stores, dashed relations and boundary). The product owner chooses one when the iteration starts. A region drawn around the AWS components would be visual only, not a network zone; Iteration 5 draws real zones.
 
-## 19. Open questions
+## 19. Challenge list — Decided (2026-12-24)
+
+The product owner chose **variant A, "home with challenge cards"**, from three designs on page 3 of the design canvas (§8); the others were a list with a preview pane and a picker in the challenge screen's top bar. Implemented in `src/ui/ChallengeHome.tsx` and `src/App.tsx`:
+
+- **Home:** the game opens on a list of the challenges in play order. A short introduction above a grid of cards; each card shows "Challenge N", the difficulty, the title, the challenge's `summary` (a field of the challenge format), the component types its palette offers, how many requirements it has, and a Start challenge button.
+- **In a challenge:** a "Challenges" button at the left of the top bar goes back to the list. If the design has changed (anything but positions), a dialog asks first: "Leave this challenge? Your design is not saved." with Leave challenge and Stay (the default, also on Escape).
+- Opening a challenge always starts it over. Nothing is remembered between challenges or visits: persistence and progress are not approved.
+- No address per challenge yet: the browser's Back button does not go back to the list.
+
+## 20. Open questions
 
 These come from the vision or from the work so far. None is decided; ask the product owner before building anything that depends on them.
 
