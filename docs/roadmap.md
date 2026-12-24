@@ -1,6 +1,6 @@
 # Roadmap
 
-> **Status:** 2026-12-24 · **Current iteration: 3 (Diagram style after DomainMap), implemented, in review**
+> **Status:** 2026-12-24 · **Current iteration: 4 (Guided solution walkthrough), implemented, in review**
 
 Only the current iteration is a commitment. Later iterations are proposals: their scope is confirmed with the product owner before each one starts. Decisions and open questions are in [design.md](design.md).
 
@@ -9,8 +9,8 @@ Only the current iteration is a commitment. Later iterations are proposals: thei
 | 0 | Foundations | none (no `feat` commits) | Done |
 | 1 | First playable challenge | 0.1.0 | Done (released 2026-12-24) |
 | 2 | More challenges and a challenge list | 0.2.0 | Done (released 2026-12-24) |
-| 3 | Diagram style after DomainMap | 0.3.0 | Implemented, in review |
-| 4 | Guided solution walkthrough | 0.4.0 | Approved |
+| 3 | Diagram style after DomainMap | 0.3.0 | Done (released 2026-12-24) |
+| 4 | Guided solution walkthrough | 0.4.0 | Implemented, in review |
 | 5 | Networks in the editor | 0.5.0 | Approved |
 
 On 2026-12-24 the product owner approved iterations 2 to 5 together ("all of them can go"). The order is the developer AI's: the smallest and most independent first; the diagram style before the walkthrough and the networks, because both draw diagrams and network zones can reuse DomainMap's regions. Each iteration that changes the UI starts with designs for the product owner to choose from (design.md §8).
@@ -67,13 +67,18 @@ Restyle the canvas after one of DomainMap's architecture views (Q10). The produc
 
 ## Iteration 4 — Guided solution walkthrough (approved 2026-12-24)
 
-The step-by-step solver of design.md §17 (Q9), for the challenges there are by then. The open questions in §17 (when it is available, whether it shows the typical mistakes, a shared glossary) are settled with designs when the iteration starts.
+The step-by-step solver of design.md §17 (Q9), for C1 and C2. The product owner chose the walkthrough panel beside a read-only canvas with per-problem "Show how" hints on 2026-12-24 ([design.md §17](design.md#17-guided-solution-walkthrough--decided-2026-12-24)).
+
+1. **Format and content:** an optional `walkthrough` in the challenge file (problems, steps as SolutionValidator solutions, typical mistakes) and a shared glossary, for both challenges, with tests that every step is decidable and meets more requirements than the one before, that the last passes and that every mistake fails. Done.
+2. **UI:** the Walkthrough button after the first evaluation, the read-only step canvas with "New" marks, the panel, the typical mistakes, and the problems with "Show how" in the brief. Done.
+
+Out of scope: remembering that a walkthrough was seen, hints that depend on the player's design beyond the requirements' verdicts.
 
 ## Iteration 5 — Networks in the editor (approved 2026-12-24)
 
 VPCs, subnets, route tables, gateways and security groups on the canvas: placing components into zones and attaching filters, as SolutionValidator models them. It unlocks the three-tier (C3), high-availability (C4), private-subnet (C5) and VPC endpoint (C6) candidates, and caching (DAX, ElastiCache), file storage (EFS) and container (ECS, EKS) challenges, whose endpoints are private. Designs first.
 
-Release: the iteration's `feat` commits produce `0.1.0`; merge the release pull request when the iteration is complete.
+Release (every iteration): its `feat` commits produce the next minor version; merge the release pull request when the iteration is complete.
 
 ## Later (not scheduled; each item needs approval)
 

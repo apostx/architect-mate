@@ -1,6 +1,6 @@
 # Challenges
 
-> **Status:** 2026-12-24 · C1 (Iteration 1) and C2 (Iteration 2) are implemented and checked with SolutionValidator 0.17.0. The others are candidates.
+> **Status:** 2026-12-24 · C1 (Iteration 1) and C2 (Iteration 2) are implemented and checked with SolutionValidator 0.17.0; both have a guided walkthrough (Iteration 4). The others are candidates.
 
 This document records the direction for challenge content ([design.md §9](design.md#9-challenge-content--decided-2026-11-12)), candidate challenges, and what SolutionValidator cannot check yet.
 
