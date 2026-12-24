@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.3.0](https://github.com/apostx/architect-mate/compare/v0.2.0...v0.3.0) (2026-12-24)
+
+
+### Features
+
+* draw the canvas as map cards after DomainMap ([b08e2a3](https://github.com/apostx/architect-mate/commit/b08e2a3833e22dc311a40c7f8de662a991845437))
+
 ## [0.2.0](https://github.com/apostx/architect-mate/compare/v0.1.0...v0.2.0) (2026-12-24)
 
 
