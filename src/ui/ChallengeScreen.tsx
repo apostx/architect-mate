@@ -24,6 +24,8 @@ import { ResultsDrawer } from "./ResultsDrawer";
 interface ChallengeScreenProps {
   challenge: Challenge;
   registry: Registry;
+  /** Goes back to the challenge list. */
+  onBack(): void;
 }
 
 export function ChallengeScreen(props: ChallengeScreenProps) {
@@ -58,7 +60,7 @@ interface PendingConnection {
   point: Position;
 }
 
-function ChallengeWorkspace({ challenge, registry }: ChallengeScreenProps) {
+function ChallengeWorkspace({ challenge, registry, onBack }: ChallengeScreenProps) {
   const flow = useReactFlow();
   const canvasRef = useRef<HTMLDivElement>(null);
   const locked = useMemo(() => lockedIds(challenge), [challenge]);
@@ -69,6 +71,8 @@ function ChallengeWorkspace({ challenge, registry }: ChallengeScreenProps) {
   const [resultsExpanded, setResultsExpanded] = useState(true);
   const [pending, setPending] = useState<PendingConnection | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const [leaving, setLeaving] = useState(false);
+  const startKey = useMemo(() => designKey(initialSolution(challenge)), [challenge]);
 
   const context: MessageContext = { registry, challenge, solution };
   const outdated = evaluation !== null && evaluation.key !== designKey(solution);
@@ -91,16 +95,23 @@ function ChallengeWorkspace({ challenge, registry }: ChallengeScreenProps) {
   }, [evaluation, flow]);
 
   useEffect(() => {
-    if (!pending && !notice) return;
+    if (!pending && !notice && !leaving) return;
     const onKey = (event: KeyboardEvent) => {
       if (event.key === "Escape") {
         setPending(null);
         setNotice(null);
+        setLeaving(false);
       }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [pending, notice]);
+  }, [pending, notice, leaving]);
+
+  /** The design is not saved, so leaving after a change asks first (design.md §19). */
+  function back() {
+    if (designKey(solution) === startKey) onBack();
+    else setLeaving(true);
+  }
 
   function add(type: string, position: Position) {
     const added = addComponent(solution, registry, type, position);
@@ -191,6 +202,10 @@ function ChallengeWorkspace({ challenge, registry }: ChallengeScreenProps) {
   return (
     <div className="app">
       <header className="topbar">
+        <button type="button" className="secondary-button back-button" onClick={back}>
+          <Icon name="chevronLeft" size={16} strokeWidth={2.2} />
+          Challenges
+        </button>
         <span className="brand">ArchitectMate</span>
         <span className="topbar-divider" aria-hidden="true" />
         <h1 className="challenge-title">{challenge.title}</h1>
@@ -285,6 +300,35 @@ function ChallengeWorkspace({ challenge, registry }: ChallengeScreenProps) {
           </p>
         )}
       </main>
+
+      {leaving && (
+        <div className="dialog-backdrop">
+          <div
+            className="dialog"
+            role="alertdialog"
+            aria-modal="true"
+            aria-labelledby="leave-title"
+            aria-describedby="leave-text"
+          >
+            <h2 id="leave-title">Leave this challenge?</h2>
+            <p id="leave-text">Your design is not saved. Coming back starts the challenge over.</p>
+            <div className="dialog-buttons">
+              <button type="button" className="secondary-button" onClick={onBack}>
+                Leave challenge
+              </button>
+              <button
+                type="button"
+                className="primary-button"
+                // biome-ignore lint/a11y/noAutofocus: the dialog's safe choice takes the focus
+                autoFocus
+                onClick={() => setLeaving(false)}
+              >
+                Stay
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {evaluation && (
         <ResultsDrawer

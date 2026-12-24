@@ -62,6 +62,12 @@ describe("challenge files", () => {
     }
   });
 
+  it("needs a summary for the challenge list", () => {
+    const [file] = CHALLENGE_FILES as Record<string, unknown>[];
+    const parsed = parseChallenge({ ...file, summary: " " }, registry);
+    expect(parsed.ok ? [] : parsed.errors).toEqual(["summary must be a non-empty string."]);
+  });
+
   it("passes the task to the library unchanged", () => {
     const [file] = CHALLENGE_FILES as { task: unknown }[];
     const [challenge] = loadChallenges(registry);

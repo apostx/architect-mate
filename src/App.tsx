@@ -1,23 +1,30 @@
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { VERSION as VALIDATOR_VERSION } from "solution-validator";
 import { loadChallenges } from "./challenges/index";
+import { ChallengeHome } from "./ui/ChallengeHome";
 import { ChallengeScreen } from "./ui/ChallengeScreen";
 import { createGameRegistry } from "./validation/registry";
 
 const SOURCE_URL = "https://github.com/apostx/architect-mate";
 
-/** The game: the first challenge, with the versions and the source link below it. */
+/** The game: the challenge list or one challenge, with the versions and the source link below. */
 export function App() {
   const registry = useMemo(() => createGameRegistry(), []);
   const challenges = useMemo(() => loadChallenges(registry), [registry]);
-  const challenge = challenges[0];
+  const [openId, setOpenId] = useState<string | null>(null);
+  const open = challenges.find((challenge) => challenge.id === openId);
 
   return (
     <div className="page">
-      {challenge ? (
-        <ChallengeScreen challenge={challenge} registry={registry} />
+      {open ? (
+        <ChallengeScreen
+          key={open.id}
+          challenge={open}
+          registry={registry}
+          onBack={() => setOpenId(null)}
+        />
       ) : (
-        <p className="status">No challenge is available.</p>
+        <ChallengeHome challenges={challenges} registry={registry} onOpen={setOpenId} />
       )}
       <footer className="footer">
         <span>ArchitectMate {__APP_VERSION__}</span>

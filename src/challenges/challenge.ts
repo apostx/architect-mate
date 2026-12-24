@@ -26,6 +26,8 @@ export interface Challenge {
   /** The task's title, or its id. */
   readonly title: string;
   readonly difficulty: string;
+  /** One or two sentences for the challenge list. */
+  readonly summary: string;
   /** The scenario text, one paragraph per entry. */
   readonly scenario: readonly string[];
   /** The analysis options every evaluation of this challenge uses. */
@@ -48,6 +50,7 @@ const ANALYSIS_KEYS = new Set(["level", "assumptions"]);
 const CHALLENGE_KEYS = new Set([
   "formatVersion",
   "difficulty",
+  "summary",
   "scenario",
   "analysis",
   "palette",
@@ -129,6 +132,7 @@ export function parseChallenge(input: unknown, registry: Registry): ParseChallen
     errors.push(`formatVersion must be ${CHALLENGE_FORMAT_VERSION}.`);
   }
   if (!isNonEmptyString(input.difficulty)) errors.push("difficulty must be a non-empty string.");
+  if (!isNonEmptyString(input.summary)) errors.push("summary must be a non-empty string.");
   const scenario = input.scenario;
   if (!Array.isArray(scenario) || scenario.length === 0 || !scenario.every(isNonEmptyString)) {
     errors.push("scenario must be a non-empty array of paragraphs.");
@@ -160,6 +164,7 @@ export function parseChallenge(input: unknown, registry: Registry): ParseChallen
       id: task.id,
       title: task.title ?? task.id,
       difficulty: input.difficulty as string,
+      summary: input.summary as string,
       scenario: scenario as string[],
       analysis,
       palette,
