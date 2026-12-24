@@ -67,6 +67,13 @@ export function connectionLabel(context: MessageContext, id: string): string {
   return `${componentLabel(context, intent.from)} → ${componentLabel(context, intent.to)}`;
 }
 
+/** "a Lambda function", "an EC2 instance", "an S3 bucket": the article as the name is spoken. */
+function withArticle(name: string): string {
+  const acronym = /^[A-Z0-9]{2,}/.test(name);
+  const vowelSound = acronym ? /^[AEFHILMNORSX]/.test(name) : /^[aeiou]/i.test(name);
+  return `${vowelSound ? "an" : "a"} ${name}`;
+}
+
 /** Renders a selector description of the library ("type aws.s3 and role order-store"). */
 function describeSelector(context: MessageContext, text: string): string {
   const parts = text.split(" and ");
@@ -78,9 +85,9 @@ function describeSelector(context: MessageContext, text: string): string {
       case "id":
         return componentLabel(context, value);
       case "type":
-        return `a ${typeLabel(context, value)}`;
+        return withArticle(typeLabel(context, value));
       case "category":
-        return `a ${context.registry.getCategory(value)?.label.toLowerCase() ?? value}`;
+        return withArticle(context.registry.getCategory(value)?.label.toLowerCase() ?? value);
       case "role":
         return `the ${roleLabel(context, value).toLowerCase()}`;
       default:
@@ -134,6 +141,12 @@ function describeValue(
       .map((id) => connectionLabel(context, id))
       .join(", ");
   }
+  if (name === "components") {
+    return value
+      .split(", ")
+      .map((id) => componentLabel(context, id))
+      .join(", ");
+  }
   if (name === "role") return roleLabel(context, value);
   if (name === "property") return propertyTitle(context, value);
   if (context.solution.components.some((component) => component.id === value)) {
@@ -158,8 +171,19 @@ function propertyTitle(context: MessageContext, name: string): string {
  * Renders one piece of evidence. Pass a `reachable` requirement's `chain` with its evidence, so
  * that the path is shown with the player's names.
  */
+/** The game's template for a piece of evidence, where its wording differs from the library's. */
+function templateFor(evidence: Evidence): string | undefined {
+  if (evidence.code === "USES_MAX") {
+    // Without matching components the library lists "none".
+    return evidence.params.count !== 0
+      ? "{count} component(s) match {selector}; at most {max} allowed: {components}."
+      : "{count} component(s) match {selector}; at most {max} allowed.";
+  }
+  return TEMPLATES[evidence.code];
+}
+
 export function renderEvidence(context: MessageContext, evidence: Evidence, chain?: Chain): string {
-  const template = TEMPLATES[evidence.code] ?? EVIDENCE_CODES[evidence.code]?.template;
+  const template = templateFor(evidence) ?? EVIDENCE_CODES[evidence.code]?.template;
   if (!template) return evidence.message;
   const params = Object.fromEntries(
     Object.entries(evidence.params).map(([name, value]) => [

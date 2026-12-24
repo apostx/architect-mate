@@ -24,6 +24,19 @@ const PATHS: Record<string, ReactNode> = {
       <ellipse cx="12" cy="6" rx="8" ry="2.5" />
     </>
   ),
+  server: (
+    <>
+      <rect x="4" y="4" width="16" height="7" rx="1.5" />
+      <rect x="4" y="13" width="16" height="7" rx="1.5" />
+      <path d="M8 7.5h.01M8 16.5h.01" />
+    </>
+  ),
+  cdn: (
+    <>
+      <path d="M7 18h10a4 4 0 0 0 .5-8A6 6 0 0 0 6 9.5 4.3 4.3 0 0 0 7 18z" />
+      <path d="M9 14h6M12 11v6" />
+    </>
+  ),
   box: <rect x="4" y="4" width="16" height="16" rx="3" />,
   check: <path d="M5 12.5l4.5 4.5L19 7.5" />,
   cross: <path d="M6 6l12 12M18 6L6 18" />,
@@ -52,6 +65,8 @@ const TYPE_ICONS: Record<string, IconName> = {
   "aws.lambda": "function",
   "aws.dynamodb": "database",
   "aws.s3": "bucket",
+  "aws.ec2": "server",
+  "aws.cloudfront": "cdn",
 };
 
 const CATEGORY_ICONS: Record<string, IconName> = {
