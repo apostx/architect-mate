@@ -1,6 +1,6 @@
 # Challenge format
 
-> **Status:** Implemented in Iteration 1 (format version 1); `summary` added in Iteration 2. Delegated to the developer AI ([design.md §15](design.md#15-challenge-file-format--decided-2026-11-12-delegated)); the product owner may ask for changes.
+> **Status:** Implemented in Iteration 1 (format version 1); `summary` added in Iteration 2, `walkthrough` in Iteration 4. Delegated to the developer AI ([design.md §15](design.md#15-challenge-file-format--decided-2026-11-12-delegated)); the product owner may ask for changes.
 
 A challenge is one JSON file in `src/challenges/`, listed in `src/challenges/index.ts`. It contains a SolutionValidator task, which the library validates unchanged with `parseTask`, and the game-only content next to it. The game does not repeat what the task already says: the title, the provided components, the roles and the requirements come from the task.
 
@@ -27,6 +27,7 @@ A challenge is one JSON file in `src/challenges/`, listed in `src/challenges/ind
 | `scenario` | The story, one paragraph per entry, in the style of an AWS certification exam question. |
 | `analysis` | The options of SolutionValidator's `analyze` for every evaluation: `level` (`logical` or `detailed`) and `assumptions` (`strict` or `pack-defaults`). Challenges use `pack-defaults`, so that settings the player does not touch take the pack's documented defaults, and the challenge stays decidable ([design.md §12](design.md#12-scoring-and-decidability--decided-2026-11-12)). |
 | `palette` | The component types the player may add, in display order, and for each type the properties the player may edit. Every type and property must exist in the loaded packs, and the type's pack must be one the task uses. Other properties stay unset (the pack default applies under `pack-defaults`). |
+| `walkthrough` | Optional: the guided walkthrough ([below](#walkthrough)). Both challenges have one. |
 | `task` | A SolutionValidator task (the library's `docs/formats.md`, section "Task", at the installed release tag; see [CLAUDE.md](../CLAUDE.md#solutionvalidator-dependency)). Its `id` is the challenge id and its `title` the challenge title. Requirements need a `description`: it is the text the player reads. |
 
 Game data inside the task and the solution uses the library's free-form `meta`, which the library returns unchanged and never interprets:
@@ -34,12 +35,46 @@ Game data inside the task and the solution uses the library's free-form `meta`, 
 - `task.provided[].meta.position` (required): `{ x, y }`, where the provided component starts on the canvas.
 - In the player's solution, `components[].meta.position` keeps where each component is on the canvas. The editor's state is a SolutionValidator solution; there is no separate game model.
 
+## Walkthrough
+
+The walkthrough ([design.md §17](design.md#17-guided-solution-walkthrough--decided-2026-12-24)) is checked by `src/challenges/walkthrough.ts`:
+
+```json
+"walkthrough": {
+  "problems": [
+    { "text": "Customers need a public HTTPS entry point.", "requirements": ["https-api"], "step": 2 }
+  ],
+  "steps": [
+    {
+      "title": "Store the orders in a DynamoDB table",
+      "explanation": ["DynamoDB is a managed NoSQL database …"],
+      "concepts": ["managed-service", "eventual-consistency"],
+      "solution": { "schemaVersion": 1, "packs": ["core", "aws"], "components": [ … ], "intents": [] }
+    }
+  ],
+  "mistakes": [
+    { "title": "The function has no permission", "explanation": "…", "solution": { … } }
+  ]
+}
+```
+
+| Field | Meaning |
+|---|---|
+| `problems` | What a solution has to cover, in the player's words: an interpretation of the scenario. `requirements` are the task's requirement ids that check it (together they must cover every requirement), and `step` is the step that deals with it, counted from 1. A problem counts as covered when all its requirements pass. |
+| `steps` | The reference solution, built up. Each `solution` is a complete SolutionValidator solution with the task's provided components and `meta.position` on every component; keep ids and positions stable between steps, because the game derives "New in this step" from the difference to the previous step. `explanation` is one paragraph per entry; `concepts` are glossary ids. |
+| `mistakes` | Optional typical mistakes, shown after the last step: a `title`, an `explanation` and a `solution` that fails. Take them from the failing fixtures. |
+
+Tests require that every step and mistake is evaluated (complete) with no `undecidable` verdict, that each step meets more requirements than the one before, that the last step passes and that every mistake fails.
+
+The glossary, `src/challenges/glossary.json`, is shared by all challenges: `formatVersion` 1 and `terms`, each with a kebab-case `id`, the `term` and a `definition`. Add `"checked": false` to a term whose subject SolutionValidator does not check, so that the game says so.
+
 ## Rules for challenge content
 
 - Every requirement maps to a SolutionValidator requirement; the requirement's `description` says only what the library checks.
 - What the palette leaves out cannot be used. A challenge may use this to keep the design space small, but it must not claim that the library checked it. For example, C1 offers no servers, which makes "no servers to manage" true by construction. Since SolutionValidator 0.16.0 a requirement can forbid components (`uses` with `max: 0`), which a challenge can use instead when the palette offers them as distractors.
 - When the scenario says that something must happen *through* a component ("the order logic runs in Lambda", "reads go through the cache"), say it with `via` on the `reachable` requirement: a `uses` requirement only counts components, which an unconnected one satisfies.
 - The challenge must be decidable: for a complete solution every requirement is `pass` or `fail`.
+- A walkthrough explains only what the steps show; when it mentions something the library does not check, link a glossary term marked `"checked": false`.
 
 ## Fixtures and tests
 

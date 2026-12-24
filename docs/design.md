@@ -129,23 +129,30 @@ The product owner chose **variant B, "canvas first, results drawer"**, from the 
 - **Footer:** the versions of the app, SolutionValidator and its packs, and the source link.
 - On narrow screens the palette becomes a scrolling row at the top of the canvas and the inspector a sheet at its bottom.
 
-## 17. Guided solution walkthrough — Approved for Iteration 4 (2026-12-24), details open
+## 17. Guided solution walkthrough — Decided (2026-12-24)
 
-The product owner raised the idea on 2026-11-13 and approved it on 2026-12-24 as Iteration 4 ([roadmap](roadmap.md)). The questions below are settled with designs when the iteration starts.
+The product owner raised the idea on 2026-11-13, approved it as Iteration 4 on 2026-12-24 and chose the layout the same day: **variant A, the walkthrough panel beside a read-only canvas, with the "Show how" hints of variant C**, the developer AI's recommendation. The designs are on page 4 of the design canvas (§8); the others were a dedicated walkthrough page with a stepper (B) and hints per problem alone (C).
 
-**The idea:** a step-by-step solver for a challenge that first lists the problems the solution has to cover (an interpretation of the scenario), then builds the solution one step at a time, showing the diagram with each new component and its settings and explaining why. It would make both the game's expectations and the architect's way of thinking visible, and anchor the key concepts (for example fault tolerance or eventual consistency) in a concrete design.
+**The idea:** a step-by-step solver that first lists the problems the solution has to cover (an interpretation of the scenario), then builds the solution one step at a time, showing the diagram with each new component and its settings and explaining why. It makes both the game's expectations and the architect's way of thinking visible, and anchors the key concepts in a concrete design.
 
-**How it could fit the rules (developer AI's proposal):**
+**How it keeps the rules:**
 
-- The walkthrough is written content in the challenge file, authored and reviewed like the scenario. Nothing is generated at run time, so "no AI in the product" holds.
-- Each step is a SolutionValidator solution (the previous step plus a change) with a short explanation and the concepts it introduces. The game evaluates each step through the library and shows which requirements it meets, so the walkthrough demonstrates the same checks the player's design goes through, and tests can assert that the steps progress and that the last one passes.
-- A concept is only presented as checked when the library checks it. Concepts the library cannot check yet (consistency models, [solution-validator#40](https://github.com/apostx/solution-validator/issues/40)) can be explained, but are labelled as not verified by the game.
+- The walkthrough is written content in the challenge file (`walkthrough`, [challenge-format.md](challenge-format.md#walkthrough)), authored and reviewed like the scenario. Nothing is generated at run time: no AI in the product.
+- Each step is a complete SolutionValidator solution. The game evaluates it with the library when it is shown and lists what the library says, so the walkthrough goes through the same checks as the player's design. What a step adds is described from the difference between the solutions, not written by hand. Tests assert that every step is decidable, that each meets more requirements than the one before, that the last one passes and that every typical mistake fails.
+- A concept is only presented as checked when the library checks it. Glossary terms the library cannot check (for example eventual consistency, [solution-validator#40](https://github.com/apostx/solution-validator/issues/40)) carry `"checked": false` and the panel says "Not checked by the game".
 
-**Questions to settle with the designs:**
+**Decisions on the open questions** (the developer AI's proposals, accepted with the layout):
 
-- When is it available: at any time, only after the player has evaluated at least once, or as a separate learning mode next to the challenge?
-- Does it show one reference solution, or also the typical mistakes (the failing fixtures) and why they fail?
-- Should the key concepts get a short glossary that the steps link to, and should it be shared across challenges?
+- **When:** after the player's first evaluation of the challenge (a Walkthrough button in the top bar, disabled with a tooltip before). It is a help for a player who has tried, not a replacement for trying. There is no separate learning mode.
+- **Typical mistakes:** yes, after the last step. Each mistake is a solution shown on the canvas with its explanation and the library's failing requirements and evidence.
+- **Glossary:** one glossary shared by all challenges (`src/challenges/glossary.json`); steps link to its terms by id, and the panel shows the definition when a concept is chosen.
+
+**Implemented** in `src/challenges/walkthrough.ts`, `glossary.ts`, `src/game/walkthrough.ts`, `src/ui/WalkthroughPanel.tsx`, `Brief.tsx`, `ChallengeScreen.tsx` and `Canvas.tsx`:
+
+- **Walkthrough mode:** a banner ("You are looking at a reference solution, built step by step. Your own design is kept.") with "Back to my design". The canvas shows the step's solution, read-only (nothing can be moved, connected, selected or deleted; no minimap); components and connections the step adds are marked "New" with a dashed accent border or a thicker line, and lines take their verdict colors. Evaluate is disabled, and the results drawer and the brief are hidden while the walkthrough is open; both come back as they were.
+- **Panel** on the right (at the bottom on narrow screens): "Problems to cover", collapsed, with how many the shown step covers and a link to each problem's step; "Step N of M" with a progress bar, the title and the explanation; "New in this step"; the concepts as chips that open their definition; "Checked by SolutionValidator · N of M" with every requirement's verdict and, for the unmet ones, the library's evidence in the game's wording; previous and next buttons, and after the last step "Typical mistakes".
+- **Hints in the brief:** after the first evaluation the brief adds "Problems to cover" with each problem's status after the last evaluation (✓, ✗, or ○ when the design was not evaluated or has changed since) and a "Show how" link that opens the walkthrough at the step that deals with it.
+- A problem is covered when all of its requirements pass; the status never claims more than the requirements' verdicts.
 
 ## 18. Diagram style — Decided (2026-12-24): map cards
 
@@ -177,4 +184,4 @@ These come from the vision or from the work so far. None is decided; ask the pro
 | Q5 | Is a sandbox (free design) mode wanted later? | Not a first-release requirement. |
 | Q8 | Should GitHub Pages serve every `main` push or only releases? | Currently every push to `main`. |
 
-Decided: Q1 (§11), Q2 (§12), Q3 (§14), Q4 (§13), Q6 (§15), Q7 (§16), Q10 (§18). Approved, with details open: Q9 (§17, Iteration 4).
+Decided: Q1 (§11), Q2 (§12), Q3 (§14), Q4 (§13), Q6 (§15), Q7 (§16), Q9 (§17), Q10 (§18).
