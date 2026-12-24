@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.5.0](https://github.com/apostx/architect-mate/compare/v0.4.0...v0.5.0) (2026-12-24)
+
+
+### Features
+
+* networks in the editor and the three-tier challenge ([ee85154](https://github.com/apostx/architect-mate/commit/ee85154dcb845134e02db189fe4cbf16255835be))
+
 ## [0.4.0](https://github.com/apostx/architect-mate/compare/v0.3.0...v0.4.0) (2026-12-24)
 
 
