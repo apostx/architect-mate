@@ -17,12 +17,6 @@
     "forceConsistentCasingInFileNames": true,
     "skipLibCheck": true,
     "noEmit": true,
-    "types": [],
-    // SolutionValidator is installed from its release tag's source tarball (it is not on npm
-    // yet), so it is compiled from source. See docs/design.md, "SolutionValidator dependency".
-    "paths": {
-      "solution-validator": ["./node_modules/solution-validator/src/index.ts"],
-      "solution-validator/packs/*": ["./node_modules/solution-validator/src/packs/*.ts"]
-    }
+    "types": []
   }
 }

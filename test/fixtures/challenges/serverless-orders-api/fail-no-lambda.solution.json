@@ -44,12 +44,12 @@
     }
   ],
   "meta": {
-    "note": "The API writes to the table directly. The challenge requires Lambda, and the aws pack does not model API Gateway service integrations (solution-validator#44).",
+    "note": "The API writes to the table directly, through an API Gateway service integration. The challenge requires Lambda.",
     "expected": {
       "status": "evaluated",
       "verdict": "fail",
       "requirements": {
-        "place-orders": "fail",
+        "place-orders": "pass",
         "https-api": "pass",
         "private-orders": "pass",
         "uses-lambda": "fail"

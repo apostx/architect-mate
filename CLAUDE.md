@@ -10,7 +10,7 @@ Guidance for AI coding sessions in this repository. Development continues in onl
 4. [docs/challenges.md](docs/challenges.md): the direction for challenge content, candidate challenges and known validation gaps.
 5. [docs/validator-issues.md](docs/validator-issues.md): issues reported to SolutionValidator and what they block.
 6. [docs/challenge-format.md](docs/challenge-format.md): the challenge file format, fixtures and how a solution is evaluated.
-7. SolutionValidator's own docs, for the installed version: `node_modules/solution-validator/README.md` and `node_modules/solution-validator/docs/` (formats, finding codes, component model).
+7. SolutionValidator's own docs, for the installed version: `node_modules/solution-validator/README.md`, and the library's `docs/` (formats, finding codes, component model) at the installed release tag (see [SolutionValidator dependency](#solutionvalidator-dependency)).
 
 ## Rules
 
@@ -45,11 +45,13 @@ On Windows, run commands from a path with an upper-case drive letter (`C:\projec
 
 ## SolutionValidator dependency
 
-SolutionValidator is not published to npm yet. It is installed from the source tarball of a release tag (`https://codeload.github.com/apostx/solution-validator/tar.gz/refs/tags/vX.Y.Z`) and compiled from source: `vite.config.ts` aliases and `tsconfig.base.json` paths point `solution-validator` and `solution-validator/packs/*` at `node_modules/solution-validator/src/`. The lockfile pins the tarball's integrity hash.
+SolutionValidator is not published to npm yet. Every release has its built package attached, and the game installs that asset: `"solution-validator": "https://github.com/apostx/solution-validator/releases/download/vX.Y.Z/solution-validator-X.Y.Z.tgz"` in `package.json`. The lockfile pins its integrity hash. The package holds `dist`, `packs` and `schemas`, so the game imports the built library; there are no aliases or paths to its source.
 
-To upgrade: change the tag in `package.json`, run `npm install`, read the library's `CHANGELOG.md` for breaking changes, and run `npm run check`. Upgrade in its own pull request (`build(deps): ...`). When the library is on npm, switch to the npm package and remove the aliases and paths.
+To upgrade: change the version in the URL in `package.json` (both places), run `npm install`, read the library's `CHANGELOG.md` and its roadmap for the iterations in between, and run `npm run check`. Upgrade in its own pull request (`build(deps): ...`), and update the challenges, fixtures and `docs/validator-issues.md` for what the new version decides differently. When the library is on npm, switch to the npm package.
 
-Online sessions need network access to `codeload.github.com` and `registry.npmjs.org` for `npm ci`. In Claude Code cloud sessions, GitHub downloads are limited to the repositories attached to the session, so `apostx/solution-validator` must be attached too (with the `add_repo` tool, or by selecting it when the session starts); otherwise `codeload.github.com` answers 403.
+The package does not contain the library's `docs/`. Read them at the installed release tag: `https://github.com/apostx/solution-validator/tree/vX.Y.Z/docs`, or in a clone of the repository checked out at that tag.
+
+Online sessions need network access to `github.com`, `objects.githubusercontent.com` (where release assets are served from) and `registry.npmjs.org` for `npm ci`. In Claude Code cloud sessions, GitHub downloads are limited to the repositories attached to the session, so `apostx/solution-validator` must be attached too (with the `add_repo` tool, or by selecting it when the session starts); otherwise the download answers 403.
 
 ## Reporting to SolutionValidator
 
