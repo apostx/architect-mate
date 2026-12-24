@@ -1,6 +1,7 @@
 {
   "formatVersion": 1,
   "difficulty": "introductory",
+  "summary": "A small online shop wants its customers to place orders through a public HTTPS API, with no servers to manage. The order data must not be directly accessible from the internet.",
   "scenario": [
     "A small online shop wants its customers to place orders through a public HTTPS API.",
     "The development team is small and does not want to manage servers, so the order logic must run in AWS Lambda.",
