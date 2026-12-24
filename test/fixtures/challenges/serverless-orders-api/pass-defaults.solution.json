@@ -70,7 +70,8 @@
         "place-orders": "pass",
         "https-api": "pass",
         "private-orders": "pass",
-        "uses-lambda": "pass"
+        "uses-lambda": "pass",
+        "no-servers": "pass"
       }
     }
   }

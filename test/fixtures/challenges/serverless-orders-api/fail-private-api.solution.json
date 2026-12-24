@@ -71,7 +71,8 @@
         "place-orders": "fail",
         "https-api": "fail",
         "private-orders": "pass",
-        "uses-lambda": "pass"
+        "uses-lambda": "pass",
+        "no-servers": "pass"
       }
     }
   }

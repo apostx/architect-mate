@@ -7,12 +7,30 @@
     "Every order must be stored, and the order data must not be directly accessible from the internet.",
     "How would you design it?"
   ],
-  "analysis": { "assumptions": "pack-defaults" },
+  "analysis": {
+    "assumptions": "pack-defaults"
+  },
   "palette": [
-    { "type": "aws.api-gateway", "properties": ["endpoint", "routes"] },
-    { "type": "aws.lambda", "properties": ["permissions"] },
-    { "type": "aws.dynamodb", "properties": [] },
-    { "type": "aws.s3", "properties": ["publicAccess"] }
+    {
+      "type": "aws.api-gateway",
+      "properties": ["endpoint", "routes"]
+    },
+    {
+      "type": "aws.lambda",
+      "properties": ["permissions"]
+    },
+    {
+      "type": "aws.dynamodb",
+      "properties": []
+    },
+    {
+      "type": "aws.s3",
+      "properties": ["publicAccess"]
+    },
+    {
+      "type": "aws.ec2",
+      "properties": ["endpoint", "permissions"]
+    }
   ],
   "task": {
     "schemaVersion": 1,
@@ -25,7 +43,12 @@
         "type": "core.internet",
         "label": "Customers",
         "locked": true,
-        "meta": { "position": { "x": 0, "y": 160 } }
+        "meta": {
+          "position": {
+            "x": 0,
+            "y": 160
+          }
+        }
       }
     ],
     "roles": [
@@ -40,32 +63,59 @@
         "id": "place-orders",
         "type": "reachable",
         "description": "Customers can place orders: a chain of working connections leads from Customers through a Lambda function to the order store and ends with a write.",
-        "from": { "id": "customers" },
-        "to": { "role": "order-store" },
-        "via": [{ "type": "aws.lambda" }],
+        "from": {
+          "id": "customers"
+        },
+        "to": {
+          "role": "order-store"
+        },
+        "via": [
+          {
+            "type": "aws.lambda"
+          }
+        ],
         "action": "write"
       },
       {
         "id": "https-api",
         "type": "reachable",
         "description": "Customers can call an API Gateway API over HTTPS.",
-        "from": { "id": "customers" },
-        "to": { "type": "aws.api-gateway" },
+        "from": {
+          "id": "customers"
+        },
+        "to": {
+          "type": "aws.api-gateway"
+        },
         "port": "https"
       },
       {
         "id": "private-orders",
         "type": "not-reachable",
         "description": "The order store is not directly accessible from the internet.",
-        "from": { "id": "customers" },
-        "to": { "role": "order-store" }
+        "from": {
+          "id": "customers"
+        },
+        "to": {
+          "role": "order-store"
+        }
       },
       {
         "id": "uses-lambda",
         "type": "uses",
         "description": "The solution uses at least one Lambda function.",
-        "select": { "type": "aws.lambda" },
+        "select": {
+          "type": "aws.lambda"
+        },
         "min": 1
+      },
+      {
+        "id": "no-servers",
+        "type": "uses",
+        "description": "No servers to manage: the solution uses no EC2 instances.",
+        "select": {
+          "type": "aws.ec2"
+        },
+        "max": 0
       }
     ]
   }

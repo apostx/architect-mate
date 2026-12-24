@@ -35,7 +35,8 @@
         "place-orders": "fail",
         "https-api": "fail",
         "private-orders": "fail",
-        "uses-lambda": "fail"
+        "uses-lambda": "fail",
+        "no-servers": "pass"
       }
     }
   }

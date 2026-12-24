@@ -170,6 +170,7 @@ describe("evidence messages", () => {
       "Works: Customers → API Gateway 1.",
       "Not directly accessible (2 combinations checked).",
       "1 component(s) match a Lambda function; at least 1 required.",
+      "0 component(s) match an EC2 instance; at most 0 allowed.",
     ]);
   });
 
@@ -190,5 +191,18 @@ describe("evidence messages", () => {
     expect(
       place?.evidence.map((evidence) => renderEvidence(context, evidence, place.chain)),
     ).toEqual(["Works, but not through a Lambda function: Customers → Orders API → Orders table."]);
+  });
+
+  it("names the components a forbidden selector matches", () => {
+    const { solution } = buildReference();
+    const added = addComponent(solution, registry, "aws.ec2", { x: 0, y: 0 });
+    const named = setLabel(added.solution, added.id, "Order server");
+    const evaluation = evaluate(challenge, named, registry);
+    if (evaluation.status !== "evaluated") throw new Error("Not evaluated");
+    const context = { registry, challenge, solution: named };
+    const noServers = evaluation.requirements.find((result) => result.requirement === "no-servers");
+    expect(noServers?.evidence.map((evidence) => renderEvidence(context, evidence))).toEqual([
+      "1 component(s) match an EC2 instance; at most 0 allowed: Order server.",
+    ]);
   });
 });
