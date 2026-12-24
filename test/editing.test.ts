@@ -152,7 +152,7 @@ describe("evidence messages", () => {
     const failing = evaluation.intents.find((intent) => intent.verdict === "fail");
     const authorization = failing?.checks.find((check) => check.check === "authorization");
     expect(authorization?.evidence.map((evidence) => renderEvidence(context, evidence))).toEqual([
-      "Place order does not set permissions; the default, [], applies.",
+      "Place order does not set permissions; by default it has none.",
       "Place order has no permission on DynamoDB table 1 that allows write.",
     ]);
   });
@@ -168,7 +168,7 @@ describe("evidence messages", () => {
     expect(texts).toEqual([
       "Works: Customers → API Gateway 1 → Lambda function 1 → DynamoDB table 1.",
       "Works: Customers → API Gateway 1.",
-      "Not directly accessible (2 combinations checked).",
+      "Not directly accessible (combinations checked: 2).",
       "1 component(s) match a Lambda function; at least 1 required.",
       "0 component(s) match an EC2 instance; at most 0 allowed.",
     ]);

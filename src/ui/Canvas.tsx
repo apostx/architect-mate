@@ -9,24 +9,53 @@ import {
   ReactFlow,
   useReactFlow,
 } from "@xyflow/react";
-import { type DragEvent, type RefObject, useMemo, useRef, useState } from "react";
-import type { Registry, Solution, Verdict } from "solution-validator";
+import { type DragEvent, type RefObject, useCallback, useMemo, useRef, useState } from "react";
+import type { Component, Registry, Solution, Verdict } from "solution-validator";
 import type { Challenge, Position } from "../challenges/challenge";
-import { roleLabel } from "../game/messages";
+import { componentLabel, type MessageContext, roleLabel } from "../game/messages";
+import {
+  type Box,
+  CARD_SIZE,
+  effectiveRouter,
+  filtersOf,
+  fitZones,
+  GATEWAY_SIZE,
+  gatewayZones,
+  isDrawn,
+  membersOf,
+  paletteTypeWith,
+  presentationOf,
+  resizeZone,
+  routesOf,
+  type Size,
+  syncPlacement,
+  zoneAtPoint,
+  zoneChain,
+  zoneFor,
+  zoneForNew,
+  zoneSize,
+} from "../game/network";
 import { moveComponent, positionOf } from "../game/solution";
 import { ComponentNode, type ComponentNodeType } from "./ComponentNode";
 import { ConnectionEdge, type ConnectionEdgeType } from "./ConnectionEdge";
+import { GatewayNode, type GatewayNodeType } from "./GatewayNode";
 import { RegionNode, type RegionNodeType } from "./RegionNode";
 import { regionKind, regionLabel, regionsOf } from "./regions";
+import { type Chip, ZoneNode, type ZoneNodeType } from "./ZoneNode";
 
 export type Selection = { kind: "component" | "connection"; id: string } | null;
 
 /** The drag-and-drop data type the palette uses for a component type id. */
 export const DRAG_FORMAT = "application/x-architectmate-type";
 
-const nodeTypes = { component: ComponentNode, region: RegionNode };
+const nodeTypes = {
+  component: ComponentNode,
+  region: RegionNode,
+  zone: ZoneNode,
+  gateway: GatewayNode,
+};
 
-type CanvasNode = ComponentNodeType | RegionNodeType;
+type CanvasNode = ComponentNodeType | RegionNodeType | ZoneNodeType | GatewayNodeType;
 
 /** Arrowheads in their connection's verdict color (styles.css tokens). */
 const VERDICT_COLORS: Record<Verdict, string> = {
@@ -41,6 +70,7 @@ const MINIMAP_COLORS: Record<string, string> = {
   compute: "#a8701a",
   "data-store": "#4a57cf",
   external: "#66758a",
+  network: "#7a5cc7",
 };
 const edgeTypes = { connection: ConnectionEdge };
 
@@ -55,7 +85,8 @@ interface CanvasProps {
   containerRef: RefObject<HTMLDivElement | null>;
   onSelect(selection: Selection): void;
   onChange(solution: Solution): void;
-  onAdd(type: string, position: Position): void;
+  /** A type dropped from the palette, with the zone it belongs in and a zone's size. */
+  onAdd(type: string, position: Position, zone?: string, size?: Size): void;
   onRemove(selection: NonNullable<Selection>): void;
   /** The player drew a connection; the screen asks for its action where needed. */
   onConnect(from: string, to: string, point: { x: number; y: number }): void;
@@ -63,11 +94,6 @@ interface CanvasProps {
   readOnly?: boolean;
   /** Components and connections marked as new (a walkthrough step's additions). */
   highlighted?: ReadonlySet<string>;
-}
-
-interface Size {
-  width: number;
-  height: number;
 }
 
 /**
@@ -93,49 +119,165 @@ export function Canvas({
 }: CanvasProps) {
   const flow = useReactFlow();
   const [dragging, setDragging] = useState<Record<string, Position>>({});
+  const [resizing, setResizing] = useState<Record<string, Size>>({});
   const [measured, setMeasured] = useState<Record<string, Size>>({});
+  const [dropTarget, setDropTarget] = useState<string | undefined>(undefined);
   const draggingRef = useRef(dragging);
   draggingRef.current = dragging;
+  const resizingRef = useRef(resizing);
+  resizingRef.current = resizing;
   const pointer = useRef({ x: 0, y: 0 });
 
-  const nodes = useMemo<CanvasNode[]>(() => {
-    const context = { registry, challenge, solution };
-    const cards = solution.components.map((component): ComponentNodeType => {
-      const type = registry.getType(component.type);
-      const size = measured[component.id];
-      const kind = regionKind(registry, component.type);
-      return {
-        id: component.id,
-        type: "component",
-        position: dragging[component.id] ?? positionOf(component),
-        ...(size ? { measured: size } : {}),
-        zIndex: 1,
-        selected: selection?.kind === "component" && selection.id === component.id,
-        deletable: !readOnly && !locked.has(component.id),
-        data: {
-          label: component.label ?? component.id,
-          type: component.type,
-          typeLabel: type?.label ?? component.type,
-          category: type?.category,
-          categoryLabel: type
-            ? registry.getCategory(type.category)?.label.toLowerCase()
-            : undefined,
-          provider: kind && kind !== "internet" ? regionLabel(kind) : undefined,
-          roles: (component.roles ?? []).map((role) => roleLabel(context, role)),
-          locked: locked.has(component.id),
-          isNew: highlighted?.has(component.id) ?? false,
-        },
+  /** Where a drawn component is on the canvas, in a solution, with the sizes given. */
+  const boxIn = useCallback(
+    (current: Solution, overrides: Record<string, Position>, sizes: Record<string, Size>) => {
+      const byId = new Map(current.components.map((component) => [component.id, component]));
+      return (id: string): Box | undefined => {
+        const component = byId.get(id);
+        if (!component || !isDrawn(registry, component.type)) return undefined;
+        const position = overrides[id] ?? positionOf(component);
+        const presentation = presentationOf(registry, component.type);
+        const size =
+          presentation === "zone"
+            ? (sizes[id] ?? zoneSize(component))
+            : (measured[id] ?? (presentation === "gateway" ? GATEWAY_SIZE : CARD_SIZE));
+        return { ...position, ...size };
       };
-    });
-    // Regions follow the cards while they are dragged.
+    },
+    [registry, measured],
+  );
+
+  const nodes = useMemo<CanvasNode[]>(() => {
+    const context: MessageContext = { registry, challenge, solution };
+    const boxOf = boxIn(solution, dragging, resizing);
+    const label = (id: string) => componentLabel(context, id);
+    const chips = (target: string): Chip[] =>
+      filtersOf(solution, registry, target).map((filter) => ({
+        id: filter.id,
+        label: filter.label ?? filter.id,
+        isNew: highlighted?.has(filter.id) ?? false,
+      }));
+    const showRoutes =
+      paletteTypeWith(registry, challenge.palette, "router") !== undefined ||
+      solution.components.some((c) => presentationOf(registry, c.type) === "router");
+    const routesText = (zone: string): string | undefined => {
+      if (!showRoutes) return undefined;
+      const effective = effectiveRouter(solution, registry, zone);
+      if (!effective) return "Local routes only";
+      if (effective.zone !== zone) return `Routes of ${label(effective.zone)}`;
+      const routes = routesOf(registry, effective.router);
+      if (routes.length === 0) return "Local routes only";
+      return routes
+        .map((route) => {
+          const known = solution.components.some((c) => c.id === route.destination);
+          return `${known ? label(route.destination) : route.destination} → ${label(route.gateway)}`;
+        })
+        .join(", ");
+    };
+    const isNew = (id: string) => highlighted?.has(id) ?? false;
+    const selected = (id: string) => selection?.kind === "component" && selection.id === id;
+
+    const zones: ZoneNodeType[] = [];
+    const gateways: GatewayNodeType[] = [];
+    const cards: ComponentNodeType[] = [];
+    for (const component of solution.components) {
+      const type = registry.getType(component.type);
+      const presentation = presentationOf(registry, component.type);
+      const box = boxOf(component.id);
+      if (!box) continue;
+      const position = { x: box.x, y: box.y };
+      if (presentation === "zone") {
+        const depth = zoneChain(solution, registry, component.id).length;
+        zones.push({
+          id: component.id,
+          type: "zone",
+          position,
+          width: box.width,
+          height: box.height,
+          // A zone's size is its own; React Flow needs it as measured before it can be dragged.
+          measured: { width: box.width, height: box.height },
+          zIndex: -50 + depth,
+          dragHandle: ".zone-node-header",
+          style: { pointerEvents: "none" },
+          connectable: false,
+          selected: selected(component.id),
+          deletable: !readOnly && !locked.has(component.id),
+          data: {
+            label: component.label ?? component.id,
+            typeLabel: type?.label ?? component.type,
+            depth,
+            routes: routesText(component.id),
+            filters: chips(component.id),
+            dropTarget: dropTarget === component.id,
+            isNew: isNew(component.id),
+            readOnly,
+          },
+        });
+      } else if (presentation === "gateway") {
+        const attached = gatewayZones(registry, component);
+        const connects = type?.traits.gateway?.connects !== undefined;
+        const zone = connects ? attached[0] : zoneChain(solution, registry, component.id)[0];
+        gateways.push({
+          id: component.id,
+          type: "gateway",
+          position,
+          ...(measured[component.id] ? { measured: measured[component.id] } : {}),
+          zIndex: 1,
+          connectable: false,
+          selected: selected(component.id),
+          deletable: !readOnly && !locked.has(component.id),
+          data: {
+            label: component.label ?? component.id,
+            type: component.type,
+            typeLabel: type?.label ?? component.type,
+            where: zone
+              ? `${connects ? "attached to" : "in"} ${label(zone)}`
+              : connects
+                ? "not attached"
+                : "not in a zone",
+            isNew: isNew(component.id),
+          },
+        });
+      } else {
+        const kind = regionKind(registry, component.type);
+        cards.push({
+          id: component.id,
+          type: "component",
+          position,
+          ...(measured[component.id] ? { measured: measured[component.id] } : {}),
+          zIndex: 1,
+          selected: selected(component.id),
+          deletable: !readOnly && !locked.has(component.id),
+          data: {
+            label: component.label ?? component.id,
+            type: component.type,
+            typeLabel: type?.label ?? component.type,
+            category: type?.category,
+            categoryLabel: type
+              ? registry.getCategory(type.category)?.label.toLowerCase()
+              : undefined,
+            provider: kind && kind !== "internet" ? regionLabel(kind) : undefined,
+            roles: (component.roles ?? []).map((role) => roleLabel(context, role)),
+            locked: locked.has(component.id),
+            isNew: isNew(component.id),
+            filters: chips(component.id),
+          },
+        });
+      }
+    }
+    zones.sort((a, b) => (a.zIndex ?? 0) - (b.zIndex ?? 0));
+    // Regions follow the components while they are dragged.
     const regions = regionsOf(
       solution,
       registry,
       (id) => {
-        const component = solution.components.find((candidate) => candidate.id === id);
-        return dragging[id] ?? (component ? positionOf(component) : { x: 0, y: 0 });
+        const box = boxOf(id);
+        return box ? { x: box.x, y: box.y } : { x: 0, y: 0 };
       },
-      (id) => measured[id],
+      (id) => {
+        const box = boxOf(id);
+        return box ? { width: box.width, height: box.height } : undefined;
+      },
     ).map(
       (region): RegionNodeType => ({
         id: region.id,
@@ -143,8 +285,10 @@ export function Canvas({
         position: { x: region.x, y: region.y },
         width: region.width,
         height: region.height,
-        // Below the connections, which React Flow draws under the nodes.
-        zIndex: -1,
+        // Known sizes, so that React Flow does not measure the frames again on every render.
+        measured: { width: region.width, height: region.height },
+        // Below the zones and the connections, which React Flow draws under the nodes.
+        zIndex: -100,
         draggable: false,
         selectable: false,
         connectable: false,
@@ -154,8 +298,21 @@ export function Canvas({
         data: { label: region.label, kind: region.kind },
       }),
     );
-    return [...regions, ...cards];
-  }, [solution, registry, challenge, dragging, measured, selection, locked, readOnly, highlighted]);
+    return [...regions, ...zones, ...gateways, ...cards];
+  }, [
+    solution,
+    registry,
+    challenge,
+    dragging,
+    resizing,
+    measured,
+    selection,
+    locked,
+    readOnly,
+    highlighted,
+    dropTarget,
+    boxIn,
+  ]);
 
   const edges = useMemo<ConnectionEdgeType[]>(
     () =>
@@ -188,27 +345,109 @@ export function Canvas({
     [solution.intents, verdicts, selection, highlighted],
   );
 
+  const byId = useMemo(
+    () => new Map(solution.components.map((component) => [component.id, component])),
+    [solution.components],
+  );
+
+  function isZone(component: Component | undefined): boolean {
+    return component !== undefined && presentationOf(registry, component.type) === "zone";
+  }
+
+  /** The zone the dragged component's center is over, for the drop highlight. */
+  function zoneUnder(id: string, overrides: Record<string, Position>): string | undefined {
+    const boxOf = boxIn(solution, overrides, resizingRef.current);
+    const box = boxOf(id);
+    if (!box) return undefined;
+    const component = byId.get(id);
+    if (registry.getType(component?.type ?? "")?.category === "external") return undefined;
+    const excluded = new Set([id, ...(isZone(component) ? membersOf(solution, registry, id) : [])]);
+    excluded.delete(id);
+    const rest = {
+      ...solution,
+      components: solution.components.filter((c) => !excluded.has(c.id)),
+    };
+    // The same rule as on release: a zone only goes into larger ones, a gateway onto a network.
+    return zoneFor(rest, registry, boxOf, id);
+  }
+
   function onNodesChange(changes: NodeChange<CanvasNode>[]) {
     let next = solution;
     const overrides = { ...draggingRef.current };
+    const sizes = { ...resizingRef.current };
+    let settled = false;
+    let dragged: string | undefined;
     for (const change of changes) {
-      // Regions are drawn from the cards; their own changes carry nothing to keep.
+      // Regions are drawn from the components; their own changes carry nothing to keep.
       if (change.type !== "add" && change.id.startsWith("region:")) continue;
       if (change.type === "position") {
-        if (change.position) overrides[change.id] = change.position;
+        const component = byId.get(change.id);
+        if (change.position && component) {
+          overrides[change.id] = change.position;
+          // Moving a zone moves what is in it.
+          if (change.dragging && isZone(component)) {
+            const origin = positionOf(component);
+            const dx = change.position.x - origin.x;
+            const dy = change.position.y - origin.y;
+            for (const member of membersOf(solution, registry, change.id)) {
+              const inner = byId.get(member);
+              if (!inner) continue;
+              const base = positionOf(inner);
+              overrides[member] = { x: base.x + dx, y: base.y + dy };
+            }
+          }
+          if (change.dragging) dragged = change.id;
+        }
         if (change.dragging === false) {
-          const position = overrides[change.id];
-          if (position) next = moveComponent(next, change.id, position);
-          delete overrides[change.id];
+          const moved = [
+            change.id,
+            ...(isZone(component) ? membersOf(solution, registry, change.id) : []),
+          ];
+          for (const id of moved) {
+            const position = overrides[id];
+            if (position) next = moveComponent(next, id, position);
+            delete overrides[id];
+          }
+          settled = true;
         }
       } else if (change.type === "dimensions" && change.dimensions) {
         const { width, height } = change.dimensions;
-        setMeasured((current) => ({ ...current, [change.id]: { width, height } }));
+        if (change.resizing !== undefined) {
+          sizes[change.id] = { width, height };
+          if (change.resizing === false) {
+            next = resizeZone(next, change.id, { width, height }, overrides[change.id]);
+            delete sizes[change.id];
+            delete overrides[change.id];
+            settled = true;
+          }
+        } else {
+          // React Flow needs every node measured before it can be dragged.
+          setMeasured((current) =>
+            current[change.id]?.width === width && current[change.id]?.height === height
+              ? current
+              : { ...current, [change.id]: { width, height } },
+          );
+        }
       } else if (change.type === "remove") {
         onRemove({ kind: "component", id: change.id });
       }
     }
-    setDragging(overrides);
+    // Several calls can come before the next render; the refs carry the latest state to them.
+    if (changes.some((change) => change.type === "position" || change.type === "dimensions")) {
+      draggingRef.current = overrides;
+      resizingRef.current = sizes;
+      setDragging(overrides);
+      setResizing(sizes);
+    }
+    if (dragged) setDropTarget(zoneUnder(dragged, overrides));
+    else if (settled) setDropTarget(undefined);
+    // The drawing decides where things are: a card dropped in a subnet is placed in it.
+    if (settled) {
+      next = syncPlacement(next, registry, boxIn(next, overrides, sizes), locked);
+      next = fitZones(next, registry, boxIn(next, overrides, sizes));
+      // Grown frames may now hold other components: placement follows the final drawing.
+      next = syncPlacement(next, registry, boxIn(next, overrides, sizes), locked);
+    }
     if (next !== solution) onChange(next);
   }
 
@@ -224,11 +463,26 @@ export function Canvas({
   }
 
   function onDrop(event: DragEvent) {
+    setDropTarget(undefined);
     const type = event.dataTransfer.getData(DRAG_FORMAT);
     if (!type || readOnly) return;
     event.preventDefault();
-    const position = flow.screenToFlowPosition({ x: event.clientX, y: event.clientY });
-    onAdd(type, { x: position.x - 80, y: position.y - 30 });
+    const point = flow.screenToFlowPosition({ x: event.clientX, y: event.clientY });
+    const boxOf = boxIn(solution, draggingRef.current, resizingRef.current);
+    const { zone, size } = zoneForNew(solution, registry, boxOf, type, point);
+    const isZoneType = presentationOf(registry, type) === "zone";
+    const offset = isZoneType ? { x: 40, y: 20 } : { x: 80, y: 30 };
+    onAdd(type, { x: point.x - offset.x, y: point.y - offset.y }, zone, size);
+  }
+
+  /** While a type is dragged from the palette, the zone it would go into. */
+  function onDragOver(event: DragEvent) {
+    event.preventDefault();
+    event.dataTransfer.dropEffect = "copy";
+    const point = flow.screenToFlowPosition({ x: event.clientX, y: event.clientY });
+    const boxOf = boxIn(solution, draggingRef.current, resizingRef.current);
+    const zone = zoneAtPoint(solution, registry, boxOf, point);
+    if (zone !== dropTarget) setDropTarget(zone);
   }
 
   return (
@@ -251,7 +505,7 @@ export function Canvas({
         onEdgesChange={onEdgesChange}
         onConnect={handleConnect}
         onNodeClick={(_event, node) => {
-          if (!readOnly && node.type === "component") onSelect({ kind: "component", id: node.id });
+          if (!readOnly && node.type !== "region") onSelect({ kind: "component", id: node.id });
         }}
         onEdgeClick={(_event, edge) => {
           if (!readOnly) onSelect({ kind: "connection", id: edge.id });
@@ -260,16 +514,16 @@ export function Canvas({
         nodesDraggable={!readOnly}
         nodesConnectable={!readOnly}
         elementsSelectable={!readOnly}
-        onDragOver={(event) => {
-          event.preventDefault();
-          event.dataTransfer.dropEffect = "copy";
-        }}
+        onDragOver={onDragOver}
+        onDragLeave={() => setDropTarget(undefined)}
         onDrop={onDrop}
         elevateEdgesOnSelect={false}
+        elevateNodesOnSelect={false}
         deleteKeyCode={readOnly ? null : ["Backspace", "Delete"]}
         fitView
         fitViewOptions={{ padding: 0.4, maxZoom: 1 }}
-        minZoom={0.3}
+        // Low enough that a whole network design fits on a phone.
+        minZoom={0.15}
         maxZoom={1.75}
       >
         <Background gap={20} />
@@ -282,11 +536,16 @@ export function Canvas({
             zoomable
             ariaLabel="Overview of the design"
             nodeColor={(node) =>
-              node.type === "region"
+              node.type === "region" || node.type === "zone"
                 ? "transparent"
-                : (MINIMAP_COLORS[(node.data as { category?: string }).category ?? ""] ?? "#66758a")
+                : node.type === "gateway"
+                  ? "#7a5cc7"
+                  : (MINIMAP_COLORS[(node.data as { category?: string }).category ?? ""] ??
+                    "#66758a")
             }
-            nodeStrokeColor={(node) => (node.type === "region" ? "#b7bdf1" : "transparent")}
+            nodeStrokeColor={(node) =>
+              node.type === "region" ? "#b7bdf1" : node.type === "zone" ? "#8f7ad8" : "transparent"
+            }
             nodeBorderRadius={4}
           />
         )}

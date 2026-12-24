@@ -18,7 +18,8 @@ function describeScalar(
   value: unknown,
 ): string {
   if (typeof value === "boolean") return value ? "on" : "off";
-  if (typeof value === "string" && schema?.type === "string" && schema["x-component-ref"]) {
+  // References, and fields such as a filter rule's peer that may name a component.
+  if (typeof value === "string" && context.solution.components.some((c) => c.id === value)) {
     return componentLabel(context, value);
   }
   return String(value);

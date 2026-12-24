@@ -1,4 +1,5 @@
 import { parseSolution, type Registry, type Solution, type Task } from "solution-validator";
+import { isDrawn, isSize, presentationOf } from "../game/network";
 import { isPosition } from "./position";
 
 /**
@@ -59,8 +60,15 @@ function parseWalkthroughSolution(
   }
   const solution = parsed.model.solution;
   for (const component of solution.components) {
+    // Routers and filters are shown on what they are attached to, not on their own.
+    if (!isDrawn(registry, component.type)) continue;
     if (!isPosition(component.meta?.position)) {
       errors.push(`${path}: component ${component.id} needs meta.position.`);
+    }
+    if (presentationOf(registry, component.type) === "zone" && !isSize(component.meta?.size)) {
+      errors.push(
+        `${path}: zone ${component.id} needs meta.size with a positive width and height.`,
+      );
     }
   }
   return solution;

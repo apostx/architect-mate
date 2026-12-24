@@ -1,6 +1,6 @@
 # Roadmap
 
-> **Status:** 2026-12-24 · **Current iteration: 4 (Guided solution walkthrough), implemented, in review**
+> **Status:** 2026-12-24 · **Current iteration: 5 (Networks in the editor), implemented, in review**
 
 Only the current iteration is a commitment. Later iterations are proposals: their scope is confirmed with the product owner before each one starts. Decisions and open questions are in [design.md](design.md).
 
@@ -10,8 +10,8 @@ Only the current iteration is a commitment. Later iterations are proposals: thei
 | 1 | First playable challenge | 0.1.0 | Done (released 2026-12-24) |
 | 2 | More challenges and a challenge list | 0.2.0 | Done (released 2026-12-24) |
 | 3 | Diagram style after DomainMap | 0.3.0 | Done (released 2026-12-24) |
-| 4 | Guided solution walkthrough | 0.4.0 | Implemented, in review |
-| 5 | Networks in the editor | 0.5.0 | Approved |
+| 4 | Guided solution walkthrough | 0.4.0 | Done (released 2026-12-24) |
+| 5 | Networks in the editor | 0.5.0 | Implemented, in review |
 
 On 2026-12-24 the product owner approved iterations 2 to 5 together ("all of them can go"). The order is the developer AI's: the smallest and most independent first; the diagram style before the walkthrough and the networks, because both draw diagrams and network zones can reuse DomainMap's regions. Each iteration that changes the UI starts with designs for the product owner to choose from (design.md §8).
 
@@ -61,11 +61,11 @@ Goal: more than one challenge to play, and a way to choose between them.
 
 Out of scope: progress tracking, points, accounts, persistence.
 
-## Iteration 3 — Diagram style after DomainMap (approved 2026-12-24)
+## Iteration 3 — Diagram style after DomainMap (done, 0.3.0)
 
 Restyle the canvas after one of DomainMap's architecture views (Q10). The product owner chose the map cards on 2026-12-24 ([design.md §18](design.md#18-diagram-style--decided-2026-12-24-map-cards)): cards with a category strip and a provider tag, regions for the internet and each provider, connection start dots and colored arrowheads, a minimap and a matching palette. Done.
 
-## Iteration 4 — Guided solution walkthrough (approved 2026-12-24)
+## Iteration 4 — Guided solution walkthrough (done, 0.4.0)
 
 The step-by-step solver of design.md §17 (Q9), for C1 and C2. The product owner chose the walkthrough panel beside a read-only canvas with per-problem "Show how" hints on 2026-12-24 ([design.md §17](design.md#17-guided-solution-walkthrough--decided-2026-12-24)).
 
@@ -76,9 +76,15 @@ Out of scope: remembering that a walkthrough was seen, hints that depend on the 
 
 ## Iteration 5 — Networks in the editor (approved 2026-12-24)
 
-Starts on SolutionValidator 0.22.0 (upgraded first, in its own pull request).
+Starts on SolutionValidator 0.22.0 (upgraded first, in its own pull request; done).
 
 VPCs, subnets, route tables, gateways and security groups on the canvas: placing components into zones and attaching filters, as SolutionValidator models them. It unlocks the three-tier (C3), high-availability (C4), private-subnet (C5) and VPC endpoint (C6) candidates, and caching (DAX, ElastiCache), file storage (EFS) and container (ECS, EKS) challenges, whose endpoints are private. Designs first.
+
+1. **Designs:** three variants on page 5 of the design canvas; the product owner chose nested zones with drop-to-place on 2026-12-24 ([design.md §20](design.md#20-network-editing--decided-2026-12-24)). Done.
+2. **Network editing:** zones as frames with placement from the drawing, gateways attached by dropping, a route table per zone and security groups in the inspector, and a port chooser on connections. Done.
+3. **C3, "Three-tier web application"** ([challenges.md](challenges.md#c3-three-tier-web-application)), verified against SolutionValidator 0.22.0, with fixtures and a walkthrough, in the reduced form of design.md §20: the endpoints stay private and security groups are optional, because of [solution-validator#64](https://github.com/apostx/solution-validator/issues/64) and [#65](https://github.com/apostx/solution-validator/issues/65). Done.
+
+Out of scope: C4 to C6 (C5 waits for [#66](https://github.com/apostx/solution-validator/issues/66)), IP address ranges, automatic layout.
 
 Release (every iteration): its `feat` commits produce the next minor version; merge the release pull request when the iteration is complete.
 

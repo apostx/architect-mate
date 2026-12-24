@@ -1,15 +1,19 @@
 import type { IntentVerdict, Registry, Solution } from "solution-validator";
 import type { Challenge } from "../challenges/challenge";
 import { componentLabel, type MessageContext, renderEvidence } from "../game/messages";
+import { presentationOf } from "../game/network";
 import {
   connectionOptions,
+  portsFor,
   setConnectionAction,
+  setConnectionPort,
   setLabel,
   setProperty,
   setRole,
 } from "../game/solution";
 import type { Selection } from "./Canvas";
 import { Icon, TypeIcon } from "./icons";
+import { FiltersSection, PlacementSection, RoutesSection, usesZones } from "./NetworkSections";
 import { PropertyEditor } from "./PropertyEditor";
 import { VerdictBadge } from "./VerdictBadge";
 
@@ -78,6 +82,11 @@ function ComponentInspector({
     .sort((a, b) => rank(a.candidate) - rank(b.candidate) || a.index - b.index)
     .map(({ candidate }) => ({ id: candidate.id, label: candidate.label ?? candidate.id }));
   const roles = challenge.task.roles ?? [];
+  const presentation = presentationOf(registry, component.type);
+  const section = { challenge, registry, solution, locked, component, onChange };
+  const placed =
+    presentation !== "card" ||
+    (type?.category !== "external" && usesZones(challenge, registry, solution));
 
   return (
     <>
@@ -108,7 +117,9 @@ function ComponentInspector({
             />
           </label>
 
-          {roles.length > 0 && (
+          {placed && <PlacementSection {...section} />}
+
+          {roles.length > 0 && presentation === "card" && (
             <fieldset className="field">
               <legend className="field-label">Role</legend>
               {roles.map((role) => (
@@ -146,12 +157,16 @@ function ComponentInspector({
             );
           })}
 
+          {presentation === "zone" && <RoutesSection {...section} />}
+          {presentation === "zone" && <FiltersSection {...section} attachTo="zone" />}
+          {presentation === "card" && <FiltersSection {...section} attachTo="component" />}
+
           <button
             type="button"
             className="link-button danger"
             onClick={() => onRemove({ kind: "component", id })}
           >
-            Delete component
+            Delete {presentation === "zone" ? "zone" : "component"}
           </button>
         </>
       )}
@@ -173,6 +188,8 @@ function ConnectionInspector({
   if (!intent) return null;
   const target = solution.components.find((component) => component.id === intent.to);
   const actions = target ? connectionOptions(registry, target.type).actions : [];
+  const ports =
+    target && intent.action ? portsFor(registry, target.type, intent.action) : ([] as string[]);
   const context: MessageContext = { registry, challenge, solution };
   const problems = (intentResult?.checks ?? []).filter((check) => check.verdict !== "pass");
 
@@ -207,13 +224,34 @@ function ConnectionInspector({
           ))}
         </select>
       </label>
-      {intent.port !== undefined && (
-        <p className="field-help">
-          Port:{" "}
-          {typeof intent.port === "string"
-            ? (registry.getPort(intent.port)?.label ?? intent.port)
-            : intent.port}
-        </p>
+      {ports.length > 1 ? (
+        <label className="field">
+          <span className="field-label">Port</span>
+          <select
+            value={typeof intent.port === "string" ? intent.port : ""}
+            onChange={(event) => onChange(setConnectionPort(solution, id, event.target.value))}
+          >
+            {(typeof intent.port !== "string" || !ports.includes(intent.port)) && (
+              <option value={intent.port === undefined ? "" : String(intent.port)}>
+                {intent.port === undefined ? "Choose…" : String(intent.port)}
+              </option>
+            )}
+            {ports.map((port) => (
+              <option key={port} value={port}>
+                {registry.getPort(port)?.label ?? port}
+              </option>
+            ))}
+          </select>
+        </label>
+      ) : (
+        intent.port !== undefined && (
+          <p className="field-help">
+            Port:{" "}
+            {typeof intent.port === "string"
+              ? (registry.getPort(intent.port)?.label ?? intent.port)
+              : intent.port}
+          </p>
+        )
       )}
       {intentResult && (
         <div className="inspector-result">

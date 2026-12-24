@@ -32,7 +32,7 @@ const TEMPLATES: Partial<Record<EvidenceCode, string>> = {
   PORT_IMPLIED: "The connection {intent} states no port, and {to} can only be reached on {port}.",
   PORT_NOT_STATED:
     "The connection {intent} states no port, and its target can be reached on more than one, so it is not known whether it uses {port}.",
-  NOT_ACCESSIBLE: "Not directly accessible ({pairs} combinations checked).",
+  NOT_ACCESSIBLE: "Not directly accessible (combinations checked: {pairs}).",
 };
 
 /** Parameters that name a component type. */
@@ -40,6 +40,13 @@ const TYPE_PARAMS = new Set(["type", "fromType", "toType"]);
 /** Parameters that hold a selector description, such as "role order-store". */
 const SELECTOR_PARAMS = new Set(["selector"]);
 const SELECTOR_CODES = new Set<EvidenceCode>(["PATH_MISSING"]);
+/** Codes whose `rule` parameter is the 0-based index of a filter rule. */
+const RULE_CODES = new Set<EvidenceCode>([
+  "FILTER_ALLOWS",
+  "FILTER_DENIES",
+  "FILTER_BASE_ALLOWS",
+  "FILTER_BASE_DENIES",
+]);
 
 export interface MessageContext {
   readonly registry: Registry;
@@ -124,6 +131,8 @@ function describeValue(
   value: unknown,
   chain: Chain | undefined,
 ) {
+  // The inspector numbers a filter's rules from 1.
+  if (name === "rule" && typeof value === "number" && RULE_CODES.has(code)) return value + 1;
   if (typeof value !== "string") return value;
   if (TYPE_PARAMS.has(name)) return typeLabel(context, value);
   if (SELECTOR_PARAMS.has(name) || (SELECTOR_CODES.has(code) && (name === "from" || name === "to")))
@@ -178,6 +187,10 @@ function templateFor(evidence: Evidence): string | undefined {
     return evidence.params.count !== 0
       ? "{count} component(s) match {selector}; at most {max} allowed: {components}."
       : "{count} component(s) match {selector}; at most {max} allowed.";
+  }
+  if (evidence.code === "PROPERTY_ASSUMED" && evidence.params.value === "[]") {
+    // The library writes the value as JSON; an empty list reads better as "none".
+    return "{component} does not set {property}; by default it has none.";
   }
   return TEMPLATES[evidence.code];
 }

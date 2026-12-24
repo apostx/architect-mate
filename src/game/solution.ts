@@ -1,5 +1,6 @@
 import type { Component, Intent, PropertySchema, Registry, Solution } from "solution-validator";
 import { type Challenge, isPosition, type Position } from "../challenges/challenge";
+import { withoutNetworkReferences } from "./network";
 
 /**
  * Editing operations on the player's solution. The editor's state is a SolutionValidator
@@ -37,7 +38,7 @@ export function positionOf(component: Component): Position {
   return isPosition(position) ? { x: position.x, y: position.y } : { x: 0, y: 0 };
 }
 
-function takenIds(solution: Solution): Set<string> {
+export function takenIds(solution: Solution): Set<string> {
   return new Set([
     ...solution.components.map((component) => component.id),
     ...(solution.intents ?? []).map((intent) => intent.id),
@@ -51,7 +52,7 @@ function slug(text: string): string {
     .replace(/^-+|-+$/g, "");
 }
 
-function uniqueId(taken: Set<string>, base: string): string {
+export function uniqueId(taken: Set<string>, base: string): string {
   if (!taken.has(base)) return base;
   for (let n = 2; ; n++) {
     const id = `${base}-${n}`;
@@ -83,7 +84,7 @@ export function addComponent(
   return { solution: { ...solution, components: [...solution.components, component] }, id };
 }
 
-function updateComponent(
+export function updateComponent(
   solution: Solution,
   id: string,
   update: (component: Component) => Component,
@@ -166,7 +167,9 @@ function withoutReferences(schema: PropertySchema, value: unknown, removed: stri
 
 /**
  * Removes a component, the connections to and from it, and the references to it in other
- * components' properties (for example a permission on a removed table). Locked components stay.
+ * components' properties (for example a permission on a removed table). In a network it also
+ * takes it out of placements, filter rules and routes, and removes the routers and filters that
+ * were attached only to it (network.ts). Locked components stay.
  */
 export function removeComponent(
   solution: Solution,
@@ -175,6 +178,13 @@ export function removeComponent(
   locked: ReadonlySet<string>,
 ): Solution {
   if (locked.has(id)) return solution;
+  const network = withoutNetworkReferences(solution, registry, id);
+  let next = removeOne(network.solution, registry, id);
+  for (const orphan of network.orphans) next = removeComponent(next, registry, orphan, locked);
+  return next;
+}
+
+function removeOne(solution: Solution, registry: Registry, id: string): Solution {
   const components = solution.components
     .filter((component) => component.id !== id)
     .map((component) => {
@@ -218,44 +228,61 @@ export function connectionOptions(registry: Registry, targetType: string): Conne
 }
 
 /**
- * The port a connection with this action uses: set when every `accepts` rule of the target's
- * type that names the action and limits ports names the same single port (API Gateway: https).
- * The library implies such a port itself (solution-validator#43); the editor sets it so that the
- * connection's label shows it.
+ * The ports a connection with this action may use: the ports of the `accepts` rules of the
+ * target's type that name the action, in rule order. Rules without ports add none.
+ */
+export function portsFor(registry: Registry, targetType: string, action: string): string[] {
+  const ports: string[] = [];
+  for (const rule of registry.getType(targetType)?.accepts ?? []) {
+    if (!rule.actions?.includes(action)) continue;
+    for (const port of rule.ports ?? []) if (!ports.includes(port)) ports.push(port);
+  }
+  return ports;
+}
+
+/**
+ * The port a connection with this action uses when there is only one (API Gateway: https). The
+ * library implies such a port itself (solution-validator#43); the editor sets it so that the
+ * connection's label shows it. With several, the player chooses: a connection without a port
+ * would make a security group that limits ports undecidable.
  */
 export function portFor(
   registry: Registry,
   targetType: string,
   action: string,
 ): string | undefined {
-  const ports = new Set<string>();
-  for (const rule of registry.getType(targetType)?.accepts ?? []) {
-    if (!rule.actions?.includes(action)) continue;
-    for (const port of rule.ports ?? []) ports.add(port);
-  }
-  return ports.size === 1 ? [...ports][0] : undefined;
+  const ports = portsFor(registry, targetType, action);
+  return ports.length === 1 ? ports[0] : undefined;
 }
 
-/** Adds a connection with an action (and the port that action implies). */
+/** Adds a connection with an action and a port (by default, the port the action implies). */
 export function addConnection(
   solution: Solution,
   registry: Registry,
   from: string,
   to: string,
   action: string,
+  chosenPort?: string,
 ): { solution: Solution; id: string } {
+  const target = solution.components.find((component) => component.id === to);
+  const port = chosenPort ?? (target ? portFor(registry, target.type, action) : undefined);
   const existing = (solution.intents ?? []).find(
     (intent) => intent.from === from && intent.to === to && intent.action === action,
   );
-  if (existing) return { solution, id: existing.id };
-  const target = solution.components.find((component) => component.id === to);
-  const port = target ? portFor(registry, target.type, action) : undefined;
+  if (existing) {
+    // The same connection drawn again: it keeps its id and takes the port chosen now.
+    if (existing.port === port || port === undefined) return { solution, id: existing.id };
+    return { solution: setConnectionPort(solution, existing.id, port), id: existing.id };
+  }
   const id = uniqueId(takenIds(solution), `${from}-to-${to}`);
   const intent: Intent = { id, from, to, action, ...(port === undefined ? {} : { port }) };
   return { solution: { ...solution, intents: [...(solution.intents ?? []), intent] }, id };
 }
 
-/** Changes a connection's action, and its port with it. */
+/**
+ * Changes a connection's action. Its port stays when the action allows it; otherwise it becomes
+ * the action's first port, so that a connection never lacks one where the target has several.
+ */
 export function setConnectionAction(
   solution: Solution,
   registry: Registry,
@@ -267,10 +294,21 @@ export function setConnectionAction(
     intents: (solution.intents ?? []).map((intent) => {
       if (intent.id !== id) return intent;
       const target = solution.components.find((component) => component.id === intent.to);
-      const port = target ? portFor(registry, target.type, action) : undefined;
+      const ports = target ? portsFor(registry, target.type, action) : [];
+      const port =
+        typeof intent.port === "string" && ports.includes(intent.port) ? intent.port : ports[0];
       const { port: _old, ...rest } = intent;
       return { ...rest, action, ...(port === undefined ? {} : { port }) };
     }),
+  };
+}
+
+export function setConnectionPort(solution: Solution, id: string, port: string): Solution {
+  return {
+    ...solution,
+    intents: (solution.intents ?? []).map((intent) =>
+      intent.id === id ? { ...intent, port } : intent,
+    ),
   };
 }
 

@@ -55,6 +55,38 @@ const PATHS: Record<string, ReactNode> = {
     </>
   ),
   plus: <path d="M12 5v14M5 12h14" />,
+  frame: <rect x="3.5" y="5" width="17" height="14" rx="2" strokeDasharray="3 2" />,
+  subnet: (
+    <>
+      <rect x="3.5" y="5" width="17" height="14" rx="2" />
+      <rect x="7" y="9" width="10" height="6" rx="1" />
+    </>
+  ),
+  gateway: <path d="M4 20V10l8-6 8 6v10M9 20v-6h6v6" />,
+  route: (
+    <>
+      <circle cx="6" cy="18" r="2" />
+      <circle cx="18" cy="6" r="2" />
+      <path d="M8 18h5a3 3 0 0 0 0-6h-2a3 3 0 0 1 0-6h5" />
+    </>
+  ),
+  shield: <path d="M12 3l7 3v5c0 4.5-3 8-7 10-4-2-7-5.5-7-10V6l7-3z" />,
+  balancer: (
+    <>
+      <circle cx="12" cy="5" r="2" />
+      <circle cx="5" cy="19" r="2" />
+      <circle cx="12" cy="19" r="2" />
+      <circle cx="19" cy="19" r="2" />
+      <path d="M12 7v10M12 11l-6 6M12 11l6 6" />
+    </>
+  ),
+  servers: (
+    <>
+      <rect x="3" y="4" width="13" height="6" rx="1.5" />
+      <rect x="8" y="14" width="13" height="6" rx="1.5" />
+      <path d="M16 7h3v5M8 17H5v-5" />
+    </>
+  ),
   chevronUp: <path d="M6 15l6-6 6 6" />,
   chevronLeft: <path d="M15 6l-6 6 6 6" />,
   chevronDown: <path d="M6 9l6 6 6-6" />,
@@ -70,6 +102,16 @@ const TYPE_ICONS: Record<string, IconName> = {
   "aws.s3": "bucket",
   "aws.ec2": "server",
   "aws.cloudfront": "cdn",
+  "aws.vpc": "frame",
+  "aws.subnet": "subnet",
+  "aws.internet-gateway": "gateway",
+  "aws.nat-gateway": "gateway",
+  "aws.route-table": "route",
+  "aws.security-group": "shield",
+  "aws.network-acl": "shield",
+  "aws.alb": "balancer",
+  "aws.autoscaling-group": "servers",
+  "aws.rds": "database",
 };
 
 const CATEGORY_ICONS: Record<string, IconName> = {
@@ -77,6 +119,7 @@ const CATEGORY_ICONS: Record<string, IconName> = {
   edge: "api",
   compute: "function",
   "data-store": "database",
+  network: "frame",
 };
 
 export function iconFor(type: string, category: string | undefined): IconName {
