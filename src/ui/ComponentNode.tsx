@@ -1,11 +1,15 @@
 import { Handle, type Node, type NodeProps, Position } from "@xyflow/react";
-import { Icon, TypeIcon } from "./icons";
+import { Icon, iconFor } from "./icons";
 
 export type ComponentNodeData = {
   label: string;
   type: string;
   typeLabel: string;
   category: string | undefined;
+  /** The category's label in lower case, such as "data store". */
+  categoryLabel: string | undefined;
+  /** The provider tag in the corner, such as "AWS"; none for parties on the internet. */
+  provider: string | undefined;
   /** Labels of the roles the player gave the component. */
   roles: readonly string[];
   locked: boolean;
@@ -13,33 +17,46 @@ export type ComponentNodeData = {
 
 export type ComponentNodeType = Node<ComponentNodeData, "component">;
 
-/** A component on the canvas: its icon, name, type and roles. */
+/**
+ * A component as a map card, after DomainMap (design.md §18): a strip in its category's color,
+ * its icon above its name, its type and category, a tag in the corner, and its roles.
+ */
 export function ComponentNode({ data, selected }: NodeProps<ComponentNodeType>) {
+  const classes = ["component-node", `category-${data.category ?? "unknown"}`];
+  if (selected) classes.push("selected");
   return (
-    <div className={`component-node${selected ? " selected" : ""}`}>
+    <div className={classes.join(" ")}>
       <Handle type="target" position={Position.Left} />
-      <div className="component-node-main">
-        <TypeIcon type={data.type} category={data.category} />
-        <span className="component-node-text">
-          <span className="component-node-label">{data.label}</span>
-          <span className="component-node-type">
-            {data.typeLabel}
-            {data.locked && (
-              <span className="component-node-locked" title="Provided by the challenge">
-                <Icon name="lock" size={12} strokeWidth={2.2} /> provided
-              </span>
-            )}
-          </span>
+      <span className="component-node-strip" aria-hidden="true" />
+      {data.locked ? (
+        <span className="component-node-tag" title="Provided by the challenge">
+          <Icon name="lock" size={10} strokeWidth={2.6} />
+          Provided
         </span>
-      </div>
+      ) : (
+        data.provider && (
+          <span className="component-node-tag">
+            <Icon name="cloud" size={11} strokeWidth={2.4} />
+            {data.provider}
+          </span>
+        )
+      )}
+      <span className="component-node-icon">
+        <Icon name={iconFor(data.type, data.category)} size={26} strokeWidth={1.8} />
+      </span>
+      <span className="component-node-label">{data.label}</span>
+      <span className="component-node-type">
+        {data.typeLabel}
+        {data.categoryLabel && ` · ${data.categoryLabel}`}
+      </span>
       {data.roles.length > 0 && (
-        <div className="component-node-roles">
+        <span className="component-node-roles">
           {data.roles.map((role) => (
             <span key={role} className="role-badge">
               {role}
             </span>
           ))}
-        </div>
+        </span>
       )}
       <Handle type="source" position={Position.Right} />
     </div>

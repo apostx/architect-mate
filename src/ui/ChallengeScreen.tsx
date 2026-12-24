@@ -124,7 +124,7 @@ function ChallengeWorkspace({ challenge, registry, onBack }: ChallengeScreenProp
     const positions = solution.components.map(positionOf);
     const last = positions.at(-1) ?? { x: 0, y: 0 };
     const right = Math.max(...positions.map((position) => position.x), last.x);
-    const position = { x: right + 240, y: last.y };
+    const position = { x: right + 360, y: last.y };
     add(type, position);
     const rect = canvasRef.current?.getBoundingClientRect();
     if (!rect) return;

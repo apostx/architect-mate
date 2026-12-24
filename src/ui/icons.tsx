@@ -37,6 +37,7 @@ const PATHS: Record<string, ReactNode> = {
       <path d="M9 14h6M12 11v6" />
     </>
   ),
+  cloud: <path d="M7 18h10a4 4 0 0 0 .5-8A6 6 0 0 0 6 9.5 4.3 4.3 0 0 0 7 18z" />,
   box: <rect x="4" y="4" width="16" height="16" rx="3" />,
   check: <path d="M5 12.5l4.5 4.5L19 7.5" />,
   cross: <path d="M6 6l12 12M18 6L6 18" />,
