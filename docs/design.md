@@ -34,7 +34,7 @@ The Domain Map viewer has more UI experience to reuse (navigation, zoom, layout)
 
 The product owner chose to depend on a release of the library rather than waiting for an npm package. Until 0.13.0 the game installed the source tarball of the release tag from `codeload.github.com` and compiled the library from source, because an npm `github:` dependency does not build it (`dist` is not committed).
 
-Since 0.14.0 every SolutionValidator release has its built package attached ([solution-validator#29](https://github.com/apostx/solution-validator/issues/29)). With the upgrade to 0.17.0 (approved by the product owner on 2026-12-24), the game installs that release asset and imports the built library; the Vite aliases and TypeScript paths to the source are gone. The lockfile pins the asset's integrity hash. See [CLAUDE.md](../CLAUDE.md#solutionvalidator-dependency) for the upgrade procedure.
+Since 0.14.0 every SolutionValidator release has its built package attached ([solution-validator#29](https://github.com/apostx/solution-validator/issues/29)). With the upgrade to 0.17.0 (approved by the product owner on 2026-12-24), the game installs that release asset and imports the built library; the Vite aliases and TypeScript paths to the source are gone. Upgraded to 0.22.0 on 2026-12-24 (Iteration 5 starts on it). The lockfile pins the asset's integrity hash. See [CLAUDE.md](../CLAUDE.md#solutionvalidator-dependency) for the upgrade procedure.
 
 When SolutionValidator is published to npm, switch to the npm package.
 

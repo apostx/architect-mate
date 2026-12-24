@@ -1,6 +1,6 @@
 # Challenges
 
-> **Status:** 2026-12-24 · C1 (Iteration 1) and C2 (Iteration 2) are implemented and checked with SolutionValidator 0.17.0; both have a guided walkthrough (Iteration 4). The others are candidates.
+> **Status:** 2026-12-24 · C1 (Iteration 1) and C2 (Iteration 2) are implemented and checked with SolutionValidator 0.22.0; both have a guided walkthrough (Iteration 4). The others are candidates.
 
 This document records the direction for challenge content ([design.md §9](design.md#9-challenge-content--decided-2026-11-12)), candidate challenges, and what SolutionValidator cannot check yet.
 
@@ -11,7 +11,7 @@ This document records the direction for challenge content ([design.md §9](desig
 - Later challenges may resemble system design interview problems, where SolutionValidator can check them.
 - Every requirement of a challenge maps to a SolutionValidator requirement. A challenge must not promise a check the library cannot make.
 
-## What SolutionValidator can check (v0.17.0)
+## What SolutionValidator can check (v0.22.0)
 
 Requirement types:
 
@@ -20,9 +20,12 @@ Requirement types:
 | `reachable` | A matching target can be reached from a matching source through a chain of working intents (optionally for an action or port on the last hop). With `via`, the chain must pass through matching components, in order (since 0.16.0). |
 | `not-reachable` | No matching target is directly accessible from a matching source, whether or not an intent exists. |
 | `uses` | The solution contains at least `min` and at most `max` components that match a selector; `max: 0` forbids them (since 0.16.0). |
-| `redundant` | Every matching component runs in more than one failure domain (managed by the provider or spread by the design). |
+| `redundant` | Every matching component runs in more than one failure domain (managed by the provider or spread by the design). With `level: "region"`, in more than one region; with `together`, the matches survive together (since 0.21.0). |
+| `authenticated` | Every chain that reaches the target passes an endpoint whose callers must sign in (since 0.20.0). |
+| `encrypted` | Every matching component encrypts its data at rest, optionally with a customer-managed key (since 0.19.0). |
+| `failover` | Traffic through a matching forwarder (a Route 53 record, a load balancer) still reaches a target when a target, a zone or a region fails (since 0.22.0). |
 
-Selectors pick components by provided `id`, `type`, `category`, `trait` or a `role` the player assigns. The `aws` pack (0.9.0) has API Gateway (with direct integrations to DynamoDB and S3), Lambda, DynamoDB, S3, CloudFront (with origin access control), Application Load Balancer, EC2, Auto Scaling groups, ECS services, EKS clusters, RDS (with Multi-AZ), ElastiCache, DAX, EFS, VPC, subnets, internet, NAT and egress-only gateways, route tables, security groups, network ACLs and gateway VPC endpoints. Check the library's `docs/formats.md` at the installed release tag before writing a challenge ([CLAUDE.md](../CLAUDE.md#solutionvalidator-dependency)).
+Selectors pick components by provided `id`, `type`, `category`, `trait` or a `role` the player assigns. The `aws` pack (0.14.0) has API Gateway (with direct integrations to DynamoDB and S3, and authorizers), Lambda, DynamoDB, S3, SQS, SNS, EventBridge, Kinesis, Data Firehose, CloudFront (with origin access control), Route 53 records, Application Load Balancer, EC2, Auto Scaling groups, ECS services, EKS clusters, RDS (with Multi-AZ), ElastiCache, DAX, EFS, KMS keys, Secrets Manager secrets, Cognito user pools, VPC, subnets, internet, NAT and egress-only gateways, route tables, security groups, network ACLs and gateway VPC endpoints. Regions and cross-region copies are modeled since 0.21.0. Check the library's `docs/formats.md` at the installed release tag before writing a challenge ([CLAUDE.md](../CLAUDE.md#solutionvalidator-dependency)).
 
 ## Candidates
 
@@ -104,14 +107,10 @@ Verification ([fixtures](../test/fixtures/challenges/static-website/)):
 
 These are common in exam questions and interviews. Challenges about them wait until the library supports them. When a planned challenge needs one of them, report it to SolutionValidator as an issue ([CLAUDE.md](../CLAUDE.md#reporting-to-solutionvalidator)) instead of checking it in the game, and list it in [validator-issues.md](validator-issues.md).
 
-All of them are reported ([validator-issues.md](validator-issues.md)). Resolved since: forbidding components ([#30](https://github.com/apostx/solution-validator/issues/30), `uses` with `max`), paths through components ([#31](https://github.com/apostx/solution-validator/issues/31), `via`), caching ([#33](https://github.com/apostx/solution-validator/issues/33), ElastiCache and DAX), containers and file storage (part of [#37](https://github.com/apostx/solution-validator/issues/37), ECS, EKS and EFS). Still open:
+All of them are reported ([validator-issues.md](validator-issues.md)). Resolved since: forbidding components ([#30](https://github.com/apostx/solution-validator/issues/30), `uses` with `max`), paths through components ([#31](https://github.com/apostx/solution-validator/issues/31), `via`), messaging ([#32](https://github.com/apostx/solution-validator/issues/32), SQS, SNS, EventBridge), caching ([#33](https://github.com/apostx/solution-validator/issues/33), ElastiCache and DAX), DNS failover ([#34](https://github.com/apostx/solution-validator/issues/34), Route 53), signed-in callers ([#35](https://github.com/apostx/solution-validator/issues/35), Cognito and authorizers), encryption and secrets ([#36](https://github.com/apostx/solution-validator/issues/36), KMS and Secrets Manager), containers, streaming and file storage ([#37](https://github.com/apostx/solution-validator/issues/37), ECS, EKS, Kinesis, Firehose, EFS), regions and cross-region copies (part of [#38](https://github.com/apostx/solution-validator/issues/38)). These open new challenge candidates; none is written yet. Still open:
 
-- Messaging and decoupling: queues and topics (SQS, SNS, EventBridge) ([#32](https://github.com/apostx/solution-validator/issues/32)).
-- Streaming: Kinesis (the rest of [#37](https://github.com/apostx/solution-validator/issues/37)).
-- DNS and failover routing: Route 53 ([#34](https://github.com/apostx/solution-validator/issues/34)).
-- User authentication: Cognito, API Gateway authorizers ([#35](https://github.com/apostx/solution-validator/issues/35)).
-- Encryption and secrets, and requirements on settings in general: KMS, Secrets Manager ([#36](https://github.com/apostx/solution-validator/issues/36)).
-- Backup and disaster recovery: regions, cross-region replication, RPO, RTO ([#38](https://github.com/apostx/solution-validator/issues/38)).
+- Backups, point-in-time recovery, RPO and RTO (the rest of [#38](https://github.com/apostx/solution-validator/issues/38)).
+- Other requirements on settings, such as versioning, logging or encryption in transit (part of [#36](https://github.com/apostx/solution-validator/issues/36), on the library's backlog).
 - Comparative qualities that exam answers often hinge on: lowest cost, least operational overhead, lowest latency ([#39](https://github.com/apostx/solution-validator/issues/39)).
 - Interview topics: load and scale estimates, throughput, sharding and partitioning, consistency models, rate limiting ([#40](https://github.com/apostx/solution-validator/issues/40)).
 
