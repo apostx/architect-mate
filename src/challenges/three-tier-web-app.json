@@ -38,11 +38,11 @@
     },
     {
       "type": "aws.autoscaling-group",
-      "properties": []
+      "properties": ["endpoint"]
     },
     {
       "type": "aws.rds",
-      "properties": []
+      "properties": ["endpoint"]
     }
   ],
   "task": {
@@ -238,7 +238,7 @@
         "title": "Let visitors in through a public subnet and a load balancer",
         "explanation": [
           "Add a public subnet and attach an internet gateway to the VPC. The public subnet's route table sends internet traffic to the gateway; that route is what makes the subnet public.",
-          "Place an application load balancer in the public subnet; its scheme is public, the default. Connect Visitors to it over HTTPS, and give it a security group that lets HTTPS in from the internet."
+          "Place an application load balancer in the public subnet; its scheme is public, the default. Connect Visitors to it over HTTPS, and give it a security group that lets HTTPS in from the internet. A component without a security group of its own gets the VPC's default group, which lets in only the components in that same group, so without its own group the load balancer would turn the visitors away."
         ],
         "concepts": ["internet-gateway", "route-table", "load-balancer", "security-group"],
         "solution": {
@@ -405,7 +405,7 @@
         "explanation": [
           "Make the application servers the load balancer's target, and connect it to them over HTTP. Connect the application servers to the database on the PostgreSQL port.",
           "Give the application servers a security group that lets HTTP in only from the load balancer's security group, and the database one that lets PostgreSQL in only from the application servers' group. A rule with a security group as its peer matches everything that group is attached to.",
-          "In AWS, a component without a security group of its own gets the VPC's default group. SolutionValidator does not model that group yet and treats such a component as unfiltered, so here the security groups are your own safeguard."
+          "Without groups of their own, the servers and the database would share the VPC's default group, and every component in it could reach them. Their own groups let in only the tier in front."
         ],
         "concepts": ["least-privilege", "security-group"],
         "solution": {
