@@ -133,14 +133,21 @@ The walkthrough has three steps (private subnets in two zones with the servers a
 
 The library's evidence for `redundant` only names the component; the game adds the reasons from the availability facts ([#79](https://github.com/apostx/solution-validator/issues/79)). C3's limits (#64, #65) apply unchanged.
 
-### C5. Private servers that download updates (blocked by #66)
+### C5. Private servers that download updates
 
 *Application servers in private subnets must download security updates from the internet, but nothing on the internet may open connections to them.*
 
 - `reachable`: the servers (role) → a provided `core.internet` component ("Update servers"), port `https`.
-- `not-reachable`: users → the servers.
+- `not-reachable`: the update servers → the servers.
 
-**Checked against 0.22.0 on 2026-12-24:** blocked. Missing NAT gateways, a NAT gateway in the private subnet and missing internet gateways fail, as they should. But a private subnet routed straight to the internet gateway also passes, although servers without public addresses need a NAT gateway ([#66](https://github.com/apostx/solution-validator/issues/66)). Without that mistake the challenge does not teach the NAT gateway, so it waits for the fix.
+**Checked against 0.22.0 on 2026-12-24:** blocked. A private subnet routed straight to the internet gateway passed, although servers without public addresses need a NAT gateway ([#66](https://github.com/apostx/solution-validator/issues/66)).
+
+**Checked against 0.26.0 on 2026-12-25 (planned for iteration 7):** decidable, and the mistakes fail.
+
+- Pass: a NAT gateway in a public subnet, the public subnet routed to the internet gateway, the private subnet routed to the NAT gateway, and the servers in the private subnet with a security group that allows outbound traffic. Without a security group it also passes: the VPC's default group allows all outbound traffic.
+- Fail (`updates`, `PATH_MISSING`): the private subnet routed straight to the internet gateway; the NAT gateway in the private subnet; no internet gateway; no route in the public or in the private subnet; a security group without an outbound rule; the servers in the public subnet without a public address.
+- A connection without a port would be `undecidable` (`PORT_NOT_STATED`); the editor asks for the port.
+- The servers' endpoint setting stays out of the palette, so they stay private and need the NAT gateway.
 
 ### C6. Private access to object storage (needs verification)
 
