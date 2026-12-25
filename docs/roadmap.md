@@ -1,6 +1,6 @@
 # Roadmap
 
-> **Status:** 2026-12-25 · **Current iteration: 7 (Private subnets that reach out), implemented, in review**
+> **Status:** 2026-12-25 · **Current iteration: 8 (Protect the data), approved**
 
 Only the current iteration is a commitment. Later iterations are proposals: their scope is confirmed with the product owner before each one starts. Decisions and open questions are in [design.md](design.md).
 
@@ -13,7 +13,8 @@ Only the current iteration is a commitment. Later iterations are proposals: thei
 | 4 | Guided solution walkthrough | 0.4.0 | Done (released 2026-12-24) |
 | 5 | Networks in the editor | 0.5.0 | Done (released 2026-12-24) |
 | 6 | High availability | 0.6.0 | Done (released 2026-12-25) |
-| 7 | Private subnets that reach out | 0.7.0 | Implemented, in review |
+| 7 | Private subnets that reach out | 0.7.0 | Done (released 2026-12-25) |
+| 8 | Protect the data | 0.8.0 | Approved 2026-12-25 |
 
 On 2026-12-24 the product owner approved iterations 2 to 5 together ("all of them can go"). The order is the developer AI's: the smallest and most independent first; the diagram style before the walkthrough and the networks, because both draw diagrams and network zones can reuse DomainMap's regions. Each iteration that changes the UI starts with designs for the product owner to choose from (design.md §8).
 
@@ -100,7 +101,7 @@ Out of scope: C5 (waits for [#66](https://github.com/apostx/solution-validator/i
 
 Release (every iteration): its `feat` commits produce the next minor version; merge the release pull request when the iteration is complete.
 
-## Iteration 7 — Private subnets that reach out (approved 2026-12-25)
+## Iteration 7 — Private subnets that reach out (done, 0.7.0)
 
 The product owner approved it on 2026-12-25 (option A of three: the others were a challenge on protecting data with encryption, backups and deletion protection, and the upgrade alone). SolutionValidator 0.23.1 to 0.24.0 fixed the three issues that limited C3 and blocked C5 ([#64](https://github.com/apostx/solution-validator/issues/64), [#65](https://github.com/apostx/solution-validator/issues/65), [#66](https://github.com/apostx/solution-validator/issues/66)).
 
@@ -108,6 +109,17 @@ The product owner approved it on 2026-12-25 (option A of three: the others were 
 2. **C5, "Private servers that download updates"** ([challenges.md](challenges.md#c5-private-servers-that-download-updates)): a NAT gateway in a public subnet and a route from the private subnet to it, verified against 0.26.0, with ten fixtures and a walkthrough of two steps and four typical mistakes. It needed no new UI: the editor supports NAT gateways through their traits. Done.
 
 Out of scope: C6, regions, IP address ranges, and challenges for the checks added in 0.23.0 and 0.26.0 (backups, configuration controls).
+
+Release (every iteration): its `feat` commits produce the next minor version; merge the release pull request when the iteration is complete.
+
+## Iteration 8 — Protect the data (approved 2026-12-25)
+
+The product owner approved it on 2026-12-25 (option A of three: the others were a challenge that accepts alternative designs with `any-of`, and per-component results in the results panel; both need new UI).
+
+1. **Upgrade to SolutionValidator 0.28.0**, in its own pull request. 0.26.1 explains in the `redundant` evidence why a component is not redundant ([#79](https://github.com/apostx/solution-validator/issues/79)), so the game stops adding the availability facts' evidence; 0.27.0 returns per-component results and 0.28.0 adds `any-of`, which no challenge uses yet.
+2. **C7, "Protect the orders data"** ([challenges.md](challenges.md#c7-protect-the-orders-data)): encryption with a customer-managed key (and the function's grant on it), point-in-time recovery, deletion protection, and a versioned, TLS-only, private bucket, verified against 0.28.0, with fixtures and a walkthrough. Settings are edited in the inspector; if the challenge needs new UI, designs come first.
+
+Out of scope: `any-of` and per-component results in the UI, C6, regions and cross-region copies of backups.
 
 Release (every iteration): its `feat` commits produce the next minor version; merge the release pull request when the iteration is complete.
 

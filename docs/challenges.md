@@ -161,6 +161,21 @@ The walkthrough has two steps, because there are two requirements and every step
 
 - `reachable`: the function (role) → the reports bucket (role), action `write`, with a gateway VPC endpoint. Verify how "not through the internet" can be checked; if it cannot, the challenge needs a library change first.
 
+### C7. Protect the orders data
+
+*The online shop's serverless orders API (API Gateway, Lambda, DynamoDB) also keeps invoices in an S3 bucket. An audit requires that the orders table is encrypted with a key the company manages, can be restored to any point in the last 30 days and cannot be deleted by mistake, and that the invoices bucket keeps every version of a file, accepts only encrypted connections and is not publicly accessible. Customers must still be able to place orders.*
+
+- `reachable`: customers → the orders table (role), action `write`.
+- `encrypted`: the orders table, `customerManagedKey: true`.
+- `recoverable`: the orders table, `pointInTime: true`, `retentionDays: 30`.
+- `configured`: the orders table, `deletion-protection`; the invoices bucket, `versioning` and `encryption-in-transit`.
+- `not-reachable`: customers → the invoices bucket.
+
+**Checked against 0.28.0 on 2026-12-25 (planned for iteration 8):** decidable.
+
+- Pass: the reference (a KMS key on the table, and the function's `encrypt-decrypt` grant on it; point-in-time recovery on, with the default 35 days; deletion protection; the bucket with versioning and TLS only). Also a continuous AWS Backup plan that covers the table instead of its own point-in-time recovery.
+- Fail: an AWS-owned key (`CUSTOMER_KEY_MISSING`); the key without the function's grant (`reachable` fails: `KEY_GRANT_MISSING` on the write); no point-in-time recovery (`BACKUP_OFF`); 7 days of recovery (`RETENTION_TOO_SHORT`); a daily backup plan (`POINT_IN_TIME_MISSING`); no deletion protection, no versioning, or no TLS-only setting (`CONTROL_OFF`); a public bucket (`ACCESSIBLE`).
+
 ## Gaps: topics SolutionValidator cannot check yet
 
 These are common in exam questions and interviews. Challenges about them wait until the library supports them. When a planned challenge needs one of them, report it to SolutionValidator as an issue ([CLAUDE.md](../CLAUDE.md#reporting-to-solutionvalidator)) instead of checking it in the game, and list it in [validator-issues.md](validator-issues.md).
