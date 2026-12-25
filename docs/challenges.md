@@ -110,7 +110,17 @@ Limits, until the library issues are resolved:
 
 *The company in C3 had an outage when one data center failed. The web tier and the database must survive the loss of one availability zone.*
 
-- C3's requirements, plus `redundant` for the application tier (role) and the database (role).
+- C3's requirements, plus `redundant` for the application tier (role), the database (role) and the load balancer (role).
+
+**Checked against 0.22.0 on 2026-12-24 (planned for iteration 6):** decidable. A redundant component runs in subnets of at least two availability zones (`availabilityZone` on `aws.subnet`); a Multi-AZ RDS database (`multiAz: true`) placed in subnets of two zones is redundant.
+
+- C3's reference design spread over two zones (a second public and a second private subnet, the servers, the load balancer and the database placed in both, the route table associated with both public subnets, `multiAz` on): pass, all seven requirements.
+- C3's reference design without zones on the subnets: `undecidable` (`REDUNDANCY_UNKNOWN`). The editor therefore sets a zone on every new subnet.
+- Only one zone set, or both private subnets in the same zone: fail (`NOT_REDUNDANT`) for the tiers in them.
+- The database without `multiAz`, the servers in one subnet, or the load balancer in one subnet: the matching requirement fails.
+- The second public subnet without a route to the internet gateway: the load balancer and the application requirements fail (`PATH_MISSING`, with an `ACCESS_NOT_REACHABLE` error finding).
+
+C3's limits (#64, #65) apply unchanged.
 
 ### C5. Private servers that download updates (blocked by #66)
 

@@ -1,6 +1,6 @@
 # Roadmap
 
-> **Status:** 2026-12-24 · **Current iteration: 5 (Networks in the editor), implemented, in review**
+> **Status:** 2026-12-24 · **Current iteration: 6 (High availability), approved**
 
 Only the current iteration is a commitment. Later iterations are proposals: their scope is confirmed with the product owner before each one starts. Decisions and open questions are in [design.md](design.md).
 
@@ -11,7 +11,8 @@ Only the current iteration is a commitment. Later iterations are proposals: thei
 | 2 | More challenges and a challenge list | 0.2.0 | Done (released 2026-12-24) |
 | 3 | Diagram style after DomainMap | 0.3.0 | Done (released 2026-12-24) |
 | 4 | Guided solution walkthrough | 0.4.0 | Done (released 2026-12-24) |
-| 5 | Networks in the editor | 0.5.0 | Implemented, in review |
+| 5 | Networks in the editor | 0.5.0 | Done (released 2026-12-24) |
+| 6 | High availability | 0.6.0 | Approved 2026-12-24 |
 
 On 2026-12-24 the product owner approved iterations 2 to 5 together ("all of them can go"). The order is the developer AI's: the smallest and most independent first; the diagram style before the walkthrough and the networks, because both draw diagrams and network zones can reuse DomainMap's regions. Each iteration that changes the UI starts with designs for the product owner to choose from (design.md §8).
 
@@ -74,7 +75,7 @@ The step-by-step solver of design.md §17 (Q9), for C1 and C2. The product owner
 
 Out of scope: remembering that a walkthrough was seen, hints that depend on the player's design beyond the requirements' verdicts.
 
-## Iteration 5 — Networks in the editor (approved 2026-12-24)
+## Iteration 5 — Networks in the editor (done, 0.5.0)
 
 Starts on SolutionValidator 0.22.0 (upgraded first, in its own pull request; done).
 
@@ -85,6 +86,16 @@ VPCs, subnets, route tables, gateways and security groups on the canvas: placing
 3. **C3, "Three-tier web application"** ([challenges.md](challenges.md#c3-three-tier-web-application)), verified against SolutionValidator 0.22.0, with fixtures and a walkthrough, in the reduced form of design.md §20: the endpoints stay private and security groups are optional, because of [solution-validator#64](https://github.com/apostx/solution-validator/issues/64) and [#65](https://github.com/apostx/solution-validator/issues/65). Done.
 
 Out of scope: C4 to C6 (C5 waits for [#66](https://github.com/apostx/solution-validator/issues/66)), IP address ranges, automatic layout.
+
+## Iteration 6 — High availability (approved 2026-12-24)
+
+The product owner approved it on 2026-12-24 as the next step after the networks. It teaches spreading a tier over availability zones, which SolutionValidator 0.22.0 already decides (the `redundancy` trait and the subnets' `availabilityZone`). Designs first.
+
+1. **Designs:** two or three variants on page 6 of the design canvas for running one component in several subnets (the Auto Scaling group, the load balancer and the RDS subnet group) and for showing the availability zone of each subnet.
+2. **Editor:** placing a component in more than one subnet; an availability zone on every subnet, set for new subnets so that a design is never undecidable only because a zone is missing, and changeable; the RDS Multi-AZ setting.
+3. **C4, "Highly available web tier"** ([challenges.md](challenges.md#c4-highly-available-web-tier)), verified against SolutionValidator 0.22.0, with fixtures and a walkthrough.
+
+Out of scope: C5 (waits for [#66](https://github.com/apostx/solution-validator/issues/66)) and C6, regions and cross-region copies, IP address ranges, automatic layout.
 
 Release (every iteration): its `feat` commits produce the next minor version; merge the release pull request when the iteration is complete.
 
