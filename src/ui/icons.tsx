@@ -71,6 +71,13 @@ const PATHS: Record<string, ReactNode> = {
     </>
   ),
   shield: <path d="M12 3l7 3v5c0 4.5-3 8-7 10-4-2-7-5.5-7-10V6l7-3z" />,
+  domain: (
+    <>
+      <path d="M4 20V8l5-3v15M9 20V4l11 4v12M3 20h18" />
+      <path d="M13 10h3M13 14h3" />
+    </>
+  ),
+  stretch: <path d="M4 12h16M7 9l-3 3 3 3M17 9l3 3-3 3" />,
   balancer: (
     <>
       <circle cx="12" cy="5" r="2" />

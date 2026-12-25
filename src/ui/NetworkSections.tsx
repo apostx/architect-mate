@@ -6,6 +6,9 @@ import {
   attachFilter,
   detachFilter,
   effectiveRouter,
+  failureDomainChoices,
+  failureDomainOf,
+  failureDomainProperty,
   filterAttachTo,
   filtersOf,
   filterTargets,
@@ -19,6 +22,7 @@ import {
   routesOf,
   ruleSchema,
   rulesOf,
+  setFailureDomain,
   setRules,
   setZoneRoutes,
   zoneChain,
@@ -76,29 +80,101 @@ export function PlacementSection(props: SectionProps) {
       </div>
     );
   }
-  const chain = zoneChain(solution, registry, component.id);
-  const extra = (component.placement ?? []).slice(1);
+  const byId = new Map(solution.components.map((candidate) => [candidate.id, candidate]));
+  const isZone = (id: string) => {
+    const zone = byId.get(id);
+    return zone !== undefined && presentationOf(registry, zone.type) === "zone";
+  };
+  /** A zone, the zones it is in, and its failure domain, such as "eu-west-1a". */
+  const where = (zone: string) => {
+    const chain = zoneChain(solution, registry, zone);
+    const own = byId.get(zone);
+    const domain = own ? failureDomainOf(registry, own) : undefined;
+    return (
+      <span className="placement-where">
+        <span>
+          <strong>{label(zone)}</strong>
+          {chain.length > 0 && ` in ${chain.map(label).join(" in ")}`}
+        </span>
+        {domain !== undefined && <span className="placement-domain">{domain}</span>}
+      </span>
+    );
+  };
+  if (presentation === "zone") {
+    const chain = zoneChain(solution, registry, component.id);
+    return (
+      <>
+        <div className="field">
+          <span className="field-label">Placement</span>
+          <p className="placement-line">
+            <Icon name="frame" size={14} strokeWidth={2.2} />
+            {chain.length > 0 ? where(chain[0] as string) : "Not in a zone"}
+          </p>
+          <p className="field-help">Drag the frame by its title into another frame to nest it.</p>
+        </div>
+        <FailureDomainField {...props} />
+      </>
+    );
+  }
+  const zones = (component.placement ?? []).filter(isZone);
   return (
     <div className="field">
-      <span className="field-label">Placement</span>
-      <p className="placement-line">
-        <Icon name="frame" size={14} strokeWidth={2.2} />
-        {chain.length > 0 ? (
-          <span>
-            <strong>{label(chain[0] as string)}</strong>
-            {chain.length > 1 && ` in ${chain.slice(1).map(label).join(" in ")}`}
-            {extra.length > 0 && `, and ${extra.map(label).join(", ")}`}
-          </span>
-        ) : (
-          "Not in a zone"
-        )}
-      </p>
+      <span className="field-label">{zones.length > 1 ? "Runs in" : "Placement"}</span>
+      {zones.length === 0 ? (
+        <p className="placement-line">
+          <Icon name="frame" size={14} strokeWidth={2.2} />
+          Not in a zone
+        </p>
+      ) : (
+        <ul className="placement-list">
+          {zones.map((zone) => (
+            <li key={zone} className="placement-line">
+              <Icon name="subnet" size={14} strokeWidth={2.2} />
+              {where(zone)}
+            </li>
+          ))}
+        </ul>
+      )}
       <p className="field-help">
-        {presentation === "zone"
-          ? "Drag the frame by its title into another frame to nest it."
-          : "Drag it into a frame to place it there."}
+        Drag it into a frame to place it there. To run it in frames side by side, stretch it by its
+        sides over them: it runs in each frame that holds a part of its middle line.
       </p>
     </div>
+  );
+}
+
+/** A zone's failure domain (a subnet's availability zone), from the values the challenge offers. */
+function FailureDomainField(props: SectionProps) {
+  const { challenge, registry, solution, component, onChange } = props;
+  const property = failureDomainProperty(registry, component.type);
+  const choices = failureDomainChoices(registry, challenge.palette, component);
+  if (property === undefined || choices.length === 0) return null;
+  const schema = registry.getType(component.type)?.properties[property];
+  const value = failureDomainOf(registry, component);
+  return (
+    <label className="field">
+      <span className="field-label">{schema?.title ?? property}</span>
+      <select
+        value={value ?? ""}
+        onChange={(event) =>
+          onChange(setFailureDomain(solution, registry, component.id, event.target.value))
+        }
+      >
+        {value === undefined && (
+          <option value="" disabled>
+            Not set
+          </option>
+        )}
+        {choices.map((choice) => (
+          <option key={choice} value={choice}>
+            {choice}
+          </option>
+        ))}
+      </select>
+      <p className="field-help">
+        What is placed in this frame runs in this {(schema?.title ?? property).toLowerCase()}.
+      </p>
+    </label>
   );
 }
 

@@ -17,6 +17,11 @@ export const CHALLENGE_FORMAT_VERSION = 1;
 export interface PaletteEntry {
   readonly type: string;
   readonly properties: readonly string[];
+  /**
+   * For a zone type with a failure domain (a subnet's availability zone): the values the editor
+   * offers. New zones get one of them (design.md §21).
+   */
+  readonly failureDomains?: readonly string[];
 }
 
 /**
@@ -119,7 +124,22 @@ function parsePalette(value: unknown, registry: Registry, errors: string[]): Pal
       errors.push(`${path}.properties: ${String(name)} is not a property of ${entry.type}.`);
       return false;
     });
-    return [{ type: entry.type, properties }];
+    if (entry.failureDomains === undefined) return [{ type: entry.type, properties }];
+    const domains = entry.failureDomains;
+    if (typeof type.traits.zone?.failureDomain !== "object") {
+      errors.push(`${path}.failureDomains: ${entry.type} has no failure domain.`);
+      return [{ type: entry.type, properties }];
+    }
+    if (
+      !Array.isArray(domains) ||
+      domains.length === 0 ||
+      !domains.every(isNonEmptyString) ||
+      new Set(domains).size !== domains.length
+    ) {
+      errors.push(`${path}.failureDomains must be a non-empty array of different strings.`);
+      return [{ type: entry.type, properties }];
+    }
+    return [{ type: entry.type, properties, failureDomains: [...domains] }];
   });
 }
 

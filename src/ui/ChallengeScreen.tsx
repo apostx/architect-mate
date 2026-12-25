@@ -6,12 +6,14 @@ import type { GlossaryTerm } from "../challenges/glossary";
 import { type Evaluation, evaluate } from "../game/evaluate";
 import { componentLabel, type MessageContext } from "../game/messages";
 import {
+  assignFailureDomain,
   defaultBoxes,
   fitZones,
   placeComponent,
+  placeFromDrawing,
   resizeZone,
   type Size,
-  zoneFor,
+  zonesFor,
 } from "../game/network";
 import {
   addComponent,
@@ -192,8 +194,12 @@ function ChallengeWorkspace({ challenge, registry, glossary, onBack }: Challenge
     if (size) next = resizeZone(next, added.id, size);
     if (zone) next = placeComponent(next, registry, added.id, zone);
     // Placement follows the frame the component is drawn in, as on every later move.
-    const placed = zoneFor(next, registry, defaultBoxes(next, registry), added.id);
-    if (placed !== zone) next = placeComponent(next, registry, added.id, placed);
+    const placed = zonesFor(next, registry, defaultBoxes(next, registry), added.id);
+    if (placed[0] !== zone || placed.length > 1) {
+      next = placeFromDrawing(next, registry, added.id, placed);
+    }
+    // A new subnet gets an availability zone, so that the design stays decidable (design.md §21).
+    next = assignFailureDomain(next, registry, challenge.palette, added.id);
     next = fitZones(next, registry, defaultBoxes(next, registry));
     setSolution(next);
     setSelection({ kind: "component", id: added.id });

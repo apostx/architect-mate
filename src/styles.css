@@ -401,7 +401,8 @@ select {
 .component-node {
   --strip: var(--strip-external);
   position: relative;
-  width: 208px;
+  /* The node's width: 208 pixels, or what the player stretched it to (design.md §21). */
+  width: 100%;
   min-height: 140px;
   box-sizing: border-box;
   display: flex;
@@ -1739,6 +1740,65 @@ select {
   text-overflow: ellipsis;
 }
 
+/* A card stretched over several zones (design.md §21) */
+.spread-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  max-width: 100%;
+  padding: 1px 8px;
+  border: 1px solid var(--zone-1-border);
+  border-radius: 999px;
+  background: var(--zone-1-bg);
+  color: var(--zone-1-title);
+  font-size: 10.5px;
+  font-weight: 700;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.component-node .card-resize.react-flow__resize-control.handle {
+  width: 14px;
+  height: 34px;
+  border: none;
+  border-radius: 0;
+  background: transparent;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: ew-resize;
+  z-index: 3;
+}
+
+.card-resize-grip {
+  width: 8px;
+  height: 26px;
+  box-sizing: border-box;
+  border: 1.5px solid var(--accent);
+  border-radius: 4px;
+  background: var(--surface);
+}
+
+.domain-chip {
+  color: var(--zone-title);
+  font-weight: 600;
+}
+
+.domain-select {
+  padding-right: 4px;
+}
+
+.domain-select select {
+  min-height: 0;
+  padding: 0 2px;
+  border: none;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
 .palette-item-strip.category-network {
   background: var(--strip-network);
 }
@@ -1773,6 +1833,26 @@ select {
   background: var(--accent-soft);
   color: var(--fg);
   font-size: 13px;
+}
+
+.placement-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.placement-where {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.placement-domain {
+  color: var(--muted);
+  font-size: 12px;
 }
 
 .field-actions {
