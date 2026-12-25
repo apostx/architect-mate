@@ -34,7 +34,7 @@ The Domain Map viewer has more UI experience to reuse (navigation, zoom, layout)
 
 The product owner chose to depend on a release of the library rather than waiting for an npm package. Until 0.13.0 the game installed the source tarball of the release tag from `codeload.github.com` and compiled the library from source, because an npm `github:` dependency does not build it (`dist` is not committed).
 
-Since 0.14.0 every SolutionValidator release has its built package attached ([solution-validator#29](https://github.com/apostx/solution-validator/issues/29)). With the upgrade to 0.17.0 (approved by the product owner on 2026-12-24), the game installs that release asset and imports the built library; the Vite aliases and TypeScript paths to the source are gone. Upgraded to 0.22.0 on 2026-12-24 (Iteration 5 starts on it). The lockfile pins the asset's integrity hash. See [CLAUDE.md](../CLAUDE.md#solutionvalidator-dependency) for the upgrade procedure.
+Since 0.14.0 every SolutionValidator release has its built package attached ([solution-validator#29](https://github.com/apostx/solution-validator/issues/29)). With the upgrade to 0.17.0 (approved by the product owner on 2026-12-24), the game installs that release asset and imports the built library; the Vite aliases and TypeScript paths to the source are gone. Upgraded to 0.22.0 on 2026-12-24 (Iteration 5 starts on it) and to 0.26.0 on 2026-12-25 (Iteration 7). The lockfile pins the asset's integrity hash. See [CLAUDE.md](../CLAUDE.md#solutionvalidator-dependency) for the upgrade procedure.
 
 When SolutionValidator is published to npm, switch to the npm package.
 
@@ -194,6 +194,8 @@ The editor reads everything from the types' traits in the packs, so it has no AW
 - **Deleting** a zone removes its route table, the placement of what was in it and the rules and routes that name it.
 
 **C3 in the reduced form** ([challenges.md](challenges.md#c3-three-tier-web-application)): the endpoint setting of the servers and the database is not in the palette, so they stay private (by the pack's default), because [solution-validator#64](https://github.com/apostx/solution-validator/issues/64) would let a public database with an open security group pass `not-reachable`. Security groups are optional: added ones are checked, and a design without them passes, because the pack does not model the VPC's default group ([#65](https://github.com/apostx/solution-validator/issues/65)); the walkthrough says so. C5 waits for [#66](https://github.com/apostx/solution-validator/issues/66).
+
+**Since SolutionValidator 0.26.0** (Iteration 7), the reduced form is lifted: the three issues are fixed. The servers' and the database's endpoint setting is back in C3 and C4, security groups are needed (a component without one gets the VPC's default group, which lets in only its own members), and evidence names the default group: "Orders LB has no security group of its own, so the default one of Orders VPC applies", "No rule of the default security group of Orders VPC matches …". A card's inspector says when the default group applies to it.
 
 **Not built:** NAT gateways, network ACLs and VPC endpoints in a challenge (the editor supports them through their traits, no challenge uses them yet), IP address ranges (`level: "detailed"`), and automatic layout of what is placed. Availability zones came with §21.
 
