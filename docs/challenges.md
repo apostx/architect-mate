@@ -1,6 +1,6 @@
 # Challenges
 
-> **Status:** 2026-12-25 · C1 to C5 are implemented, with guided walkthroughs, and checked with SolutionValidator 0.26.0. The others are candidates.
+> **Status:** 2026-12-25 · C1 to C5 are implemented, with guided walkthroughs, and checked with SolutionValidator 0.28.0. The others are candidates.
 
 This document records the direction for challenge content ([design.md §9](design.md#9-challenge-content--decided-2026-11-12)), candidate challenges, and what SolutionValidator cannot check yet.
 
@@ -11,7 +11,7 @@ This document records the direction for challenge content ([design.md §9](desig
 - Later challenges may resemble system design interview problems, where SolutionValidator can check them.
 - Every requirement of a challenge maps to a SolutionValidator requirement. A challenge must not promise a check the library cannot make.
 
-## What SolutionValidator can check (v0.26.0)
+## What SolutionValidator can check (v0.28.0)
 
 Requirement types:
 
@@ -26,8 +26,9 @@ Requirement types:
 | `failover` | Traffic through a matching forwarder (a Route 53 record, a load balancer) still reaches a target when a target, a zone or a region fails (since 0.22.0). |
 | `recoverable` | Every matching component can be restored from backups, its own or a backup plan's, optionally with point-in-time recovery, a minimum retention or copies in another region (since 0.23.0). It says nothing about recovery point or recovery time objectives. |
 | `configured` | Every matching component has the listed controls on: encryption in transit, versioning, access logging, deletion protection (since 0.26.0). |
+| `any-of` | Passes when any of its alternatives (other requirements) passes; each alternative's result is kept (since 0.28.0). No challenge uses it yet. |
 
-Selectors pick components by provided `id`, `type`, `category`, `trait` or a `role` the player assigns. The `aws` pack (0.17.0) has API Gateway (with direct integrations to DynamoDB and S3, and authorizers), Lambda, DynamoDB, S3, SQS, SNS, EventBridge, Kinesis, Data Firehose, CloudFront (with origin access control), Route 53 records, Application Load Balancer, EC2, Auto Scaling groups, ECS services, EKS clusters, RDS (with Multi-AZ), ElastiCache, DAX, EFS, KMS keys, Secrets Manager secrets, Cognito user pools, VPC, subnets, internet, NAT and egress-only gateways, route tables, security groups, network ACLs and gateway VPC endpoints. Regions and cross-region copies are modeled since 0.21.0, backups since 0.23.0, and since 0.24.0 the VPC's default security group and internet gateways that carry connections only for components with public addresses. Check the library's `docs/formats.md` at the installed release tag before writing a challenge ([CLAUDE.md](../CLAUDE.md#solutionvalidator-dependency)).
+Selectors pick components by provided `id`, `type`, `category`, `trait` or a `role` the player assigns. The `aws` pack (0.17.0) has API Gateway (with direct integrations to DynamoDB and S3, and authorizers), Lambda, DynamoDB, S3, SQS, SNS, EventBridge, Kinesis, Data Firehose, CloudFront (with origin access control), Route 53 records, Application Load Balancer, EC2, Auto Scaling groups, ECS services, EKS clusters, RDS (with Multi-AZ), ElastiCache, DAX, EFS, KMS keys, Secrets Manager secrets, Cognito user pools, VPC, subnets, internet, NAT and egress-only gateways, route tables, security groups, network ACLs and gateway VPC endpoints. Regions and cross-region copies are modeled since 0.21.0, backups since 0.23.0, and since 0.24.0 the VPC's default security group and internet gateways that carry connections only for components with public addresses. Since 0.27.0, requirements that check each matching component also return each component's result (`items`); the game does not show them yet. Check the library's `docs/formats.md` at the installed release tag before writing a challenge ([CLAUDE.md](../CLAUDE.md#solutionvalidator-dependency)).
 
 ## Candidates
 
@@ -130,7 +131,7 @@ Verification ([fixtures](../test/fixtures/challenges/highly-available-web-tier/)
 
 The walkthrough has three steps (private subnets in two zones with the servers and a Multi-AZ database; public subnets in both zones with the internet gateway, the route table and the load balancer; the target, the connections and the security groups) and four typical mistakes (no standby, both private subnets in one zone, the servers in one subnet, the second public subnet without a route).
 
-The library's evidence for `redundant` only names the component; the game adds the reasons from the availability facts ([#79](https://github.com/apostx/solution-validator/issues/79)).
+Since 0.26.1, the library's evidence for `redundant` says why a component is not redundant (one instance, the zones it runs in, not placed); until then the game added the reasons from the availability facts ([#79](https://github.com/apostx/solution-validator/issues/79)).
 
 ### C5. Private servers that download updates
 

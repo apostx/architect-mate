@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import type { PaletteEntry } from "../src/challenges/challenge";
 import { parseChallenge } from "../src/challenges/challenge";
 import { loadChallenges } from "../src/challenges/index";
-import { evaluate, requirementEvidence } from "../src/game/evaluate";
+import { evaluate } from "../src/game/evaluate";
 import { renderEvidence } from "../src/game/messages";
 import {
   assignFailureDomain,
@@ -252,16 +252,14 @@ describe("C4, highly available web tier", () => {
       ),
     );
 
-  it("says why a requirement is not redundant, from the library's availability facts", () => {
+  it("says why a requirement is not redundant", () => {
     const solution = fixture("fail-db-not-multi-az");
     const evaluation = evaluate(challenge, solution, registry);
     if (evaluation.status !== "evaluated") throw new Error("Not evaluated");
     const result = evaluation.requirements.find((r) => r.requirement === "ha-db");
     if (!result) throw new Error("No ha-db");
     const context = { registry, challenge, solution };
-    expect(
-      requirementEvidence(evaluation.analysis, result).map((e) => renderEvidence(context, e)),
-    ).toEqual([
+    expect(result.evidence.map((e) => renderEvidence(context, e))).toEqual([
       "Orders DB runs in a single failure domain.",
       "Orders DB does not set Multi-AZ; the default, false, applies.",
       "Orders DB runs one instance, in one of the zones it is placed in.",
