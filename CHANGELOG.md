@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.7.0](https://github.com/apostx/architect-mate/compare/v0.6.0...v0.7.0) (2026-12-25)
+
+
+### Features
+
+* add the Private servers that download updates challenge (C5) ([e07357d](https://github.com/apostx/architect-mate/commit/e07357d386fc4cc6a25056be20c9d1533397738a))
+* bring back the endpoint setting in the network challenges ([5f70c79](https://github.com/apostx/architect-mate/commit/5f70c79498608520ab32c38cc7f6d119a480e8f4))
+* name the VPC's default security group ([0980a16](https://github.com/apostx/architect-mate/commit/0980a166d5a2a20eaab0be0423382d68945233fb))
+
 ## [0.6.0](https://github.com/apostx/architect-mate/compare/v0.5.0...v0.6.0) (2026-12-25)
 
 
