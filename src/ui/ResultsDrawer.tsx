@@ -1,5 +1,5 @@
 import type { Verdict } from "solution-validator";
-import type { Evaluation } from "../game/evaluate";
+import { type Evaluation, requirementEvidence } from "../game/evaluate";
 import { connectionLabel, type MessageContext, renderEvidence, roleLabel } from "../game/messages";
 import { Icon } from "./icons";
 import { VerdictBadge } from "./VerdictBadge";
@@ -141,7 +141,7 @@ function EvaluatedDetails({
                 <div>
                   <p className="result-text">{requirement?.description ?? result.requirement}</p>
                   <ul className={`evidence-list${result.verdict === "pass" ? " muted" : ""}`}>
-                    {result.evidence.map((evidence, index) => (
+                    {requirementEvidence(evaluation.analysis, result).map((evidence, index) => (
                       // biome-ignore lint/suspicious/noArrayIndexKey: evidence has no id
                       <li key={index}>{renderEvidence(context, evidence, result.chain)}</li>
                     ))}

@@ -2,6 +2,7 @@ import {
   type AnalysisResult,
   analyze,
   checkRequirements,
+  type Evidence,
   type Finding,
   type IntentVerdict,
   parseSolution,
@@ -71,4 +72,28 @@ export function evaluate(challenge: Challenge, solution: unknown, registry: Regi
     intents: access?.id === "access" ? access.intents : [],
     analysis,
   };
+}
+
+/** The evidence codes of a `redundant` requirement that name one component. */
+const REDUNDANCY_CODES = new Set(["REDUNDANT", "NOT_REDUNDANT", "REDUNDANCY_UNKNOWN"]);
+
+/**
+ * A requirement's evidence, as the player sees it. A `redundant` requirement names each
+ * component without saying why it is or is not redundant, so the evidence of the component's
+ * availability fact follows it: the zones it runs in, one instance, not placed
+ * ([solution-validator#79](https://github.com/apostx/solution-validator/issues/79)). Both come
+ * from the library; nothing here decides anything.
+ */
+export function requirementEvidence(
+  analysis: AnalysisResult,
+  result: RequirementResult,
+): Evidence[] {
+  const report = analysis.analyses.find((candidate) => candidate.id === "availability");
+  if (report?.id !== "availability") return [...result.evidence];
+  return result.evidence.flatMap((evidence) => {
+    const component = evidence.params.component;
+    if (!REDUNDANCY_CODES.has(evidence.code) || typeof component !== "string") return [evidence];
+    const fact = report.components.find((candidate) => candidate.component === component);
+    return [evidence, ...(fact?.evidence ?? [])];
+  });
 }
