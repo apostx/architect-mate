@@ -1,6 +1,6 @@
 # Challenges
 
-> **Status:** 2026-12-25 · C1 to C4 are implemented, with guided walkthroughs, and checked with SolutionValidator 0.26.0. The others are candidates.
+> **Status:** 2026-12-25 · C1 to C5 are implemented, with guided walkthroughs, and checked with SolutionValidator 0.26.0. The others are candidates.
 
 This document records the direction for challenge content ([design.md §9](design.md#9-challenge-content--decided-2026-11-12)), candidate challenges, and what SolutionValidator cannot check yet.
 
@@ -134,19 +134,26 @@ The library's evidence for `redundant` only names the component; the game adds t
 
 ### C5. Private servers that download updates
 
-*Application servers in private subnets must download security updates from the internet, but nothing on the internet may open connections to them.*
+**Implemented in Iteration 7** ([`src/challenges/private-servers-download-updates.json`](../src/challenges/private-servers-download-updates.json)), verified against SolutionValidator 0.26.0 on 2026-12-25. It was blocked until 0.24.0: a private subnet routed straight to the internet gateway passed ([#66](https://github.com/apostx/solution-validator/issues/66)).
 
-- `reachable`: the servers (role) → a provided `core.internet` component ("Update servers"), port `https`.
-- `not-reachable`: the update servers → the servers.
+*A company runs its order processing application on EC2 instances in an Auto Scaling group, in a VPC. The instances must download operating system and security updates from the vendor's update servers on the internet, over HTTPS. The security team requires that the instances have no public IP addresses, and that nothing on the internet can open a connection to them.*
 
-**Checked against 0.22.0 on 2026-12-24:** blocked. A private subnet routed straight to the internet gateway passed, although servers without public addresses need a NAT gateway ([#66](https://github.com/apostx/solution-validator/issues/66)).
+Palette: VPC, subnet, internet gateway, NAT gateway, route table and security group (edited through the zones' and cards' network sections), and an Auto Scaling group (no properties: its endpoint stays private, so the servers have no public addresses and need the NAT gateway). Provided: Update servers (`core.internet`, locked), to the right of the VPC, so that the connection reads from left to right. Role: `app-tier`. Analysis: logical level, `pack-defaults`. Difficulty: intermediate.
 
-**Checked against 0.26.0 on 2026-12-25 (planned for iteration 7):** decidable, and the mistakes fail.
+| Requirement | SolutionValidator check |
+|---|---|
+| `updates` | `reachable` from the `app-tier` role to Update servers, `port` https |
+| `private-app` | `not-reachable` from Update servers to the `app-tier` role |
 
-- Pass: a NAT gateway in a public subnet, the public subnet routed to the internet gateway, the private subnet routed to the NAT gateway, and the servers in the private subnet with a security group that allows outbound traffic. Without a security group it also passes: the VPC's default group allows all outbound traffic.
-- Fail (`updates`, `PATH_MISSING`): the private subnet routed straight to the internet gateway; the NAT gateway in the private subnet; no internet gateway; no route in the public or in the private subnet; a security group without an outbound rule; the servers in the public subnet without a public address.
-- A connection without a port would be `undecidable` (`PORT_NOT_STATED`); the editor asks for the port.
-- The servers' endpoint setting stays out of the palette, so they stay private and need the NAT gateway.
+`private-app` passes whenever the servers are private, which the palette ensures; it states the scenario's constraint and is the first walkthrough step.
+
+Verification ([fixtures](../test/fixtures/challenges/private-servers-download-updates/)):
+
+- Pass: the reference (the servers in a private subnet routed to a NAT gateway in a public subnet, which is routed to the internet gateway; the servers' security group lets HTTPS out to the internet), and the same without the security group (the VPC's default group allows all outbound traffic).
+- Fail (`updates`, `PATH_MISSING`): the private subnet routed straight to the internet gateway (`GATEWAY_NEEDS_PUBLIC_ADDRESS` on the connection); the NAT gateway in the private subnet; the servers in the public subnet; no route in the public subnet; no internet gateway; no route in the private subnet; a security group without an outbound rule; a security group that lets only HTTP out.
+- Every requirement and every connection is decidable. The editor asks for the port of the connection to Update servers (HTTP or HTTPS); without one, `updates` would be `undecidable` (`PORT_NOT_STATED`).
+
+The walkthrough has two steps, because there are two requirements and every step must meet more of them (the servers in a private subnet with their security group; the public subnet, the internet gateway, the NAT gateway, both route tables and the connection), and four typical mistakes (the private route to the internet gateway, the NAT gateway in the private subnet, the public subnet without a route, the servers in the public subnet). The glossary has a NAT gateway term.
 
 ### C6. Private access to object storage (needs verification)
 
