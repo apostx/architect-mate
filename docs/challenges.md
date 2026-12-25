@@ -1,6 +1,6 @@
 # Challenges
 
-> **Status:** 2026-12-24 · C1 (Iteration 1) and C2 (Iteration 2) are implemented and checked with SolutionValidator 0.22.0; both have a guided walkthrough (Iteration 4). The others are candidates.
+> **Status:** 2026-12-25 · C1 to C4 are implemented, with guided walkthroughs, and checked with SolutionValidator 0.26.0. The others are candidates.
 
 This document records the direction for challenge content ([design.md §9](design.md#9-challenge-content--decided-2026-11-12)), candidate challenges, and what SolutionValidator cannot check yet.
 
@@ -11,21 +11,23 @@ This document records the direction for challenge content ([design.md §9](desig
 - Later challenges may resemble system design interview problems, where SolutionValidator can check them.
 - Every requirement of a challenge maps to a SolutionValidator requirement. A challenge must not promise a check the library cannot make.
 
-## What SolutionValidator can check (v0.22.0)
+## What SolutionValidator can check (v0.26.0)
 
 Requirement types:
 
 | Type | Meaning |
 |---|---|
 | `reachable` | A matching target can be reached from a matching source through a chain of working intents (optionally for an action or port on the last hop). With `via`, the chain must pass through matching components, in order (since 0.16.0). |
-| `not-reachable` | No matching target is directly accessible from a matching source, whether or not an intent exists. |
+| `not-reachable` | No matching target is directly accessible from a matching source, whether or not an intent exists. Each port of the target is tried on its own (since 0.23.1); `port` checks only that one. |
 | `uses` | The solution contains at least `min` and at most `max` components that match a selector; `max: 0` forbids them (since 0.16.0). |
 | `redundant` | Every matching component runs in more than one failure domain (managed by the provider or spread by the design). With `level: "region"`, in more than one region; with `together`, the matches survive together (since 0.21.0). |
 | `authenticated` | Every chain that reaches the target passes an endpoint whose callers must sign in (since 0.20.0). |
 | `encrypted` | Every matching component encrypts its data at rest, optionally with a customer-managed key (since 0.19.0). |
 | `failover` | Traffic through a matching forwarder (a Route 53 record, a load balancer) still reaches a target when a target, a zone or a region fails (since 0.22.0). |
+| `recoverable` | Every matching component can be restored from backups, its own or a backup plan's, optionally with point-in-time recovery, a minimum retention or copies in another region (since 0.23.0). It says nothing about recovery point or recovery time objectives. |
+| `configured` | Every matching component has the listed controls on: encryption in transit, versioning, access logging, deletion protection (since 0.26.0). |
 
-Selectors pick components by provided `id`, `type`, `category`, `trait` or a `role` the player assigns. The `aws` pack (0.14.0) has API Gateway (with direct integrations to DynamoDB and S3, and authorizers), Lambda, DynamoDB, S3, SQS, SNS, EventBridge, Kinesis, Data Firehose, CloudFront (with origin access control), Route 53 records, Application Load Balancer, EC2, Auto Scaling groups, ECS services, EKS clusters, RDS (with Multi-AZ), ElastiCache, DAX, EFS, KMS keys, Secrets Manager secrets, Cognito user pools, VPC, subnets, internet, NAT and egress-only gateways, route tables, security groups, network ACLs and gateway VPC endpoints. Regions and cross-region copies are modeled since 0.21.0. Check the library's `docs/formats.md` at the installed release tag before writing a challenge ([CLAUDE.md](../CLAUDE.md#solutionvalidator-dependency)).
+Selectors pick components by provided `id`, `type`, `category`, `trait` or a `role` the player assigns. The `aws` pack (0.17.0) has API Gateway (with direct integrations to DynamoDB and S3, and authorizers), Lambda, DynamoDB, S3, SQS, SNS, EventBridge, Kinesis, Data Firehose, CloudFront (with origin access control), Route 53 records, Application Load Balancer, EC2, Auto Scaling groups, ECS services, EKS clusters, RDS (with Multi-AZ), ElastiCache, DAX, EFS, KMS keys, Secrets Manager secrets, Cognito user pools, VPC, subnets, internet, NAT and egress-only gateways, route tables, security groups, network ACLs and gateway VPC endpoints. Regions and cross-region copies are modeled since 0.21.0, backups since 0.23.0, and since 0.24.0 the VPC's default security group and internet gateways that carry connections only for components with public addresses. Check the library's `docs/formats.md` at the installed release tag before writing a challenge ([CLAUDE.md](../CLAUDE.md#solutionvalidator-dependency)).
 
 ## Candidates
 
@@ -79,11 +81,11 @@ Verification ([fixtures](../test/fixtures/challenges/static-website/)):
 
 ### C3. Three-tier web application
 
-**Implemented in Iteration 5** ([`src/challenges/three-tier-web-app.json`](../src/challenges/three-tier-web-app.json)), verified against SolutionValidator 0.22.0 on 2026-12-24, in the reduced form of [design.md §20](design.md#20-network-editing--decided-2026-12-24).
+**Implemented in Iteration 5** ([`src/challenges/three-tier-web-app.json`](../src/challenges/three-tier-web-app.json)), verified against SolutionValidator 0.22.0 on 2026-12-24 in the reduced form of [design.md §20](design.md#20-network-editing--decided-2026-12-24), and against 0.26.0 on 2026-12-25 in the full form.
 
 *A growing online shop moves its web application to AWS. The application runs on a group of EC2 instances, and the orders are kept in a PostgreSQL database on RDS. Customers use the shop over HTTPS. Their requests must go through a load balancer, which forwards them to the application servers; the servers use the database. Neither the application servers nor the database may be reachable from the internet.*
 
-Palette: VPC, subnet, internet gateway, route table and security group (no properties: they are edited through the zones' and cards' network sections), an Application Load Balancer (scheme, targets), an Auto Scaling group and an RDS database (no properties). Provided: Visitors (`core.internet`, locked). Roles: `app-tier`, `database`. Analysis: logical level, `pack-defaults`. Difficulty: intermediate.
+Palette: VPC, subnet, internet gateway, route table and security group (no properties: they are edited through the zones' and cards' network sections), an Application Load Balancer (scheme, targets), an Auto Scaling group and an RDS database (endpoint). Provided: Visitors (`core.internet`, locked). Roles: `app-tier`, `database`. Analysis: logical level, `pack-defaults`. Difficulty: intermediate.
 
 | Requirement | SolutionValidator check |
 |---|---|
@@ -94,25 +96,22 @@ Palette: VPC, subnet, internet gateway, route table and security group (no prope
 
 Verification ([fixtures](../test/fixtures/challenges/three-tier-web-app/)):
 
-- Pass: the reference (the load balancer in a public subnet with a route to the internet gateway, the servers and the database in a private subnet, security groups that let each tier in only from the one in front), and the same without security groups (a tripwire for [#65](https://github.com/apostx/solution-validator/issues/65): it fails once the library models the VPC's default group).
-- Fail: the load balancer in the private subnet; no route to the internet gateway; the gateway not attached to the VPC; an internal load balancer; visitors over HTTP; the servers' security group expecting HTTPS from the load balancer; no load balancer target; the database's security group open to the internet instead of the servers.
+- Pass: the reference (the load balancer in a public subnet with a route to the internet gateway, the servers and the database in a private subnet, security groups that let each tier in only from the one in front).
+- Fail: the reference without security groups (the VPC's default group lets in only its own members, so visitors cannot reach the load balancer; since 0.24.0, [#65](https://github.com/apostx/solution-validator/issues/65)); the load balancer in the private subnet; no route to the internet gateway; the gateway not attached to the VPC; an internal load balancer; visitors over HTTP; the servers' security group expecting HTTPS from the load balancer; no load balancer target; the database's security group open to the internet instead of the servers; the database with a public endpoint in the public subnet and open to the internet (`private-db`; since 0.23.1, [#64](https://github.com/apostx/solution-validator/issues/64)); the servers likewise (`private-app`).
 - Incomplete: the database role is not assigned.
 - Every requirement and every connection is decidable. The editor asks for the port of every connection to the load balancer, so its security group's port rules can be checked.
 
-The walkthrough has three steps (a private subnet with the servers and the database; a public subnet, the internet gateway, a route table and the load balancer; the target and the security groups) and four typical mistakes. It says that a design without security groups also passes, and why.
+The walkthrough has three steps (a private subnet with the servers and the database; a public subnet, the internet gateway, a route table and the load balancer; the target and the security groups) and four typical mistakes. It explains the VPC's default security group: without its own group, the load balancer turns the visitors away.
 
-Limits, until the library issues are resolved:
-
-- [#64](https://github.com/apostx/solution-validator/issues/64): a public endpoint whose security group opens only its port looks private to `not-reachable`, so the endpoint setting of the servers and the database is not in the palette; they stay private by the pack's default.
-- [#65](https://github.com/apostx/solution-validator/issues/65): a design without security groups passes, so the challenge cannot require them. Added groups are checked.
+Until 0.26.0 (Iteration 7), C3 shipped in a reduced form: the endpoint setting was not in the palette ([#64](https://github.com/apostx/solution-validator/issues/64)) and security groups were optional ([#65](https://github.com/apostx/solution-validator/issues/65)).
 
 ### C4. Highly available web tier
 
-**Implemented in Iteration 6** ([`src/challenges/highly-available-web-tier.json`](../src/challenges/highly-available-web-tier.json)), verified against SolutionValidator 0.22.0 on 2026-12-25, with the editing of [design.md §21](design.md#21-high-availability-editing--decided-2026-12-25).
+**Implemented in Iteration 6** ([`src/challenges/highly-available-web-tier.json`](../src/challenges/highly-available-web-tier.json)), verified against SolutionValidator 0.22.0 and 0.26.0 on 2026-12-25, with the editing of [design.md §21](design.md#21-high-availability-editing--decided-2026-12-25).
 
 *The online shop from C3 runs in one availability zone of eu-west-1, and an outage of that zone stopped it for an afternoon. The load balancer, the application servers and the PostgreSQL database must each run in at least two zones. As before, customers use the shop over HTTPS through the load balancer, and neither the servers nor the database may be reachable from the internet.*
 
-Palette: as C3, with `failureDomains` eu-west-1a, eu-west-1b and eu-west-1c on the subnet, and the RDS database's `multiAz` setting. Provided: Visitors (locked). Roles: `app-tier`, `database`. Analysis: logical level, `pack-defaults`. Difficulty: intermediate.
+Palette: as C3, with `failureDomains` eu-west-1a, eu-west-1b and eu-west-1c on the subnet, and the RDS database's `multiAz` setting besides its endpoint. Provided: Visitors (locked). Roles: `app-tier`, `database`. Analysis: logical level, `pack-defaults`. Difficulty: intermediate.
 
 | Requirement | SolutionValidator check |
 |---|---|
@@ -125,13 +124,13 @@ A component is redundant when its placements span two or more failure domains (`
 
 Verification ([fixtures](../test/fixtures/challenges/highly-available-web-tier/)):
 
-- Pass: the reference (a public and a private subnet in each of two zones, the load balancer stretched over both public subnets, the servers and a Multi-AZ database over both private ones, one route table associated with both public subnets, security groups as in C3), and the same without security groups (the #65 tripwire).
-- Fail: the three-tier design in one zone (`ha-*`); the database without Multi-AZ (`ha-db`); Multi-AZ on, but the database in one subnet (`ha-db`); both private subnets in the same zone (`ha-app`, `ha-db`); the servers in one subnet (`ha-app`); the load balancer in one subnet (`ha-lb`); the second public subnet without the internet route (`https-lb`, `use-app`: every zone the load balancer runs in must be reachable).
+- Pass: the reference (a public and a private subnet in each of two zones, the load balancer stretched over both public subnets, the servers and a Multi-AZ database over both private ones, one route table associated with both public subnets, security groups as in C3).
+- Fail: the reference without security groups (`https-lb`, `use-app`, as in C3); a public Multi-AZ database in the public subnets, open to the internet (`private-db`); the three-tier design in one zone (`ha-*`); the database without Multi-AZ (`ha-db`); Multi-AZ on, but the database in one subnet (`ha-db`); both private subnets in the same zone (`ha-app`, `ha-db`); the servers in one subnet (`ha-app`); the load balancer in one subnet (`ha-lb`); the second public subnet without the internet route (`https-lb`, `use-app`: every zone the load balancer runs in must be reachable).
 - Every requirement and every connection of a fixture is decidable. Subnets without a zone would make the tiers in them `undecidable` (`REDUNDANCY_UNKNOWN`), so the editor gives every new subnet one. A card left outside every subnet makes its `redundant` requirement `undecidable` (`NOT_PLACED` in the availability fact); such a design also fails `use-app`, so the overall verdict is decided.
 
 The walkthrough has three steps (private subnets in two zones with the servers and a Multi-AZ database; public subnets in both zones with the internet gateway, the route table and the load balancer; the target, the connections and the security groups) and four typical mistakes (no standby, both private subnets in one zone, the servers in one subnet, the second public subnet without a route).
 
-The library's evidence for `redundant` only names the component; the game adds the reasons from the availability facts ([#79](https://github.com/apostx/solution-validator/issues/79)). C3's limits (#64, #65) apply unchanged.
+The library's evidence for `redundant` only names the component; the game adds the reasons from the availability facts ([#79](https://github.com/apostx/solution-validator/issues/79)).
 
 ### C5. Private servers that download updates
 
@@ -159,10 +158,7 @@ The library's evidence for `redundant` only names the component; the game adds t
 
 These are common in exam questions and interviews. Challenges about them wait until the library supports them. When a planned challenge needs one of them, report it to SolutionValidator as an issue ([CLAUDE.md](../CLAUDE.md#reporting-to-solutionvalidator)) instead of checking it in the game, and list it in [validator-issues.md](validator-issues.md).
 
-All of them are reported ([validator-issues.md](validator-issues.md)). Resolved since: forbidding components ([#30](https://github.com/apostx/solution-validator/issues/30), `uses` with `max`), paths through components ([#31](https://github.com/apostx/solution-validator/issues/31), `via`), messaging ([#32](https://github.com/apostx/solution-validator/issues/32), SQS, SNS, EventBridge), caching ([#33](https://github.com/apostx/solution-validator/issues/33), ElastiCache and DAX), DNS failover ([#34](https://github.com/apostx/solution-validator/issues/34), Route 53), signed-in callers ([#35](https://github.com/apostx/solution-validator/issues/35), Cognito and authorizers), encryption and secrets ([#36](https://github.com/apostx/solution-validator/issues/36), KMS and Secrets Manager), containers, streaming and file storage ([#37](https://github.com/apostx/solution-validator/issues/37), ECS, EKS, Kinesis, Firehose, EFS), regions and cross-region copies (part of [#38](https://github.com/apostx/solution-validator/issues/38)). These open new challenge candidates; none is written yet. Still open:
-
-- Backups, point-in-time recovery, RPO and RTO (the rest of [#38](https://github.com/apostx/solution-validator/issues/38)).
-- Other requirements on settings, such as versioning, logging or encryption in transit (part of [#36](https://github.com/apostx/solution-validator/issues/36), on the library's backlog).
+All of them are reported ([validator-issues.md](validator-issues.md)). Resolved since: forbidding components ([#30](https://github.com/apostx/solution-validator/issues/30), `uses` with `max`), paths through components ([#31](https://github.com/apostx/solution-validator/issues/31), `via`), messaging ([#32](https://github.com/apostx/solution-validator/issues/32), SQS, SNS, EventBridge), caching ([#33](https://github.com/apostx/solution-validator/issues/33), ElastiCache and DAX), DNS failover ([#34](https://github.com/apostx/solution-validator/issues/34), Route 53), signed-in callers ([#35](https://github.com/apostx/solution-validator/issues/35), Cognito and authorizers), encryption and secrets ([#36](https://github.com/apostx/solution-validator/issues/36), KMS and Secrets Manager), containers, streaming and file storage ([#37](https://github.com/apostx/solution-validator/issues/37), ECS, EKS, Kinesis, Firehose, EFS), regions, cross-region copies and backups ([#38](https://github.com/apostx/solution-validator/issues/38), `recoverable`; RPO and RTO are not computed), versioning, logging, encryption in transit and deletion protection (the rest of [#36](https://github.com/apostx/solution-validator/issues/36), `configured`). These open new challenge candidates; none is written yet. Still open:
 - Comparative qualities that exam answers often hinge on: lowest cost, least operational overhead, lowest latency ([#39](https://github.com/apostx/solution-validator/issues/39)).
 - Interview topics: load and scale estimates, throughput, sharding and partitioning, consistency models, rate limiting ([#40](https://github.com/apostx/solution-validator/issues/40)).
 
