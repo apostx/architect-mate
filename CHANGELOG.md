@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.6.0](https://github.com/apostx/architect-mate/compare/v0.5.0...v0.6.0) (2026-12-25)
+
+
+### Features
+
+* add the Highly available web tier challenge (C4) ([e2be553](https://github.com/apostx/architect-mate/commit/e2be5535dd714fa6e08ee5359d5c73f635e12928))
+* explain redundant requirements and placement ([876f22d](https://github.com/apostx/architect-mate/commit/876f22dd3d0b29eac2c8ac5651afb2aebce58d1e))
+* stretch cards over subnets and give subnets an availability zone ([81d325a](https://github.com/apostx/architect-mate/commit/81d325ac58158c3c59f73083460d6f69ff010811))
+
 ## [0.5.0](https://github.com/apostx/architect-mate/compare/v0.4.0...v0.5.0) (2026-12-24)
 
 
