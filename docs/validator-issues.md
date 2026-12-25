@@ -2,7 +2,7 @@
 
 Issues that ArchitectMate reported to [SolutionValidator](https://github.com/apostx/solution-validator/issues), following [CLAUDE.md](../CLAUDE.md#reporting-to-solutionvalidator). Update the status when an issue is resolved or the library version that fixes it is adopted.
 
-Installed version: **0.26.0** (2026-12-25).
+Installed version: **0.28.0** (2026-12-25).
 
 | Issue | Summary | Blocks | Workaround | Status |
 |---|---|---|---|---|
@@ -26,7 +26,7 @@ Installed version: **0.26.0** (2026-12-25).
 | [#64](https://github.com/apostx/solution-validator/issues/64) | `not-reachable` passes, or is `undecidable`, when a security group opens only some of the target's ports, although `exposure` says `exposed` (bug) | Nothing now | None needed: each port is checked on its own since 0.23.1; C3 and C4 have the endpoint setting again, and `fail-public-db-open-to-internet` covers it | Resolved in 0.23.1, adopted |
 | [#65](https://github.com/apostx/solution-validator/issues/65) | `aws` pack: a component in a VPC without a security group is not filtered, but AWS applies the VPC's default security group | Nothing now | None needed: the VPC's default security group is modeled since 0.24.0, so C3 and C4 need security groups (`fail-without-security-groups`) | Resolved in 0.24.0, adopted |
 | [#66](https://github.com/apostx/solution-validator/issues/66) | A component without a public endpoint reaches the internet through an internet gateway route, without a NAT gateway (bug) | Nothing now | None needed: since 0.24.0 an internet gateway carries connections only for components with public addresses (`GATEWAY_NEEDS_PUBLIC_ADDRESS`); C5 uses it since Iteration 7 (`fail-private-route-to-internet-gateway`) | Resolved in 0.24.0, adopted |
-| [#79](https://github.com/apostx/solution-validator/issues/79) | `redundant`: the requirement's evidence does not say why a component is not redundant (one instance, not placed); only the availability fact does (enhancement) | Nothing: C4 ships | Under a `redundant` requirement, the results and the walkthrough show the evidence of the named component's availability fact ([design.md §21](design.md#21-high-availability-editing--decided-2026-12-25)) | Open (reported 2026-12-25) |
+| [#79](https://github.com/apostx/solution-validator/issues/79) | `redundant`: the requirement's evidence does not say why a component is not redundant (one instance, not placed); only the availability fact does (enhancement) | Nothing | Until 0.26.1, the results and the walkthrough showed the evidence of the named component's availability fact under a `redundant` requirement; removed with the upgrade to 0.28.0 | Resolved in 0.26.1, adopted |
 
 ## Drafts not filed
 

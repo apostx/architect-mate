@@ -3,7 +3,7 @@ import type { Registry, Solution } from "solution-validator";
 import type { Challenge } from "../challenges/challenge";
 import type { GlossaryTerm } from "../challenges/glossary";
 import type { Walkthrough } from "../challenges/walkthrough";
-import { type Evaluation, requirementEvidence } from "../game/evaluate";
+import type { Evaluation } from "../game/evaluate";
 import { type MessageContext, renderEvidence } from "../game/messages";
 import { problemCovered } from "../game/walkthrough";
 import { Icon } from "./icons";
@@ -185,10 +185,7 @@ function StepPage({
                   {requirement?.description ?? result.requirement}
                   {result.verdict !== "pass" && (
                     <span className="walkthrough-evidence">
-                      {(evaluation.status === "evaluated"
-                        ? requirementEvidence(evaluation.analysis, result)
-                        : result.evidence
-                      )
+                      {result.evidence
                         .map((evidence) => renderEvidence(context, evidence, result.chain))
                         .join(" ")}
                     </span>
@@ -281,10 +278,7 @@ function MistakesPage({
                     <span className="visually-hidden">{result.verdict}: </span>
                     {requirement?.description ?? result.requirement}
                     <span className="walkthrough-evidence">
-                      {(evaluation.status === "evaluated"
-                        ? requirementEvidence(evaluation.analysis, result)
-                        : result.evidence
-                      )
+                      {result.evidence
                         .map((evidence) => renderEvidence(context, evidence, result.chain))
                         .join(" ")}
                     </span>

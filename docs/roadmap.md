@@ -116,7 +116,7 @@ Release (every iteration): its `feat` commits produce the next minor version; me
 
 The product owner approved it on 2026-12-25 (option A of three: the others were a challenge that accepts alternative designs with `any-of`, and per-component results in the results panel; both need new UI).
 
-1. **Upgrade to SolutionValidator 0.28.0**, in its own pull request. 0.26.1 explains in the `redundant` evidence why a component is not redundant ([#79](https://github.com/apostx/solution-validator/issues/79)), so the game stops adding the availability facts' evidence; 0.27.0 returns per-component results and 0.28.0 adds `any-of`, which no challenge uses yet.
+1. **Upgrade to SolutionValidator 0.28.0**, in its own pull request. 0.26.1 explains in the `redundant` evidence why a component is not redundant ([#79](https://github.com/apostx/solution-validator/issues/79)), so the game stops adding the availability facts' evidence; 0.27.0 returns per-component results and 0.28.0 adds `any-of`, which no challenge uses yet. Done.
 2. **C7, "Protect the orders data"** ([challenges.md](challenges.md#c7-protect-the-orders-data)): encryption with a customer-managed key (and the function's grant on it), point-in-time recovery, deletion protection, and a versioned, TLS-only, private bucket, verified against 0.28.0, with fixtures and a walkthrough. Settings are edited in the inspector; if the challenge needs new UI, designs come first.
 
 Out of scope: `any-of` and per-component results in the UI, C6, regions and cross-region copies of backups.
