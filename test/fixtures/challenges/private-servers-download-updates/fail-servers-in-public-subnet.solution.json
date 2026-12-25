@@ -1,0 +1,136 @@
+{
+  "schemaVersion": 1,
+  "packs": ["core", "aws"],
+  "components": [
+    {
+      "id": "update-servers",
+      "type": "core.internet",
+      "label": "Update servers",
+      "meta": {
+        "position": {
+          "x": 1160,
+          "y": 300
+        }
+      }
+    },
+    {
+      "id": "app-vpc",
+      "type": "aws.vpc",
+      "label": "App VPC",
+      "meta": {
+        "position": {
+          "x": 0,
+          "y": 40
+        },
+        "size": {
+          "width": 980,
+          "height": 560
+        }
+      }
+    },
+    {
+      "id": "app-servers",
+      "type": "aws.autoscaling-group",
+      "label": "App servers",
+      "roles": ["app-tier"],
+      "placement": ["public-subnet"],
+      "meta": {
+        "position": {
+          "x": 636,
+          "y": 160
+        }
+      }
+    },
+    {
+      "id": "app-servers-security-group",
+      "type": "aws.security-group",
+      "label": "App servers security group",
+      "properties": {
+        "attachedTo": ["app-servers"],
+        "rules": [
+          {
+            "direction": "outbound",
+            "peer": "internet",
+            "ports": ["https"]
+          }
+        ]
+      }
+    },
+    {
+      "id": "public-subnet",
+      "type": "aws.subnet",
+      "label": "Public subnet",
+      "placement": ["app-vpc"],
+      "meta": {
+        "position": {
+          "x": 540,
+          "y": 100
+        },
+        "size": {
+          "width": 400,
+          "height": 460
+        }
+      }
+    },
+    {
+      "id": "internet-gateway",
+      "type": "aws.internet-gateway",
+      "label": "Internet gateway",
+      "properties": {
+        "attachedTo": ["app-vpc"]
+      },
+      "meta": {
+        "position": {
+          "x": 910,
+          "y": 220
+        }
+      }
+    },
+    {
+      "id": "nat-gateway",
+      "type": "aws.nat-gateway",
+      "label": "NAT gateway",
+      "placement": ["public-subnet"],
+      "meta": {
+        "position": {
+          "x": 660,
+          "y": 420
+        }
+      }
+    },
+    {
+      "id": "public-subnet-route-table",
+      "type": "aws.route-table",
+      "label": "Public subnet route table",
+      "properties": {
+        "routes": [
+          {
+            "destination": "internet",
+            "gateway": "internet-gateway"
+          }
+        ],
+        "associations": ["public-subnet"]
+      }
+    }
+  ],
+  "intents": [
+    {
+      "id": "app-servers-to-update-servers",
+      "from": "app-servers",
+      "to": "update-servers",
+      "action": "connect",
+      "port": "https"
+    }
+  ],
+  "meta": {
+    "note": "Typical mistake: the servers are in the public subnet. A public subnet routes to the internet gateway, but the servers still have no public addresses, so the gateway does not carry their connections. Keep them in the private subnet, behind the NAT gateway.",
+    "expected": {
+      "status": "evaluated",
+      "verdict": "fail",
+      "requirements": {
+        "updates": "fail",
+        "private-app": "pass"
+      }
+    }
+  }
+}
