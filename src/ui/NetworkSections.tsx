@@ -1,9 +1,10 @@
 import type { Component, Registry, Solution } from "solution-validator";
 import type { Challenge } from "../challenges/challenge";
-import { componentLabel, type MessageContext } from "../game/messages";
+import { componentLabel, inSentence, type MessageContext } from "../game/messages";
 import {
   addFilter,
   attachFilter,
+  defaultFilterZone,
   detachFilter,
   effectiveRouter,
   failureDomainChoices,
@@ -331,6 +332,10 @@ export function FiltersSection(props: SectionProps & { attachTo: "component" | "
   if (!filterType) return null;
   const type = registry.getType(filterType);
   const typeLabel = type?.label ?? filterType;
+  const defaultZone =
+    attachTo === "component"
+      ? defaultFilterZone(solution, registry, component.id, filterType)
+      : undefined;
   const others = solution.components.filter(
     (candidate) =>
       candidate.type === filterType && !attached.some((filter) => filter.id === candidate.id),
@@ -342,7 +347,10 @@ export function FiltersSection(props: SectionProps & { attachTo: "component" | "
       <legend className="field-label">{typeLabel}s</legend>
       {attached.length === 0 && (
         <p className="field-help">
-          None attached. {type?.description ? `${type.description} ` : ""}
+          {defaultZone
+            ? `None attached, so the default ${inSentence(typeLabel)} of ${componentLabel(context(props), defaultZone.id)} applies. `
+            : "None attached. "}
+          {type?.description ? `${type.description} ` : ""}
         </p>
       )}
       {attached.map((filter) => {

@@ -134,7 +134,11 @@ function describeValue(
   // The inspector numbers a filter's rules from 1.
   if (name === "rule" && typeof value === "number" && RULE_CODES.has(code)) return value + 1;
   if (typeof value !== "string") return value;
+  if (code === "DEFAULT_FILTER_APPLIES" && name === "type") {
+    return inSentence(typeLabel(context, value));
+  }
   if (TYPE_PARAMS.has(name)) return typeLabel(context, value);
+  if (name === "filter") return filterLabel(context, value);
   if (SELECTOR_PARAMS.has(name) || (SELECTOR_CODES.has(code) && (name === "from" || name === "to")))
     return describeSelector(context, value);
   // The path text names component and connection ids; the chain has them as data.
@@ -174,11 +178,31 @@ function describeValue(
 function propertyTitle(context: MessageContext, name: string): string {
   for (const entry of context.challenge.palette) {
     const title = context.registry.getType(entry.type)?.properties[name]?.title;
-    if (!title) continue;
-    const words = title.split(" ");
-    return words.map((word) => (/^[A-Z][a-z]*$/.test(word) ? word.toLowerCase() : word)).join(" ");
+    if (title) return inSentence(title);
   }
   return name;
+}
+
+/** A title or label for use inside a sentence: lower case, except abbreviations ("KMS key"). */
+export function inSentence(title: string): string {
+  return title
+    .split(" ")
+    .map((word) => (/^[A-Z][a-z]*$/.test(word) ? word.toLowerCase() : word))
+    .join(" ");
+}
+
+/**
+ * A filter in evidence. A zone stands for its default filter (solution-validator 0.24.0: the
+ * evidence after DEFAULT_FILTER_APPLIES names the zone as the filter), so it reads as "the
+ * default security group of Orders VPC".
+ */
+function filterLabel(context: MessageContext, id: string): string {
+  const component = context.solution.components.find((candidate) => candidate.id === id);
+  const defaultFilter = component
+    ? context.registry.getType(component.type)?.traits.zone?.defaultFilter
+    : undefined;
+  if (!defaultFilter) return componentLabel(context, id);
+  return `the default ${inSentence(typeLabel(context, defaultFilter.type))} of ${componentLabel(context, id)}`;
 }
 
 /**
@@ -209,5 +233,7 @@ export function renderEvidence(context: MessageContext, evidence: Evidence, chai
       describeValue(context, evidence.code, name, value, chain),
     ]),
   );
-  return renderMessage(template, params as Evidence["params"]);
+  const message = renderMessage(template, params as Evidence["params"]);
+  // A sentence can start with a parameter that reads in lower case ("the default security group").
+  return message.charAt(0).toUpperCase() + message.slice(1);
 }
