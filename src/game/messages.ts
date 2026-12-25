@@ -74,10 +74,14 @@ export function connectionLabel(context: MessageContext, id: string): string {
   return `${componentLabel(context, intent.from)} → ${componentLabel(context, intent.to)}`;
 }
 
+/** Abbreviations that are spoken as words, not letter by letter: "a NAT gateway". */
+const SPOKEN_AS_WORDS = new Set(["NAT", "DAX"]);
+
 /** "a Lambda function", "an EC2 instance", "an S3 bucket": the article as the name is spoken. */
 export function withArticle(name: string): string {
-  const acronym = /^[A-Z0-9]{2,}/.test(name);
-  const vowelSound = acronym ? /^[AEFHILMNORSX]/.test(name) : /^[aeiou]/i.test(name);
+  const first = /^[A-Z0-9]{2,}/.exec(name)?.[0];
+  const spelled = first !== undefined && !SPOKEN_AS_WORDS.has(first);
+  const vowelSound = spelled ? /^[AEFHILMNORSX]/.test(name) : /^[aeiou]/i.test(name);
   return `${vowelSound ? "an" : "a"} ${name}`;
 }
 

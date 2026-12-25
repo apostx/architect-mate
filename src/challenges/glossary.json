@@ -97,6 +97,11 @@
       "id": "multi-az",
       "term": "Multi-AZ database",
       "definition": "An RDS database with a standby in a second availability zone of its subnet group. RDS keeps the standby up to date and switches to it when the primary's zone fails; until then, it does not take traffic."
+    },
+    {
+      "id": "nat-gateway",
+      "term": "NAT gateway",
+      "definition": "Lets components without public addresses in private subnets open connections to the internet, from the NAT gateway's own public address; it lets in only the replies. It sits in a public subnet, whose route to the internet gateway it uses."
     }
   ]
 }

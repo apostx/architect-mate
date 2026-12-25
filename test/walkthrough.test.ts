@@ -137,4 +137,22 @@ describe("step changes", () => {
       "Connection Place order → Orders table (write)",
     ]);
   });
+
+  it("speaks abbreviations as the name is said: a NAT gateway, an EC2 instance", async () => {
+    const { withArticle } = await import("../src/game/messages");
+    expect(withArticle("NAT gateway")).toBe("a NAT gateway");
+    expect(withArticle("DAX cluster")).toBe("a DAX cluster");
+    expect(withArticle("EC2 instance")).toBe("an EC2 instance");
+    expect(withArticle("S3 bucket")).toBe("an S3 bucket");
+    expect(withArticle("VPC")).toBe("a VPC");
+    expect(withArticle("Internet gateway")).toBe("an Internet gateway");
+    const { stepChanges } = await import("../src/game/walkthrough");
+    const challenge = challenges.find((c) => c.id === "private-servers-download-updates");
+    const [first, second] = challenge?.walkthrough?.steps ?? [];
+    if (!challenge || !first || !second) throw new Error("No C5 walkthrough");
+    const context = { registry, challenge, solution: second.solution };
+    expect(stepChanges(registry, context, first.solution, second.solution).changes).toContain(
+      "NAT gateway, a NAT gateway, in Public subnet",
+    );
+  });
 });
