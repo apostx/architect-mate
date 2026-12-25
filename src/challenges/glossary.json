@@ -82,6 +82,21 @@
       "term": "Defense in depth",
       "definition": "Several independent layers of protection, so that one mistake does not expose a system: for example a private address, a private subnet and a security group around a database.",
       "checked": false
+    },
+    {
+      "id": "availability-zone",
+      "term": "Availability zone",
+      "definition": "One or more data centers in an AWS region, with their own power, cooling and network, so that zones rarely fail together. A subnet lies in one availability zone; what is placed in it runs there."
+    },
+    {
+      "id": "high-availability",
+      "term": "High availability",
+      "definition": "Keeping a system working when a part of the infrastructure fails. Here: every tier runs in at least two availability zones, so the loss of one zone leaves a working copy of each."
+    },
+    {
+      "id": "multi-az",
+      "term": "Multi-AZ database",
+      "definition": "An RDS database with a standby in a second availability zone of its subnet group. RDS keeps the standby up to date and switches to it when the primary's zone fails; until then, it does not take traffic."
     }
   ]
 }
