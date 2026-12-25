@@ -149,6 +149,26 @@ export function zoneChain(solution: Solution, registry: Registry, id: string): s
   return chain;
 }
 
+/**
+ * The zone whose default filter of `filterType` applies to a component without a filter of that
+ * type of its own (a VPC's default security group): the innermost zone around it that declares
+ * one (`zone.defaultFilter`).
+ */
+export function defaultFilterZone(
+  solution: Solution,
+  registry: Registry,
+  id: string,
+  filterType: string,
+): Component | undefined {
+  for (const zoneId of zoneChain(solution, registry, id)) {
+    const zone = solution.components.find((candidate) => candidate.id === zoneId);
+    if (zone && registry.getType(zone.type)?.traits.zone?.defaultFilter?.type === filterType) {
+      return zone;
+    }
+  }
+  return undefined;
+}
+
 /** The zones a gateway connects (attaches to), when its type says so. */
 export function gatewayZones(registry: Registry, component: Component): string[] {
   return boundIds(component, connectsProperty(registry, component.type));

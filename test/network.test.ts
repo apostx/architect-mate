@@ -8,6 +8,7 @@ import {
   addFilter,
   attachFilter,
   type Box,
+  defaultFilterZone,
   detachFilter,
   effectiveRouter,
   filtersOf,
@@ -373,6 +374,30 @@ describe("building C3 in the editor", () => {
 });
 
 describe("network evidence", () => {
+  it("names the VPC's default security group when a component has none", () => {
+    const url = new URL(
+      "./fixtures/challenges/three-tier-web-app/fail-without-security-groups.solution.json",
+      import.meta.url,
+    );
+    const solution = JSON.parse(readFileSync(url, "utf8")) as Solution;
+    const evaluation = evaluate(challenge, solution, registry);
+    if (evaluation.status !== "evaluated") throw new Error("not evaluated");
+    const intent = evaluation.intents.find((i) => i.intent === "visitors-to-orders-lb");
+    expect(intent?.verdict).toBe("fail");
+    const texts = intent?.checks.flatMap((check) =>
+      check.evidence.map((evidence) => renderEvidence({ registry, challenge, solution }, evidence)),
+    );
+    expect(texts).toContain(
+      "Orders LB has no security group of its own, so the default one of Orders VPC applies.",
+    );
+    expect(texts).toContain(
+      "No rule of the default security group of Orders VPC matches inbound traffic with Visitors; its default denies it.",
+    );
+    expect(defaultFilterZone(solution, registry, "orders-lb", "aws.security-group")?.id).toBe(
+      "orders-vpc",
+    );
+  });
+
   it("numbers filter rules from 1, as the inspector does", () => {
     const url = new URL(
       "./fixtures/challenges/three-tier-web-app/pass-reference.solution.json",
