@@ -343,6 +343,13 @@ describe("building C3 in the editor", () => {
       { direction: "inbound", peer: lbGroup.id, ports: ["http"] },
       { direction: "outbound", peer: "any" },
     ]);
+    // Without its own group, the database would get the VPC's default one, which lets in only
+    // its own members.
+    const dbGroup = addFilter(solution, registry, "aws.security-group", db);
+    solution = setRules(dbGroup.solution, registry, dbGroup.id, [
+      { direction: "inbound", peer: appGroup.id, ports: ["postgresql"] },
+      { direction: "outbound", peer: "any" },
+    ]);
     solution = addConnection(solution, registry, "visitors", lb, "invoke", "https").solution;
     solution = addConnection(solution, registry, lb, app, "invoke", "http").solution;
     solution = addConnection(solution, registry, app, db, "read", "postgresql").solution;
