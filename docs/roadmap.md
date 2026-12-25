@@ -1,6 +1,6 @@
 # Roadmap
 
-> **Status:** 2026-12-24 · **Current iteration: 6 (High availability), approved**
+> **Status:** 2026-12-25 · **Current iteration: 6 (High availability), implemented, in review**
 
 Only the current iteration is a commitment. Later iterations are proposals: their scope is confirmed with the product owner before each one starts. Decisions and open questions are in [design.md](design.md).
 
@@ -12,7 +12,7 @@ Only the current iteration is a commitment. Later iterations are proposals: thei
 | 3 | Diagram style after DomainMap | 0.3.0 | Done (released 2026-12-24) |
 | 4 | Guided solution walkthrough | 0.4.0 | Done (released 2026-12-24) |
 | 5 | Networks in the editor | 0.5.0 | Done (released 2026-12-24) |
-| 6 | High availability | 0.6.0 | Approved 2026-12-24 |
+| 6 | High availability | 0.6.0 | Implemented, in review |
 
 On 2026-12-24 the product owner approved iterations 2 to 5 together ("all of them can go"). The order is the developer AI's: the smallest and most independent first; the diagram style before the walkthrough and the networks, because both draw diagrams and network zones can reuse DomainMap's regions. Each iteration that changes the UI starts with designs for the product owner to choose from (design.md §8).
 
@@ -91,9 +91,9 @@ Out of scope: C4 to C6 (C5 waits for [#66](https://github.com/apostx/solution-va
 
 The product owner approved it on 2026-12-24 as the next step after the networks. It teaches spreading a tier over availability zones, which SolutionValidator 0.22.0 already decides (the `redundancy` trait and the subnets' `availabilityZone`). Designs first.
 
-1. **Designs:** two or three variants on page 6 of the design canvas for running one component in several subnets (the Auto Scaling group, the load balancer and the RDS subnet group) and for showing the availability zone of each subnet.
-2. **Editor:** placing a component in more than one subnet; an availability zone on every subnet, set for new subnets so that a design is never undecidable only because a zone is missing, and changeable; the RDS Multi-AZ setting.
-3. **C4, "Highly available web tier"** ([challenges.md](challenges.md#c4-highly-available-web-tier)), verified against SolutionValidator 0.22.0, with fixtures and a walkthrough.
+1. **Designs:** three variants on page 6 of the design canvas for running one component in several subnets (the Auto Scaling group, the load balancer and the RDS subnet group) and for showing the availability zone of each subnet; the product owner chose stretching a card across subnets on 2026-12-25 ([design.md §21](design.md#21-high-availability-editing--decided-2026-12-25)). Done.
+2. **Editor:** placing a component in more than one subnet by stretching its card; an availability zone on every subnet, set for new subnets so that a design is never undecidable only because a zone is missing, and changeable in the subnet's header; the RDS Multi-AZ setting. The results explain `redundant` with the library's availability facts ([solution-validator#79](https://github.com/apostx/solution-validator/issues/79)). Done.
+3. **C4, "Highly available web tier"** ([challenges.md](challenges.md#c4-highly-available-web-tier)), verified against SolutionValidator 0.22.0, with nine fixtures and a walkthrough of three steps and four typical mistakes. Done.
 
 Out of scope: C5 (waits for [#66](https://github.com/apostx/solution-validator/issues/66)) and C6, regions and cross-region copies, IP address ranges, automatic layout.
 

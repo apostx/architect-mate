@@ -108,19 +108,30 @@ Limits, until the library issues are resolved:
 
 ### C4. Highly available web tier
 
-*The company in C3 had an outage when one data center failed. The web tier and the database must survive the loss of one availability zone.*
+**Implemented in Iteration 6** ([`src/challenges/highly-available-web-tier.json`](../src/challenges/highly-available-web-tier.json)), verified against SolutionValidator 0.22.0 on 2026-12-25, with the editing of [design.md §21](design.md#21-high-availability-editing--decided-2026-12-25).
 
-- C3's requirements, plus `redundant` for the application tier (role), the database (role) and the load balancer (role).
+*The online shop from C3 runs in one availability zone of eu-west-1, and an outage of that zone stopped it for an afternoon. The load balancer, the application servers and the PostgreSQL database must each run in at least two zones. As before, customers use the shop over HTTPS through the load balancer, and neither the servers nor the database may be reachable from the internet.*
 
-**Checked against 0.22.0 on 2026-12-24 (planned for iteration 6):** decidable. A redundant component runs in subnets of at least two availability zones (`availabilityZone` on `aws.subnet`); a Multi-AZ RDS database (`multiAz: true`) placed in subnets of two zones is redundant.
+Palette: as C3, with `failureDomains` eu-west-1a, eu-west-1b and eu-west-1c on the subnet, and the RDS database's `multiAz` setting. Provided: Visitors (locked). Roles: `app-tier`, `database`. Analysis: logical level, `pack-defaults`. Difficulty: intermediate.
 
-- C3's reference design spread over two zones (a second public and a second private subnet, the servers, the load balancer and the database placed in both, the route table associated with both public subnets, `multiAz` on): pass, all seven requirements.
-- C3's reference design without zones on the subnets: `undecidable` (`REDUNDANCY_UNKNOWN`). The editor therefore sets a zone on every new subnet.
-- Only one zone set, or both private subnets in the same zone: fail (`NOT_REDUNDANT`) for the tiers in them.
-- The database without `multiAz`, the servers in one subnet, or the load balancer in one subnet: the matching requirement fails.
-- The second public subnet without a route to the internet gateway: the load balancer and the application requirements fail (`PATH_MISSING`, with an `ACCESS_NOT_REACHABLE` error finding).
+| Requirement | SolutionValidator check |
+|---|---|
+| `https-lb`, `use-app`, `private-app`, `private-db` | As in C3 |
+| `ha-lb` | `redundant`, select type `aws.alb` |
+| `ha-app` | `redundant`, select the `app-tier` role |
+| `ha-db` | `redundant`, select the `database` role |
 
-C3's limits (#64, #65) apply unchanged.
+A component is redundant when its placements span two or more failure domains (`availabilityZone` on `aws.subnet`); an RDS database also needs `multiAz`, or it runs one instance.
+
+Verification ([fixtures](../test/fixtures/challenges/highly-available-web-tier/)):
+
+- Pass: the reference (a public and a private subnet in each of two zones, the load balancer stretched over both public subnets, the servers and a Multi-AZ database over both private ones, one route table associated with both public subnets, security groups as in C3), and the same without security groups (the #65 tripwire).
+- Fail: the three-tier design in one zone (`ha-*`); the database without Multi-AZ (`ha-db`); Multi-AZ on, but the database in one subnet (`ha-db`); both private subnets in the same zone (`ha-app`, `ha-db`); the servers in one subnet (`ha-app`); the load balancer in one subnet (`ha-lb`); the second public subnet without the internet route (`https-lb`, `use-app`: every zone the load balancer runs in must be reachable).
+- Every requirement and every connection of a fixture is decidable. Subnets without a zone would make the tiers in them `undecidable` (`REDUNDANCY_UNKNOWN`), so the editor gives every new subnet one. A card left outside every subnet makes its `redundant` requirement `undecidable` (`NOT_PLACED` in the availability fact); such a design also fails `use-app`, so the overall verdict is decided.
+
+The walkthrough has three steps (private subnets in two zones with the servers and a Multi-AZ database; public subnets in both zones with the internet gateway, the route table and the load balancer; the target, the connections and the security groups) and four typical mistakes (no standby, both private subnets in one zone, the servers in one subnet, the second public subnet without a route).
+
+The library's evidence for `redundant` only names the component; the game adds the reasons from the availability facts ([#79](https://github.com/apostx/solution-validator/issues/79)). C3's limits (#64, #65) apply unchanged.
 
 ### C5. Private servers that download updates (blocked by #66)
 
