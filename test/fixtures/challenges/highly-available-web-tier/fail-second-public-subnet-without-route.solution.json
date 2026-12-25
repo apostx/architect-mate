@@ -1,0 +1,293 @@
+{
+  "schemaVersion": 1,
+  "packs": ["core", "aws"],
+  "components": [
+    {
+      "id": "visitors",
+      "type": "core.internet",
+      "label": "Visitors",
+      "meta": {
+        "position": {
+          "x": 0,
+          "y": 330
+        }
+      }
+    },
+    {
+      "id": "orders-vpc",
+      "type": "aws.vpc",
+      "label": "Orders VPC",
+      "meta": {
+        "position": {
+          "x": 300,
+          "y": 40
+        },
+        "size": {
+          "width": 1160,
+          "height": 1080
+        }
+      }
+    },
+    {
+      "id": "private-subnet-a",
+      "type": "aws.subnet",
+      "label": "Private subnet A",
+      "placement": ["orders-vpc"],
+      "properties": {
+        "availabilityZone": "eu-west-1a"
+      },
+      "meta": {
+        "position": {
+          "x": 340,
+          "y": 440
+        },
+        "size": {
+          "width": 520,
+          "height": 640
+        }
+      }
+    },
+    {
+      "id": "private-subnet-b",
+      "type": "aws.subnet",
+      "label": "Private subnet B",
+      "placement": ["orders-vpc"],
+      "properties": {
+        "availabilityZone": "eu-west-1b"
+      },
+      "meta": {
+        "position": {
+          "x": 900,
+          "y": 440
+        },
+        "size": {
+          "width": 520,
+          "height": 640
+        }
+      }
+    },
+    {
+      "id": "app-servers",
+      "type": "aws.autoscaling-group",
+      "label": "App servers",
+      "roles": ["app-tier"],
+      "placement": ["private-subnet-a", "private-subnet-b"],
+      "meta": {
+        "position": {
+          "x": 500,
+          "y": 540
+        },
+        "size": {
+          "width": 760,
+          "height": 150
+        }
+      }
+    },
+    {
+      "id": "orders-db",
+      "type": "aws.rds",
+      "label": "Orders DB",
+      "roles": ["database"],
+      "placement": ["private-subnet-a", "private-subnet-b"],
+      "properties": {
+        "multiAz": true
+      },
+      "meta": {
+        "position": {
+          "x": 500,
+          "y": 840
+        },
+        "size": {
+          "width": 760,
+          "height": 150
+        }
+      }
+    },
+    {
+      "id": "public-subnet-a",
+      "type": "aws.subnet",
+      "label": "Public subnet A",
+      "placement": ["orders-vpc"],
+      "properties": {
+        "availabilityZone": "eu-west-1a"
+      },
+      "meta": {
+        "position": {
+          "x": 340,
+          "y": 100
+        },
+        "size": {
+          "width": 520,
+          "height": 300
+        }
+      }
+    },
+    {
+      "id": "public-subnet-b",
+      "type": "aws.subnet",
+      "label": "Public subnet B",
+      "placement": ["orders-vpc"],
+      "properties": {
+        "availabilityZone": "eu-west-1b"
+      },
+      "meta": {
+        "position": {
+          "x": 900,
+          "y": 100
+        },
+        "size": {
+          "width": 520,
+          "height": 300
+        }
+      }
+    },
+    {
+      "id": "internet-gateway",
+      "type": "aws.internet-gateway",
+      "label": "Internet gateway",
+      "properties": {
+        "attachedTo": ["orders-vpc"]
+      },
+      "meta": {
+        "position": {
+          "x": 210,
+          "y": 220
+        }
+      }
+    },
+    {
+      "id": "public-subnets-route-table",
+      "type": "aws.route-table",
+      "label": "Public subnets route table",
+      "properties": {
+        "routes": [
+          {
+            "destination": "internet",
+            "gateway": "internet-gateway"
+          }
+        ],
+        "associations": ["public-subnet-a"]
+      }
+    },
+    {
+      "id": "orders-lb",
+      "type": "aws.alb",
+      "label": "Orders LB",
+      "placement": ["public-subnet-a", "public-subnet-b"],
+      "properties": {
+        "targets": [
+          {
+            "path": "/*",
+            "target": "app-servers"
+          }
+        ]
+      },
+      "meta": {
+        "position": {
+          "x": 500,
+          "y": 190
+        },
+        "size": {
+          "width": 760,
+          "height": 150
+        }
+      }
+    },
+    {
+      "id": "orders-lb-security-group",
+      "type": "aws.security-group",
+      "label": "Orders LB security group",
+      "properties": {
+        "attachedTo": ["orders-lb"],
+        "rules": [
+          {
+            "direction": "inbound",
+            "peer": "internet",
+            "ports": ["https"]
+          },
+          {
+            "direction": "outbound",
+            "peer": "any"
+          }
+        ]
+      }
+    },
+    {
+      "id": "app-servers-security-group",
+      "type": "aws.security-group",
+      "label": "App servers security group",
+      "properties": {
+        "attachedTo": ["app-servers"],
+        "rules": [
+          {
+            "direction": "inbound",
+            "peer": "orders-lb-security-group",
+            "ports": ["http"]
+          },
+          {
+            "direction": "outbound",
+            "peer": "any"
+          }
+        ]
+      }
+    },
+    {
+      "id": "orders-db-security-group",
+      "type": "aws.security-group",
+      "label": "Orders DB security group",
+      "properties": {
+        "attachedTo": ["orders-db"],
+        "rules": [
+          {
+            "direction": "inbound",
+            "peer": "app-servers-security-group",
+            "ports": ["postgresql"]
+          },
+          {
+            "direction": "outbound",
+            "peer": "any"
+          }
+        ]
+      }
+    }
+  ],
+  "intents": [
+    {
+      "id": "visitors-to-orders-lb",
+      "from": "visitors",
+      "to": "orders-lb",
+      "action": "invoke",
+      "port": "https"
+    },
+    {
+      "id": "orders-lb-to-app-servers",
+      "from": "orders-lb",
+      "to": "app-servers",
+      "action": "invoke",
+      "port": "http"
+    },
+    {
+      "id": "app-servers-to-orders-db",
+      "from": "app-servers",
+      "to": "orders-db",
+      "action": "read",
+      "port": "postgresql"
+    }
+  ],
+  "meta": {
+    "note": "Typical mistake: the second public subnet has no route to the internet. The route table is associated only with the first public subnet. The second one uses the VPC's main route table, which has only local routes, so the load balancer's node in the second zone cannot be reached from the internet. Every subnet the load balancer runs in needs the internet route.",
+    "expected": {
+      "status": "evaluated",
+      "verdict": "fail",
+      "requirements": {
+        "https-lb": "fail",
+        "use-app": "fail",
+        "private-app": "pass",
+        "private-db": "pass",
+        "ha-lb": "pass",
+        "ha-app": "pass",
+        "ha-db": "pass"
+      }
+    }
+  }
+}

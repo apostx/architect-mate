@@ -1,0 +1,1926 @@
+{
+  "formatVersion": 1,
+  "difficulty": "intermediate",
+  "summary": "The web shop from the three-tier challenge must survive the loss of an availability zone. Spread the load balancer, the application servers and the database over two zones.",
+  "scenario": [
+    "The online shop from the three-tier challenge runs in one availability zone of eu-west-1. Last month that zone had a power failure, and the shop was down for an afternoon.",
+    "The shop must keep working when one availability zone fails: the load balancer, the application servers and the PostgreSQL database each have to run in at least two zones.",
+    "As before, customers use the shop over HTTPS through the load balancer, and neither the application servers nor the database may be reachable from the internet.",
+    "How would you change the design?"
+  ],
+  "analysis": {
+    "assumptions": "pack-defaults"
+  },
+  "palette": [
+    {
+      "type": "aws.vpc",
+      "properties": []
+    },
+    {
+      "type": "aws.subnet",
+      "properties": [],
+      "failureDomains": ["eu-west-1a", "eu-west-1b", "eu-west-1c"]
+    },
+    {
+      "type": "aws.internet-gateway",
+      "properties": []
+    },
+    {
+      "type": "aws.route-table",
+      "properties": []
+    },
+    {
+      "type": "aws.security-group",
+      "properties": []
+    },
+    {
+      "type": "aws.alb",
+      "properties": ["scheme", "targets"]
+    },
+    {
+      "type": "aws.autoscaling-group",
+      "properties": []
+    },
+    {
+      "type": "aws.rds",
+      "properties": ["multiAz"]
+    }
+  ],
+  "task": {
+    "schemaVersion": 1,
+    "id": "highly-available-web-tier",
+    "title": "Highly available web tier",
+    "packs": ["core", "aws"],
+    "provided": [
+      {
+        "id": "visitors",
+        "type": "core.internet",
+        "label": "Visitors",
+        "locked": true,
+        "meta": {
+          "position": {
+            "x": 0,
+            "y": 330
+          }
+        }
+      }
+    ],
+    "roles": [
+      {
+        "id": "app-tier",
+        "label": "Application servers",
+        "description": "The instances that run the shop's web application."
+      },
+      {
+        "id": "database",
+        "label": "Database",
+        "description": "Where the shop keeps its orders."
+      }
+    ],
+    "requirements": [
+      {
+        "id": "https-lb",
+        "type": "reachable",
+        "description": "Visitors reach a load balancer over HTTPS: a working connection leads from Visitors to an application load balancer and uses HTTPS.",
+        "from": {
+          "id": "visitors"
+        },
+        "to": {
+          "type": "aws.alb"
+        },
+        "port": "https"
+      },
+      {
+        "id": "use-app",
+        "type": "reachable",
+        "description": "Requests reach the database through the load balancer and the application servers: a chain of working connections leads from Visitors through an application load balancer, then the application servers, to the database.",
+        "from": {
+          "id": "visitors"
+        },
+        "to": {
+          "role": "database"
+        },
+        "via": [
+          {
+            "type": "aws.alb"
+          },
+          {
+            "role": "app-tier"
+          }
+        ]
+      },
+      {
+        "id": "private-app",
+        "type": "not-reachable",
+        "description": "The application servers are not directly accessible from the internet.",
+        "from": {
+          "id": "visitors"
+        },
+        "to": {
+          "role": "app-tier"
+        }
+      },
+      {
+        "id": "private-db",
+        "type": "not-reachable",
+        "description": "The database is not directly accessible from the internet.",
+        "from": {
+          "id": "visitors"
+        },
+        "to": {
+          "role": "database"
+        }
+      },
+      {
+        "id": "ha-lb",
+        "type": "redundant",
+        "description": "The load balancer keeps working when one availability zone fails: it runs in subnets of two or more availability zones.",
+        "select": {
+          "type": "aws.alb"
+        }
+      },
+      {
+        "id": "ha-app",
+        "type": "redundant",
+        "description": "The application servers keep working when one availability zone fails: they run in subnets of two or more availability zones.",
+        "select": {
+          "role": "app-tier"
+        }
+      },
+      {
+        "id": "ha-db",
+        "type": "redundant",
+        "description": "The database keeps working when one availability zone fails: it has a standby in a second availability zone (Multi-AZ), in subnets of two or more zones.",
+        "select": {
+          "role": "database"
+        }
+      }
+    ]
+  },
+  "walkthrough": {
+    "problems": [
+      {
+        "text": "The application servers and the database run in two availability zones, out of reach of the internet.",
+        "requirements": ["ha-app", "ha-db", "private-app", "private-db"],
+        "step": 1
+      },
+      {
+        "text": "Customers reach the shop over HTTPS, through a load balancer in two availability zones.",
+        "requirements": ["https-lb", "ha-lb"],
+        "step": 2
+      },
+      {
+        "text": "Requests flow from the load balancer through the application servers to the database.",
+        "requirements": ["use-app"],
+        "step": 3
+      }
+    ],
+    "steps": [
+      {
+        "title": "Run the servers and the database in two availability zones",
+        "explanation": [
+          "An availability zone is a separate data center (or a group of them) in the region, with its own power and network. A subnet lies in one zone, so a component placed in one subnet fails with that zone.",
+          "Create a VPC with two private subnets, one in each of two zones. Stretch the Auto Scaling group over both, so that its instances run in both zones. Stretch the RDS database over both too (its subnet group) and turn on Multi-AZ, so that a standby in the second zone takes over when the first one fails."
+        ],
+        "concepts": ["availability-zone", "high-availability", "multi-az"],
+        "solution": {
+          "schemaVersion": 1,
+          "packs": ["core", "aws"],
+          "components": [
+            {
+              "id": "visitors",
+              "type": "core.internet",
+              "label": "Visitors",
+              "meta": {
+                "position": {
+                  "x": 0,
+                  "y": 330
+                }
+              }
+            },
+            {
+              "id": "orders-vpc",
+              "type": "aws.vpc",
+              "label": "Orders VPC",
+              "meta": {
+                "position": {
+                  "x": 300,
+                  "y": 40
+                },
+                "size": {
+                  "width": 1160,
+                  "height": 1080
+                }
+              }
+            },
+            {
+              "id": "private-subnet-a",
+              "type": "aws.subnet",
+              "label": "Private subnet A",
+              "placement": ["orders-vpc"],
+              "properties": {
+                "availabilityZone": "eu-west-1a"
+              },
+              "meta": {
+                "position": {
+                  "x": 340,
+                  "y": 440
+                },
+                "size": {
+                  "width": 520,
+                  "height": 640
+                }
+              }
+            },
+            {
+              "id": "private-subnet-b",
+              "type": "aws.subnet",
+              "label": "Private subnet B",
+              "placement": ["orders-vpc"],
+              "properties": {
+                "availabilityZone": "eu-west-1b"
+              },
+              "meta": {
+                "position": {
+                  "x": 900,
+                  "y": 440
+                },
+                "size": {
+                  "width": 520,
+                  "height": 640
+                }
+              }
+            },
+            {
+              "id": "app-servers",
+              "type": "aws.autoscaling-group",
+              "label": "App servers",
+              "roles": ["app-tier"],
+              "placement": ["private-subnet-a", "private-subnet-b"],
+              "meta": {
+                "position": {
+                  "x": 500,
+                  "y": 540
+                },
+                "size": {
+                  "width": 760,
+                  "height": 150
+                }
+              }
+            },
+            {
+              "id": "orders-db",
+              "type": "aws.rds",
+              "label": "Orders DB",
+              "roles": ["database"],
+              "placement": ["private-subnet-a", "private-subnet-b"],
+              "properties": {
+                "multiAz": true
+              },
+              "meta": {
+                "position": {
+                  "x": 500,
+                  "y": 840
+                },
+                "size": {
+                  "width": 760,
+                  "height": 150
+                }
+              }
+            }
+          ],
+          "intents": []
+        }
+      },
+      {
+        "title": "Let visitors in through public subnets in both zones",
+        "explanation": [
+          "Add a public subnet in each of the two zones and attach an internet gateway to the VPC. One route table can serve both public subnets: associate it with both, and give it a route that sends internet traffic to the gateway.",
+          "Stretch the application load balancer over both public subnets, so that it has a node in each zone, connect Visitors to it over HTTPS, and give it a security group that lets HTTPS in from the internet."
+        ],
+        "concepts": ["route-table", "load-balancer", "availability-zone"],
+        "solution": {
+          "schemaVersion": 1,
+          "packs": ["core", "aws"],
+          "components": [
+            {
+              "id": "visitors",
+              "type": "core.internet",
+              "label": "Visitors",
+              "meta": {
+                "position": {
+                  "x": 0,
+                  "y": 330
+                }
+              }
+            },
+            {
+              "id": "orders-vpc",
+              "type": "aws.vpc",
+              "label": "Orders VPC",
+              "meta": {
+                "position": {
+                  "x": 300,
+                  "y": 40
+                },
+                "size": {
+                  "width": 1160,
+                  "height": 1080
+                }
+              }
+            },
+            {
+              "id": "private-subnet-a",
+              "type": "aws.subnet",
+              "label": "Private subnet A",
+              "placement": ["orders-vpc"],
+              "properties": {
+                "availabilityZone": "eu-west-1a"
+              },
+              "meta": {
+                "position": {
+                  "x": 340,
+                  "y": 440
+                },
+                "size": {
+                  "width": 520,
+                  "height": 640
+                }
+              }
+            },
+            {
+              "id": "private-subnet-b",
+              "type": "aws.subnet",
+              "label": "Private subnet B",
+              "placement": ["orders-vpc"],
+              "properties": {
+                "availabilityZone": "eu-west-1b"
+              },
+              "meta": {
+                "position": {
+                  "x": 900,
+                  "y": 440
+                },
+                "size": {
+                  "width": 520,
+                  "height": 640
+                }
+              }
+            },
+            {
+              "id": "app-servers",
+              "type": "aws.autoscaling-group",
+              "label": "App servers",
+              "roles": ["app-tier"],
+              "placement": ["private-subnet-a", "private-subnet-b"],
+              "meta": {
+                "position": {
+                  "x": 500,
+                  "y": 540
+                },
+                "size": {
+                  "width": 760,
+                  "height": 150
+                }
+              }
+            },
+            {
+              "id": "orders-db",
+              "type": "aws.rds",
+              "label": "Orders DB",
+              "roles": ["database"],
+              "placement": ["private-subnet-a", "private-subnet-b"],
+              "properties": {
+                "multiAz": true
+              },
+              "meta": {
+                "position": {
+                  "x": 500,
+                  "y": 840
+                },
+                "size": {
+                  "width": 760,
+                  "height": 150
+                }
+              }
+            },
+            {
+              "id": "public-subnet-a",
+              "type": "aws.subnet",
+              "label": "Public subnet A",
+              "placement": ["orders-vpc"],
+              "properties": {
+                "availabilityZone": "eu-west-1a"
+              },
+              "meta": {
+                "position": {
+                  "x": 340,
+                  "y": 100
+                },
+                "size": {
+                  "width": 520,
+                  "height": 300
+                }
+              }
+            },
+            {
+              "id": "public-subnet-b",
+              "type": "aws.subnet",
+              "label": "Public subnet B",
+              "placement": ["orders-vpc"],
+              "properties": {
+                "availabilityZone": "eu-west-1b"
+              },
+              "meta": {
+                "position": {
+                  "x": 900,
+                  "y": 100
+                },
+                "size": {
+                  "width": 520,
+                  "height": 300
+                }
+              }
+            },
+            {
+              "id": "internet-gateway",
+              "type": "aws.internet-gateway",
+              "label": "Internet gateway",
+              "properties": {
+                "attachedTo": ["orders-vpc"]
+              },
+              "meta": {
+                "position": {
+                  "x": 210,
+                  "y": 220
+                }
+              }
+            },
+            {
+              "id": "public-subnets-route-table",
+              "type": "aws.route-table",
+              "label": "Public subnets route table",
+              "properties": {
+                "routes": [
+                  {
+                    "destination": "internet",
+                    "gateway": "internet-gateway"
+                  }
+                ],
+                "associations": ["public-subnet-a", "public-subnet-b"]
+              }
+            },
+            {
+              "id": "orders-lb",
+              "type": "aws.alb",
+              "label": "Orders LB",
+              "placement": ["public-subnet-a", "public-subnet-b"],
+              "meta": {
+                "position": {
+                  "x": 500,
+                  "y": 190
+                },
+                "size": {
+                  "width": 760,
+                  "height": 150
+                }
+              }
+            },
+            {
+              "id": "orders-lb-security-group",
+              "type": "aws.security-group",
+              "label": "Orders LB security group",
+              "properties": {
+                "attachedTo": ["orders-lb"],
+                "rules": [
+                  {
+                    "direction": "inbound",
+                    "peer": "internet",
+                    "ports": ["https"]
+                  },
+                  {
+                    "direction": "outbound",
+                    "peer": "any"
+                  }
+                ]
+              }
+            }
+          ],
+          "intents": [
+            {
+              "id": "visitors-to-orders-lb",
+              "from": "visitors",
+              "to": "orders-lb",
+              "action": "invoke",
+              "port": "https"
+            }
+          ]
+        }
+      },
+      {
+        "title": "Forward to the app servers, and let each tier in only from the one in front",
+        "explanation": [
+          "Make the application servers the load balancer's target and connect it to them over HTTP; connect the application servers to the database on the PostgreSQL port. These connections are checked from every zone a component runs in: each combination must work.",
+          "As in the three-tier challenge, give the application servers and the database security groups that let in only the tier in front of them."
+        ],
+        "concepts": ["least-privilege", "security-group"],
+        "solution": {
+          "schemaVersion": 1,
+          "packs": ["core", "aws"],
+          "components": [
+            {
+              "id": "visitors",
+              "type": "core.internet",
+              "label": "Visitors",
+              "meta": {
+                "position": {
+                  "x": 0,
+                  "y": 330
+                }
+              }
+            },
+            {
+              "id": "orders-vpc",
+              "type": "aws.vpc",
+              "label": "Orders VPC",
+              "meta": {
+                "position": {
+                  "x": 300,
+                  "y": 40
+                },
+                "size": {
+                  "width": 1160,
+                  "height": 1080
+                }
+              }
+            },
+            {
+              "id": "private-subnet-a",
+              "type": "aws.subnet",
+              "label": "Private subnet A",
+              "placement": ["orders-vpc"],
+              "properties": {
+                "availabilityZone": "eu-west-1a"
+              },
+              "meta": {
+                "position": {
+                  "x": 340,
+                  "y": 440
+                },
+                "size": {
+                  "width": 520,
+                  "height": 640
+                }
+              }
+            },
+            {
+              "id": "private-subnet-b",
+              "type": "aws.subnet",
+              "label": "Private subnet B",
+              "placement": ["orders-vpc"],
+              "properties": {
+                "availabilityZone": "eu-west-1b"
+              },
+              "meta": {
+                "position": {
+                  "x": 900,
+                  "y": 440
+                },
+                "size": {
+                  "width": 520,
+                  "height": 640
+                }
+              }
+            },
+            {
+              "id": "app-servers",
+              "type": "aws.autoscaling-group",
+              "label": "App servers",
+              "roles": ["app-tier"],
+              "placement": ["private-subnet-a", "private-subnet-b"],
+              "meta": {
+                "position": {
+                  "x": 500,
+                  "y": 540
+                },
+                "size": {
+                  "width": 760,
+                  "height": 150
+                }
+              }
+            },
+            {
+              "id": "orders-db",
+              "type": "aws.rds",
+              "label": "Orders DB",
+              "roles": ["database"],
+              "placement": ["private-subnet-a", "private-subnet-b"],
+              "properties": {
+                "multiAz": true
+              },
+              "meta": {
+                "position": {
+                  "x": 500,
+                  "y": 840
+                },
+                "size": {
+                  "width": 760,
+                  "height": 150
+                }
+              }
+            },
+            {
+              "id": "public-subnet-a",
+              "type": "aws.subnet",
+              "label": "Public subnet A",
+              "placement": ["orders-vpc"],
+              "properties": {
+                "availabilityZone": "eu-west-1a"
+              },
+              "meta": {
+                "position": {
+                  "x": 340,
+                  "y": 100
+                },
+                "size": {
+                  "width": 520,
+                  "height": 300
+                }
+              }
+            },
+            {
+              "id": "public-subnet-b",
+              "type": "aws.subnet",
+              "label": "Public subnet B",
+              "placement": ["orders-vpc"],
+              "properties": {
+                "availabilityZone": "eu-west-1b"
+              },
+              "meta": {
+                "position": {
+                  "x": 900,
+                  "y": 100
+                },
+                "size": {
+                  "width": 520,
+                  "height": 300
+                }
+              }
+            },
+            {
+              "id": "internet-gateway",
+              "type": "aws.internet-gateway",
+              "label": "Internet gateway",
+              "properties": {
+                "attachedTo": ["orders-vpc"]
+              },
+              "meta": {
+                "position": {
+                  "x": 210,
+                  "y": 220
+                }
+              }
+            },
+            {
+              "id": "public-subnets-route-table",
+              "type": "aws.route-table",
+              "label": "Public subnets route table",
+              "properties": {
+                "routes": [
+                  {
+                    "destination": "internet",
+                    "gateway": "internet-gateway"
+                  }
+                ],
+                "associations": ["public-subnet-a", "public-subnet-b"]
+              }
+            },
+            {
+              "id": "orders-lb",
+              "type": "aws.alb",
+              "label": "Orders LB",
+              "placement": ["public-subnet-a", "public-subnet-b"],
+              "properties": {
+                "targets": [
+                  {
+                    "path": "/*",
+                    "target": "app-servers"
+                  }
+                ]
+              },
+              "meta": {
+                "position": {
+                  "x": 500,
+                  "y": 190
+                },
+                "size": {
+                  "width": 760,
+                  "height": 150
+                }
+              }
+            },
+            {
+              "id": "orders-lb-security-group",
+              "type": "aws.security-group",
+              "label": "Orders LB security group",
+              "properties": {
+                "attachedTo": ["orders-lb"],
+                "rules": [
+                  {
+                    "direction": "inbound",
+                    "peer": "internet",
+                    "ports": ["https"]
+                  },
+                  {
+                    "direction": "outbound",
+                    "peer": "any"
+                  }
+                ]
+              }
+            },
+            {
+              "id": "app-servers-security-group",
+              "type": "aws.security-group",
+              "label": "App servers security group",
+              "properties": {
+                "attachedTo": ["app-servers"],
+                "rules": [
+                  {
+                    "direction": "inbound",
+                    "peer": "orders-lb-security-group",
+                    "ports": ["http"]
+                  },
+                  {
+                    "direction": "outbound",
+                    "peer": "any"
+                  }
+                ]
+              }
+            },
+            {
+              "id": "orders-db-security-group",
+              "type": "aws.security-group",
+              "label": "Orders DB security group",
+              "properties": {
+                "attachedTo": ["orders-db"],
+                "rules": [
+                  {
+                    "direction": "inbound",
+                    "peer": "app-servers-security-group",
+                    "ports": ["postgresql"]
+                  },
+                  {
+                    "direction": "outbound",
+                    "peer": "any"
+                  }
+                ]
+              }
+            }
+          ],
+          "intents": [
+            {
+              "id": "visitors-to-orders-lb",
+              "from": "visitors",
+              "to": "orders-lb",
+              "action": "invoke",
+              "port": "https"
+            },
+            {
+              "id": "orders-lb-to-app-servers",
+              "from": "orders-lb",
+              "to": "app-servers",
+              "action": "invoke",
+              "port": "http"
+            },
+            {
+              "id": "app-servers-to-orders-db",
+              "from": "app-servers",
+              "to": "orders-db",
+              "action": "read",
+              "port": "postgresql"
+            }
+          ]
+        }
+      }
+    ],
+    "mistakes": [
+      {
+        "title": "The database has no standby",
+        "explanation": "The database's subnets are in two zones, but without Multi-AZ RDS runs one instance, in one of them. When that zone fails, the database is gone. Multi-AZ keeps a standby in the second zone.",
+        "solution": {
+          "schemaVersion": 1,
+          "packs": ["core", "aws"],
+          "components": [
+            {
+              "id": "visitors",
+              "type": "core.internet",
+              "label": "Visitors",
+              "meta": {
+                "position": {
+                  "x": 0,
+                  "y": 330
+                }
+              }
+            },
+            {
+              "id": "orders-vpc",
+              "type": "aws.vpc",
+              "label": "Orders VPC",
+              "meta": {
+                "position": {
+                  "x": 300,
+                  "y": 40
+                },
+                "size": {
+                  "width": 1160,
+                  "height": 1080
+                }
+              }
+            },
+            {
+              "id": "private-subnet-a",
+              "type": "aws.subnet",
+              "label": "Private subnet A",
+              "placement": ["orders-vpc"],
+              "properties": {
+                "availabilityZone": "eu-west-1a"
+              },
+              "meta": {
+                "position": {
+                  "x": 340,
+                  "y": 440
+                },
+                "size": {
+                  "width": 520,
+                  "height": 640
+                }
+              }
+            },
+            {
+              "id": "private-subnet-b",
+              "type": "aws.subnet",
+              "label": "Private subnet B",
+              "placement": ["orders-vpc"],
+              "properties": {
+                "availabilityZone": "eu-west-1b"
+              },
+              "meta": {
+                "position": {
+                  "x": 900,
+                  "y": 440
+                },
+                "size": {
+                  "width": 520,
+                  "height": 640
+                }
+              }
+            },
+            {
+              "id": "app-servers",
+              "type": "aws.autoscaling-group",
+              "label": "App servers",
+              "roles": ["app-tier"],
+              "placement": ["private-subnet-a", "private-subnet-b"],
+              "meta": {
+                "position": {
+                  "x": 500,
+                  "y": 540
+                },
+                "size": {
+                  "width": 760,
+                  "height": 150
+                }
+              }
+            },
+            {
+              "id": "orders-db",
+              "type": "aws.rds",
+              "label": "Orders DB",
+              "roles": ["database"],
+              "placement": ["private-subnet-a", "private-subnet-b"],
+              "meta": {
+                "position": {
+                  "x": 500,
+                  "y": 840
+                },
+                "size": {
+                  "width": 760,
+                  "height": 150
+                }
+              }
+            },
+            {
+              "id": "public-subnet-a",
+              "type": "aws.subnet",
+              "label": "Public subnet A",
+              "placement": ["orders-vpc"],
+              "properties": {
+                "availabilityZone": "eu-west-1a"
+              },
+              "meta": {
+                "position": {
+                  "x": 340,
+                  "y": 100
+                },
+                "size": {
+                  "width": 520,
+                  "height": 300
+                }
+              }
+            },
+            {
+              "id": "public-subnet-b",
+              "type": "aws.subnet",
+              "label": "Public subnet B",
+              "placement": ["orders-vpc"],
+              "properties": {
+                "availabilityZone": "eu-west-1b"
+              },
+              "meta": {
+                "position": {
+                  "x": 900,
+                  "y": 100
+                },
+                "size": {
+                  "width": 520,
+                  "height": 300
+                }
+              }
+            },
+            {
+              "id": "internet-gateway",
+              "type": "aws.internet-gateway",
+              "label": "Internet gateway",
+              "properties": {
+                "attachedTo": ["orders-vpc"]
+              },
+              "meta": {
+                "position": {
+                  "x": 210,
+                  "y": 220
+                }
+              }
+            },
+            {
+              "id": "public-subnets-route-table",
+              "type": "aws.route-table",
+              "label": "Public subnets route table",
+              "properties": {
+                "routes": [
+                  {
+                    "destination": "internet",
+                    "gateway": "internet-gateway"
+                  }
+                ],
+                "associations": ["public-subnet-a", "public-subnet-b"]
+              }
+            },
+            {
+              "id": "orders-lb",
+              "type": "aws.alb",
+              "label": "Orders LB",
+              "placement": ["public-subnet-a", "public-subnet-b"],
+              "properties": {
+                "targets": [
+                  {
+                    "path": "/*",
+                    "target": "app-servers"
+                  }
+                ]
+              },
+              "meta": {
+                "position": {
+                  "x": 500,
+                  "y": 190
+                },
+                "size": {
+                  "width": 760,
+                  "height": 150
+                }
+              }
+            },
+            {
+              "id": "orders-lb-security-group",
+              "type": "aws.security-group",
+              "label": "Orders LB security group",
+              "properties": {
+                "attachedTo": ["orders-lb"],
+                "rules": [
+                  {
+                    "direction": "inbound",
+                    "peer": "internet",
+                    "ports": ["https"]
+                  },
+                  {
+                    "direction": "outbound",
+                    "peer": "any"
+                  }
+                ]
+              }
+            },
+            {
+              "id": "app-servers-security-group",
+              "type": "aws.security-group",
+              "label": "App servers security group",
+              "properties": {
+                "attachedTo": ["app-servers"],
+                "rules": [
+                  {
+                    "direction": "inbound",
+                    "peer": "orders-lb-security-group",
+                    "ports": ["http"]
+                  },
+                  {
+                    "direction": "outbound",
+                    "peer": "any"
+                  }
+                ]
+              }
+            },
+            {
+              "id": "orders-db-security-group",
+              "type": "aws.security-group",
+              "label": "Orders DB security group",
+              "properties": {
+                "attachedTo": ["orders-db"],
+                "rules": [
+                  {
+                    "direction": "inbound",
+                    "peer": "app-servers-security-group",
+                    "ports": ["postgresql"]
+                  },
+                  {
+                    "direction": "outbound",
+                    "peer": "any"
+                  }
+                ]
+              }
+            }
+          ],
+          "intents": [
+            {
+              "id": "visitors-to-orders-lb",
+              "from": "visitors",
+              "to": "orders-lb",
+              "action": "invoke",
+              "port": "https"
+            },
+            {
+              "id": "orders-lb-to-app-servers",
+              "from": "orders-lb",
+              "to": "app-servers",
+              "action": "invoke",
+              "port": "http"
+            },
+            {
+              "id": "app-servers-to-orders-db",
+              "from": "app-servers",
+              "to": "orders-db",
+              "action": "read",
+              "port": "postgresql"
+            }
+          ]
+        }
+      },
+      {
+        "title": "Both private subnets are in the same availability zone",
+        "explanation": "Two subnets are not two zones: both private subnets are in eu-west-1a, so the application servers and the database fail together with that zone. Put the second subnet in another zone.",
+        "solution": {
+          "schemaVersion": 1,
+          "packs": ["core", "aws"],
+          "components": [
+            {
+              "id": "visitors",
+              "type": "core.internet",
+              "label": "Visitors",
+              "meta": {
+                "position": {
+                  "x": 0,
+                  "y": 330
+                }
+              }
+            },
+            {
+              "id": "orders-vpc",
+              "type": "aws.vpc",
+              "label": "Orders VPC",
+              "meta": {
+                "position": {
+                  "x": 300,
+                  "y": 40
+                },
+                "size": {
+                  "width": 1160,
+                  "height": 1080
+                }
+              }
+            },
+            {
+              "id": "private-subnet-a",
+              "type": "aws.subnet",
+              "label": "Private subnet A",
+              "placement": ["orders-vpc"],
+              "properties": {
+                "availabilityZone": "eu-west-1a"
+              },
+              "meta": {
+                "position": {
+                  "x": 340,
+                  "y": 440
+                },
+                "size": {
+                  "width": 520,
+                  "height": 640
+                }
+              }
+            },
+            {
+              "id": "private-subnet-b",
+              "type": "aws.subnet",
+              "label": "Private subnet B",
+              "placement": ["orders-vpc"],
+              "properties": {
+                "availabilityZone": "eu-west-1a"
+              },
+              "meta": {
+                "position": {
+                  "x": 900,
+                  "y": 440
+                },
+                "size": {
+                  "width": 520,
+                  "height": 640
+                }
+              }
+            },
+            {
+              "id": "app-servers",
+              "type": "aws.autoscaling-group",
+              "label": "App servers",
+              "roles": ["app-tier"],
+              "placement": ["private-subnet-a", "private-subnet-b"],
+              "meta": {
+                "position": {
+                  "x": 500,
+                  "y": 540
+                },
+                "size": {
+                  "width": 760,
+                  "height": 150
+                }
+              }
+            },
+            {
+              "id": "orders-db",
+              "type": "aws.rds",
+              "label": "Orders DB",
+              "roles": ["database"],
+              "placement": ["private-subnet-a", "private-subnet-b"],
+              "properties": {
+                "multiAz": true
+              },
+              "meta": {
+                "position": {
+                  "x": 500,
+                  "y": 840
+                },
+                "size": {
+                  "width": 760,
+                  "height": 150
+                }
+              }
+            },
+            {
+              "id": "public-subnet-a",
+              "type": "aws.subnet",
+              "label": "Public subnet A",
+              "placement": ["orders-vpc"],
+              "properties": {
+                "availabilityZone": "eu-west-1a"
+              },
+              "meta": {
+                "position": {
+                  "x": 340,
+                  "y": 100
+                },
+                "size": {
+                  "width": 520,
+                  "height": 300
+                }
+              }
+            },
+            {
+              "id": "public-subnet-b",
+              "type": "aws.subnet",
+              "label": "Public subnet B",
+              "placement": ["orders-vpc"],
+              "properties": {
+                "availabilityZone": "eu-west-1b"
+              },
+              "meta": {
+                "position": {
+                  "x": 900,
+                  "y": 100
+                },
+                "size": {
+                  "width": 520,
+                  "height": 300
+                }
+              }
+            },
+            {
+              "id": "internet-gateway",
+              "type": "aws.internet-gateway",
+              "label": "Internet gateway",
+              "properties": {
+                "attachedTo": ["orders-vpc"]
+              },
+              "meta": {
+                "position": {
+                  "x": 210,
+                  "y": 220
+                }
+              }
+            },
+            {
+              "id": "public-subnets-route-table",
+              "type": "aws.route-table",
+              "label": "Public subnets route table",
+              "properties": {
+                "routes": [
+                  {
+                    "destination": "internet",
+                    "gateway": "internet-gateway"
+                  }
+                ],
+                "associations": ["public-subnet-a", "public-subnet-b"]
+              }
+            },
+            {
+              "id": "orders-lb",
+              "type": "aws.alb",
+              "label": "Orders LB",
+              "placement": ["public-subnet-a", "public-subnet-b"],
+              "properties": {
+                "targets": [
+                  {
+                    "path": "/*",
+                    "target": "app-servers"
+                  }
+                ]
+              },
+              "meta": {
+                "position": {
+                  "x": 500,
+                  "y": 190
+                },
+                "size": {
+                  "width": 760,
+                  "height": 150
+                }
+              }
+            },
+            {
+              "id": "orders-lb-security-group",
+              "type": "aws.security-group",
+              "label": "Orders LB security group",
+              "properties": {
+                "attachedTo": ["orders-lb"],
+                "rules": [
+                  {
+                    "direction": "inbound",
+                    "peer": "internet",
+                    "ports": ["https"]
+                  },
+                  {
+                    "direction": "outbound",
+                    "peer": "any"
+                  }
+                ]
+              }
+            },
+            {
+              "id": "app-servers-security-group",
+              "type": "aws.security-group",
+              "label": "App servers security group",
+              "properties": {
+                "attachedTo": ["app-servers"],
+                "rules": [
+                  {
+                    "direction": "inbound",
+                    "peer": "orders-lb-security-group",
+                    "ports": ["http"]
+                  },
+                  {
+                    "direction": "outbound",
+                    "peer": "any"
+                  }
+                ]
+              }
+            },
+            {
+              "id": "orders-db-security-group",
+              "type": "aws.security-group",
+              "label": "Orders DB security group",
+              "properties": {
+                "attachedTo": ["orders-db"],
+                "rules": [
+                  {
+                    "direction": "inbound",
+                    "peer": "app-servers-security-group",
+                    "ports": ["postgresql"]
+                  },
+                  {
+                    "direction": "outbound",
+                    "peer": "any"
+                  }
+                ]
+              }
+            }
+          ],
+          "intents": [
+            {
+              "id": "visitors-to-orders-lb",
+              "from": "visitors",
+              "to": "orders-lb",
+              "action": "invoke",
+              "port": "https"
+            },
+            {
+              "id": "orders-lb-to-app-servers",
+              "from": "orders-lb",
+              "to": "app-servers",
+              "action": "invoke",
+              "port": "http"
+            },
+            {
+              "id": "app-servers-to-orders-db",
+              "from": "app-servers",
+              "to": "orders-db",
+              "action": "read",
+              "port": "postgresql"
+            }
+          ]
+        }
+      },
+      {
+        "title": "The application servers run in one subnet",
+        "explanation": "The Auto Scaling group runs its instances only in the subnets it is placed in. In one subnet they are all in one zone; stretch the group over a subnet in the second zone.",
+        "solution": {
+          "schemaVersion": 1,
+          "packs": ["core", "aws"],
+          "components": [
+            {
+              "id": "visitors",
+              "type": "core.internet",
+              "label": "Visitors",
+              "meta": {
+                "position": {
+                  "x": 0,
+                  "y": 330
+                }
+              }
+            },
+            {
+              "id": "orders-vpc",
+              "type": "aws.vpc",
+              "label": "Orders VPC",
+              "meta": {
+                "position": {
+                  "x": 300,
+                  "y": 40
+                },
+                "size": {
+                  "width": 1160,
+                  "height": 1080
+                }
+              }
+            },
+            {
+              "id": "private-subnet-a",
+              "type": "aws.subnet",
+              "label": "Private subnet A",
+              "placement": ["orders-vpc"],
+              "properties": {
+                "availabilityZone": "eu-west-1a"
+              },
+              "meta": {
+                "position": {
+                  "x": 340,
+                  "y": 440
+                },
+                "size": {
+                  "width": 520,
+                  "height": 640
+                }
+              }
+            },
+            {
+              "id": "private-subnet-b",
+              "type": "aws.subnet",
+              "label": "Private subnet B",
+              "placement": ["orders-vpc"],
+              "properties": {
+                "availabilityZone": "eu-west-1b"
+              },
+              "meta": {
+                "position": {
+                  "x": 900,
+                  "y": 440
+                },
+                "size": {
+                  "width": 520,
+                  "height": 640
+                }
+              }
+            },
+            {
+              "id": "app-servers",
+              "type": "aws.autoscaling-group",
+              "label": "App servers",
+              "roles": ["app-tier"],
+              "placement": ["private-subnet-a"],
+              "meta": {
+                "position": {
+                  "x": 500,
+                  "y": 540
+                }
+              }
+            },
+            {
+              "id": "orders-db",
+              "type": "aws.rds",
+              "label": "Orders DB",
+              "roles": ["database"],
+              "placement": ["private-subnet-a", "private-subnet-b"],
+              "properties": {
+                "multiAz": true
+              },
+              "meta": {
+                "position": {
+                  "x": 500,
+                  "y": 840
+                },
+                "size": {
+                  "width": 760,
+                  "height": 150
+                }
+              }
+            },
+            {
+              "id": "public-subnet-a",
+              "type": "aws.subnet",
+              "label": "Public subnet A",
+              "placement": ["orders-vpc"],
+              "properties": {
+                "availabilityZone": "eu-west-1a"
+              },
+              "meta": {
+                "position": {
+                  "x": 340,
+                  "y": 100
+                },
+                "size": {
+                  "width": 520,
+                  "height": 300
+                }
+              }
+            },
+            {
+              "id": "public-subnet-b",
+              "type": "aws.subnet",
+              "label": "Public subnet B",
+              "placement": ["orders-vpc"],
+              "properties": {
+                "availabilityZone": "eu-west-1b"
+              },
+              "meta": {
+                "position": {
+                  "x": 900,
+                  "y": 100
+                },
+                "size": {
+                  "width": 520,
+                  "height": 300
+                }
+              }
+            },
+            {
+              "id": "internet-gateway",
+              "type": "aws.internet-gateway",
+              "label": "Internet gateway",
+              "properties": {
+                "attachedTo": ["orders-vpc"]
+              },
+              "meta": {
+                "position": {
+                  "x": 210,
+                  "y": 220
+                }
+              }
+            },
+            {
+              "id": "public-subnets-route-table",
+              "type": "aws.route-table",
+              "label": "Public subnets route table",
+              "properties": {
+                "routes": [
+                  {
+                    "destination": "internet",
+                    "gateway": "internet-gateway"
+                  }
+                ],
+                "associations": ["public-subnet-a", "public-subnet-b"]
+              }
+            },
+            {
+              "id": "orders-lb",
+              "type": "aws.alb",
+              "label": "Orders LB",
+              "placement": ["public-subnet-a", "public-subnet-b"],
+              "properties": {
+                "targets": [
+                  {
+                    "path": "/*",
+                    "target": "app-servers"
+                  }
+                ]
+              },
+              "meta": {
+                "position": {
+                  "x": 500,
+                  "y": 190
+                },
+                "size": {
+                  "width": 760,
+                  "height": 150
+                }
+              }
+            },
+            {
+              "id": "orders-lb-security-group",
+              "type": "aws.security-group",
+              "label": "Orders LB security group",
+              "properties": {
+                "attachedTo": ["orders-lb"],
+                "rules": [
+                  {
+                    "direction": "inbound",
+                    "peer": "internet",
+                    "ports": ["https"]
+                  },
+                  {
+                    "direction": "outbound",
+                    "peer": "any"
+                  }
+                ]
+              }
+            },
+            {
+              "id": "app-servers-security-group",
+              "type": "aws.security-group",
+              "label": "App servers security group",
+              "properties": {
+                "attachedTo": ["app-servers"],
+                "rules": [
+                  {
+                    "direction": "inbound",
+                    "peer": "orders-lb-security-group",
+                    "ports": ["http"]
+                  },
+                  {
+                    "direction": "outbound",
+                    "peer": "any"
+                  }
+                ]
+              }
+            },
+            {
+              "id": "orders-db-security-group",
+              "type": "aws.security-group",
+              "label": "Orders DB security group",
+              "properties": {
+                "attachedTo": ["orders-db"],
+                "rules": [
+                  {
+                    "direction": "inbound",
+                    "peer": "app-servers-security-group",
+                    "ports": ["postgresql"]
+                  },
+                  {
+                    "direction": "outbound",
+                    "peer": "any"
+                  }
+                ]
+              }
+            }
+          ],
+          "intents": [
+            {
+              "id": "visitors-to-orders-lb",
+              "from": "visitors",
+              "to": "orders-lb",
+              "action": "invoke",
+              "port": "https"
+            },
+            {
+              "id": "orders-lb-to-app-servers",
+              "from": "orders-lb",
+              "to": "app-servers",
+              "action": "invoke",
+              "port": "http"
+            },
+            {
+              "id": "app-servers-to-orders-db",
+              "from": "app-servers",
+              "to": "orders-db",
+              "action": "read",
+              "port": "postgresql"
+            }
+          ]
+        }
+      },
+      {
+        "title": "The second public subnet has no route to the internet",
+        "explanation": "The route table is associated only with the first public subnet. The second one uses the VPC's main route table, which has only local routes, so the load balancer's node in the second zone cannot be reached from the internet. Every subnet the load balancer runs in needs the internet route.",
+        "solution": {
+          "schemaVersion": 1,
+          "packs": ["core", "aws"],
+          "components": [
+            {
+              "id": "visitors",
+              "type": "core.internet",
+              "label": "Visitors",
+              "meta": {
+                "position": {
+                  "x": 0,
+                  "y": 330
+                }
+              }
+            },
+            {
+              "id": "orders-vpc",
+              "type": "aws.vpc",
+              "label": "Orders VPC",
+              "meta": {
+                "position": {
+                  "x": 300,
+                  "y": 40
+                },
+                "size": {
+                  "width": 1160,
+                  "height": 1080
+                }
+              }
+            },
+            {
+              "id": "private-subnet-a",
+              "type": "aws.subnet",
+              "label": "Private subnet A",
+              "placement": ["orders-vpc"],
+              "properties": {
+                "availabilityZone": "eu-west-1a"
+              },
+              "meta": {
+                "position": {
+                  "x": 340,
+                  "y": 440
+                },
+                "size": {
+                  "width": 520,
+                  "height": 640
+                }
+              }
+            },
+            {
+              "id": "private-subnet-b",
+              "type": "aws.subnet",
+              "label": "Private subnet B",
+              "placement": ["orders-vpc"],
+              "properties": {
+                "availabilityZone": "eu-west-1b"
+              },
+              "meta": {
+                "position": {
+                  "x": 900,
+                  "y": 440
+                },
+                "size": {
+                  "width": 520,
+                  "height": 640
+                }
+              }
+            },
+            {
+              "id": "app-servers",
+              "type": "aws.autoscaling-group",
+              "label": "App servers",
+              "roles": ["app-tier"],
+              "placement": ["private-subnet-a", "private-subnet-b"],
+              "meta": {
+                "position": {
+                  "x": 500,
+                  "y": 540
+                },
+                "size": {
+                  "width": 760,
+                  "height": 150
+                }
+              }
+            },
+            {
+              "id": "orders-db",
+              "type": "aws.rds",
+              "label": "Orders DB",
+              "roles": ["database"],
+              "placement": ["private-subnet-a", "private-subnet-b"],
+              "properties": {
+                "multiAz": true
+              },
+              "meta": {
+                "position": {
+                  "x": 500,
+                  "y": 840
+                },
+                "size": {
+                  "width": 760,
+                  "height": 150
+                }
+              }
+            },
+            {
+              "id": "public-subnet-a",
+              "type": "aws.subnet",
+              "label": "Public subnet A",
+              "placement": ["orders-vpc"],
+              "properties": {
+                "availabilityZone": "eu-west-1a"
+              },
+              "meta": {
+                "position": {
+                  "x": 340,
+                  "y": 100
+                },
+                "size": {
+                  "width": 520,
+                  "height": 300
+                }
+              }
+            },
+            {
+              "id": "public-subnet-b",
+              "type": "aws.subnet",
+              "label": "Public subnet B",
+              "placement": ["orders-vpc"],
+              "properties": {
+                "availabilityZone": "eu-west-1b"
+              },
+              "meta": {
+                "position": {
+                  "x": 900,
+                  "y": 100
+                },
+                "size": {
+                  "width": 520,
+                  "height": 300
+                }
+              }
+            },
+            {
+              "id": "internet-gateway",
+              "type": "aws.internet-gateway",
+              "label": "Internet gateway",
+              "properties": {
+                "attachedTo": ["orders-vpc"]
+              },
+              "meta": {
+                "position": {
+                  "x": 210,
+                  "y": 220
+                }
+              }
+            },
+            {
+              "id": "public-subnets-route-table",
+              "type": "aws.route-table",
+              "label": "Public subnets route table",
+              "properties": {
+                "routes": [
+                  {
+                    "destination": "internet",
+                    "gateway": "internet-gateway"
+                  }
+                ],
+                "associations": ["public-subnet-a"]
+              }
+            },
+            {
+              "id": "orders-lb",
+              "type": "aws.alb",
+              "label": "Orders LB",
+              "placement": ["public-subnet-a", "public-subnet-b"],
+              "properties": {
+                "targets": [
+                  {
+                    "path": "/*",
+                    "target": "app-servers"
+                  }
+                ]
+              },
+              "meta": {
+                "position": {
+                  "x": 500,
+                  "y": 190
+                },
+                "size": {
+                  "width": 760,
+                  "height": 150
+                }
+              }
+            },
+            {
+              "id": "orders-lb-security-group",
+              "type": "aws.security-group",
+              "label": "Orders LB security group",
+              "properties": {
+                "attachedTo": ["orders-lb"],
+                "rules": [
+                  {
+                    "direction": "inbound",
+                    "peer": "internet",
+                    "ports": ["https"]
+                  },
+                  {
+                    "direction": "outbound",
+                    "peer": "any"
+                  }
+                ]
+              }
+            },
+            {
+              "id": "app-servers-security-group",
+              "type": "aws.security-group",
+              "label": "App servers security group",
+              "properties": {
+                "attachedTo": ["app-servers"],
+                "rules": [
+                  {
+                    "direction": "inbound",
+                    "peer": "orders-lb-security-group",
+                    "ports": ["http"]
+                  },
+                  {
+                    "direction": "outbound",
+                    "peer": "any"
+                  }
+                ]
+              }
+            },
+            {
+              "id": "orders-db-security-group",
+              "type": "aws.security-group",
+              "label": "Orders DB security group",
+              "properties": {
+                "attachedTo": ["orders-db"],
+                "rules": [
+                  {
+                    "direction": "inbound",
+                    "peer": "app-servers-security-group",
+                    "ports": ["postgresql"]
+                  },
+                  {
+                    "direction": "outbound",
+                    "peer": "any"
+                  }
+                ]
+              }
+            }
+          ],
+          "intents": [
+            {
+              "id": "visitors-to-orders-lb",
+              "from": "visitors",
+              "to": "orders-lb",
+              "action": "invoke",
+              "port": "https"
+            },
+            {
+              "id": "orders-lb-to-app-servers",
+              "from": "orders-lb",
+              "to": "app-servers",
+              "action": "invoke",
+              "port": "http"
+            },
+            {
+              "id": "app-servers-to-orders-db",
+              "from": "app-servers",
+              "to": "orders-db",
+              "action": "read",
+              "port": "postgresql"
+            }
+          ]
+        }
+      }
+    ]
+  }
+}
