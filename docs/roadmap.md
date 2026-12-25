@@ -1,6 +1,6 @@
 # Roadmap
 
-> **Status:** 2026-12-25 · **Current iteration: 6 (High availability), implemented, in review**
+> **Status:** 2026-12-25 · **Current iteration: 7 (Private subnets that reach out), approved**
 
 Only the current iteration is a commitment. Later iterations are proposals: their scope is confirmed with the product owner before each one starts. Decisions and open questions are in [design.md](design.md).
 
@@ -12,7 +12,8 @@ Only the current iteration is a commitment. Later iterations are proposals: thei
 | 3 | Diagram style after DomainMap | 0.3.0 | Done (released 2026-12-24) |
 | 4 | Guided solution walkthrough | 0.4.0 | Done (released 2026-12-24) |
 | 5 | Networks in the editor | 0.5.0 | Done (released 2026-12-24) |
-| 6 | High availability | 0.6.0 | Implemented, in review |
+| 6 | High availability | 0.6.0 | Done (released 2026-12-25) |
+| 7 | Private subnets that reach out | 0.7.0 | Approved 2026-12-25 |
 
 On 2026-12-24 the product owner approved iterations 2 to 5 together ("all of them can go"). The order is the developer AI's: the smallest and most independent first; the diagram style before the walkthrough and the networks, because both draw diagrams and network zones can reuse DomainMap's regions. Each iteration that changes the UI starts with designs for the product owner to choose from (design.md §8).
 
@@ -87,7 +88,7 @@ VPCs, subnets, route tables, gateways and security groups on the canvas: placing
 
 Out of scope: C4 to C6 (C5 waits for [#66](https://github.com/apostx/solution-validator/issues/66)), IP address ranges, automatic layout.
 
-## Iteration 6 — High availability (approved 2026-12-24)
+## Iteration 6 — High availability (done, 0.6.0)
 
 The product owner approved it on 2026-12-24 as the next step after the networks. It teaches spreading a tier over availability zones, which SolutionValidator 0.22.0 already decides (the `redundancy` trait and the subnets' `availabilityZone`). Designs first.
 
@@ -96,6 +97,17 @@ The product owner approved it on 2026-12-24 as the next step after the networks.
 3. **C4, "Highly available web tier"** ([challenges.md](challenges.md#c4-highly-available-web-tier)), verified against SolutionValidator 0.22.0, with nine fixtures and a walkthrough of three steps and four typical mistakes. Done.
 
 Out of scope: C5 (waits for [#66](https://github.com/apostx/solution-validator/issues/66)) and C6, regions and cross-region copies, IP address ranges, automatic layout.
+
+Release (every iteration): its `feat` commits produce the next minor version; merge the release pull request when the iteration is complete.
+
+## Iteration 7 — Private subnets that reach out (approved 2026-12-25)
+
+The product owner approved it on 2026-12-25 (option A of three: the others were a challenge on protecting data with encryption, backups and deletion protection, and the upgrade alone). SolutionValidator 0.23.1 to 0.24.0 fixed the three issues that limited C3 and blocked C5 ([#64](https://github.com/apostx/solution-validator/issues/64), [#65](https://github.com/apostx/solution-validator/issues/65), [#66](https://github.com/apostx/solution-validator/issues/66)).
+
+1. **Upgrade to SolutionValidator 0.26.0**, in its own pull request. The VPC's default security group is modeled, so C3 and C4 need security groups: a design without them fails, and the walkthroughs say so. C3 and C4 get the servers' and the database's endpoint setting back, because a public database with an open security group now fails `not-reachable`.
+2. **C5, "Private servers that download updates"** ([challenges.md](challenges.md#c5-private-servers-that-download-updates)): a NAT gateway in a public subnet and a route from the private subnet to it, verified against 0.26.0, with fixtures and a walkthrough. The editor already supports NAT gateways through their traits; if the challenge needs new UI, designs come first.
+
+Out of scope: C6, regions, IP address ranges, and challenges for the checks added in 0.23.0 and 0.26.0 (backups, configuration controls).
 
 Release (every iteration): its `feat` commits produce the next minor version; merge the release pull request when the iteration is complete.
 
