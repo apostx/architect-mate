@@ -17,6 +17,15 @@ export type ZoneNodeData = {
   routes: string | undefined;
   /** Filters attached to the zone, such as network ACLs. */
   filters: readonly Chip[];
+  /** The zone's failure domain (availability zone) and the values the player may choose. */
+  failureDomain:
+    | {
+        readonly label: string;
+        readonly value: string | undefined;
+        readonly choices: readonly string[];
+        onChange(value: string): void;
+      }
+    | undefined;
   /** A card dragged over the canvas would be placed here. */
   dropTarget: boolean;
   isNew: boolean;
@@ -44,6 +53,9 @@ export function ZoneNode({ data, selected }: NodeProps<ZoneNodeType>) {
           <span className="zone-node-label">{data.label}</span>
         </span>
         {data.isNew && <span className="component-node-new zone-new">New</span>}
+        {data.failureDomain && (
+          <FailureDomainChip {...data.failureDomain} readOnly={data.readOnly} />
+        )}
         {data.routes !== undefined && (
           <span className="zone-chip" title="Routes">
             <Icon name="route" size={12} strokeWidth={2.2} />
@@ -59,5 +71,44 @@ export function ZoneNode({ data, selected }: NodeProps<ZoneNodeType>) {
       </div>
       {data.dropTarget && <span className="zone-drop-hint">Drop to place it in {data.label}</span>}
     </div>
+  );
+}
+
+/** The availability zone in the frame's header, a select while the design can be edited. */
+function FailureDomainChip({
+  label,
+  value,
+  choices,
+  onChange,
+  readOnly,
+}: NonNullable<ZoneNodeData["failureDomain"]> & { readOnly: boolean }) {
+  if (readOnly || choices.length === 0) {
+    return value === undefined ? null : (
+      <span className="zone-chip domain-chip" title={label}>
+        <Icon name="domain" size={12} strokeWidth={2.2} />
+        {value}
+      </span>
+    );
+  }
+  return (
+    <label className="zone-chip domain-chip domain-select nodrag" title={label}>
+      <Icon name="domain" size={12} strokeWidth={2.2} />
+      <select
+        aria-label={label}
+        value={value ?? ""}
+        onChange={(event) => onChange(event.target.value)}
+      >
+        {value === undefined && (
+          <option value="" disabled>
+            {label}: not set
+          </option>
+        )}
+        {choices.map((choice) => (
+          <option key={choice} value={choice}>
+            {choice}
+          </option>
+        ))}
+      </select>
+    </label>
   );
 }

@@ -52,25 +52,54 @@ export function zoneSize(component: Component): Size {
   return isSize(size) ? { width: size.width, height: size.height } : ZONE_SIZE;
 }
 
+/**
+ * A card's width, when the player stretched it (design.md §21): `meta.size.width`. Its height
+ * follows its content.
+ */
+export function cardWidth(component: Component): number | undefined {
+  const size = component.meta?.size;
+  return isSize(size) ? size.width : undefined;
+}
+
+/** The narrowest a card can be made. */
+export const MIN_CARD_WIDTH = 180;
+
 export function resizeZone(
   solution: Solution,
   id: string,
   size: Size,
   position?: Position,
+  min: Size = MIN_ZONE,
 ): Solution {
   return updateComponent(solution, id, (component) => ({
     ...component,
     meta: {
       ...component.meta,
       size: {
-        width: Math.round(Math.max(size.width, MIN_ZONE.width)),
-        height: Math.round(Math.max(size.height, MIN_ZONE.height)),
+        width: Math.round(Math.max(size.width, min.width)),
+        height: Math.round(Math.max(size.height, min.height)),
       },
       ...(position && isPosition(position)
         ? { position: { x: Math.round(position.x), y: Math.round(position.y) } }
         : {}),
     },
   }));
+}
+
+/** Resizes a zone or stretches a card, each with its own smallest size. */
+export function resizeComponent(
+  solution: Solution,
+  registry: Registry,
+  id: string,
+  size: Size,
+  position?: Position,
+): Solution {
+  const component = solution.components.find((candidate) => candidate.id === id);
+  if (!component) return solution;
+  const presentation = presentationOf(registry, component.type);
+  if (presentation === "zone") return resizeZone(solution, id, size, position);
+  if (presentation !== "card") return solution;
+  return resizeZone(solution, id, size, position, { width: MIN_CARD_WIDTH, height: 1 });
 }
 
 /** The ids in an array property that a trait parameter is bound to. */
@@ -131,9 +160,15 @@ export function gatewayZones(registry: Registry, component: Component): string[]
  */
 export function membersOf(solution: Solution, registry: Registry, zone: string): string[] {
   const inside = (id: string) => zoneChain(solution, registry, id).includes(zone);
+  const byId = new Map(solution.components.map((component) => [component.id, component]));
   return solution.components
     .filter((component) => {
       if (component.id === zone || !isDrawn(registry, component.type)) return false;
+      if (presentationOf(registry, component.type) === "card") {
+        // A card stretched over several zones moves only with a zone that holds all of them.
+        const zones = (component.placement ?? []).filter((id) => isZone(registry, byId.get(id)));
+        return zones.length > 0 && zones.every((id) => id === zone || inside(id));
+      }
       if (inside(component.id)) return true;
       return gatewayZones(registry, component).some((id) => id === zone || inside(id));
     })
@@ -210,6 +245,55 @@ export function zoneFor(
   return attaches ? around.at(-1) : around[0];
 }
 
+/** How much of a card's middle line a zone must hold to place the card in it too. */
+const SPAN_MIN = 48;
+
+/**
+ * Where a drawn component belongs, from its frame, with every zone a card is stretched over
+ * (design.md §21): the innermost zones that hold a part of the card's horizontal middle line,
+ * left to right. A zone counts when it holds the card's center, or at least `SPAN_MIN` pixels of
+ * the line; a zone that holds another one found is left out. Zones and gateways belong in one
+ * zone, as `zoneFor` decides.
+ */
+export function zonesFor(
+  solution: Solution,
+  registry: Registry,
+  boxOf: (id: string) => Box | undefined,
+  id: string,
+): string[] {
+  const component = solution.components.find((candidate) => candidate.id === id);
+  const box = boxOf(id);
+  if (!component || !box) return [];
+  if (presentationOf(registry, component.type) !== "card") {
+    const zone = zoneFor(solution, registry, boxOf, id);
+    return zone === undefined ? [] : [zone];
+  }
+  const center = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+  const right = box.x + box.width;
+  const found = solution.components
+    .filter((candidate) => isZone(registry, candidate) && candidate.id !== id)
+    .flatMap((candidate) => {
+      const zone = boxOf(candidate.id);
+      if (!zone || center.y < zone.y || center.y > zone.y + zone.height) return [];
+      const held = Math.min(right, zone.x + zone.width) - Math.max(box.x, zone.x);
+      return contains(zone, center) || held >= SPAN_MIN ? [{ id: candidate.id, box: zone }] : [];
+    });
+  const holdsAnother = (outer: Box) =>
+    found.some(
+      (inner) =>
+        inner.box !== outer &&
+        area(inner.box) < area(outer) &&
+        contains(outer, {
+          x: inner.box.x + inner.box.width / 2,
+          y: inner.box.y + inner.box.height / 2,
+        }),
+    );
+  return found
+    .filter((entry) => !holdsAnother(entry.box))
+    .sort((a, b) => a.box.x - b.box.x || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0))
+    .map((entry) => entry.id);
+}
+
 /** `current` with `first` in front, or without its first entry when `first` is undefined. */
 function withFirst(current: readonly string[], first: string | undefined): string[] {
   const rest = current.slice(1).filter((id) => id !== first);
@@ -281,14 +365,103 @@ export function syncPlacement(
   for (const component of solution.components) {
     if (locked.has(component.id) || !isDrawn(registry, component.type)) continue;
     if (registry.getType(component.type)?.category === "external") continue;
-    const zone = zoneFor(solution, registry, boxOf, component.id);
-    // Outside every frame, a component is in no zone at all, not only out of its first one.
-    next =
-      zone === undefined
-        ? unplace(next, registry, component.id)
-        : placeComponent(next, registry, component.id, zone);
+    next = placeFromDrawing(
+      next,
+      registry,
+      component.id,
+      zonesFor(solution, registry, boxOf, component.id),
+    );
   }
   return next;
+}
+
+/**
+ * Places a drawn component in the zones `zonesFor` found. A card's placement becomes exactly
+ * those zones; a zone or a gateway keeps any further entries. Outside every frame, a component
+ * is in no zone at all, not only out of its first one.
+ */
+export function placeFromDrawing(
+  solution: Solution,
+  registry: Registry,
+  id: string,
+  zones: readonly string[],
+): Solution {
+  const component = solution.components.find((candidate) => candidate.id === id);
+  if (!component) return solution;
+  if (zones.length === 0) return unplace(solution, registry, id);
+  if (presentationOf(registry, component.type) !== "card") {
+    return placeComponent(solution, registry, id, zones[0]);
+  }
+  if (same(component.placement ?? [], zones)) return solution;
+  return updateComponent(solution, id, (old) => ({ ...old, placement: [...zones] }));
+}
+
+// Failure domains (design.md §21)
+
+/** The property a zone type names its failure domain with, such as a subnet's availability zone. */
+export function failureDomainProperty(registry: Registry, type: string): string | undefined {
+  const domain = registry.getType(type)?.traits.zone?.failureDomain;
+  // A fixed failure domain (a string) is the type's own and cannot be chosen.
+  return typeof domain === "object" ? domain.property : undefined;
+}
+
+/** A zone's failure domain, when it is set. */
+export function failureDomainOf(registry: Registry, component: Component): string | undefined {
+  const property = failureDomainProperty(registry, component.type);
+  const value = property === undefined ? undefined : component.properties?.[property];
+  return typeof value === "string" && value.length > 0 ? value : undefined;
+}
+
+/** The failure domains the challenge offers for a zone type, and a zone's own value. */
+export function failureDomainChoices(
+  registry: Registry,
+  palette: readonly PaletteEntry[],
+  component: Component,
+): string[] {
+  if (failureDomainProperty(registry, component.type) === undefined) return [];
+  const offered = palette.find((entry) => entry.type === component.type)?.failureDomains ?? [];
+  const own = failureDomainOf(registry, component);
+  return own === undefined || offered.includes(own) ? [...offered] : [...offered, own];
+}
+
+export function setFailureDomain(
+  solution: Solution,
+  registry: Registry,
+  id: string,
+  value: string,
+): Solution {
+  const component = solution.components.find((candidate) => candidate.id === id);
+  const property = component ? failureDomainProperty(registry, component.type) : undefined;
+  return property ? setProperty(solution, id, property, value) : solution;
+}
+
+/**
+ * Gives a new zone the failure domain the challenge offers that the fewest zones of its type in
+ * the same network use, the first one on a tie: new subnets take the next zone (a, b, c, then a
+ * again). So that a design is never undecidable only because a new zone has no failure domain.
+ */
+export function assignFailureDomain(
+  solution: Solution,
+  registry: Registry,
+  palette: readonly PaletteEntry[],
+  id: string,
+): Solution {
+  const component = solution.components.find((candidate) => candidate.id === id);
+  if (!component || failureDomainOf(registry, component) !== undefined) return solution;
+  const offered = palette.find((entry) => entry.type === component.type)?.failureDomains ?? [];
+  if (offered.length === 0) return solution;
+  const network = (zoneId: string) => zoneChain(solution, registry, zoneId).at(-1);
+  const counts = new Map(offered.map((domain) => [domain, 0]));
+  for (const other of solution.components) {
+    if (other.id === id || other.type !== component.type) continue;
+    if (network(other.id) !== network(id)) continue;
+    const domain = failureDomainOf(registry, other);
+    if (domain !== undefined && counts.has(domain))
+      counts.set(domain, (counts.get(domain) ?? 0) + 1);
+  }
+  const fewest = Math.min(...counts.values());
+  const choice = offered.find((domain) => counts.get(domain) === fewest) ?? offered[0];
+  return choice === undefined ? solution : setFailureDomain(solution, registry, id, choice);
 }
 
 /** The size of a new zone dropped inside another zone. */
@@ -342,22 +515,48 @@ export function fitZones(
   for (const { component } of zones) {
     const box = current(component.id);
     if (!box) continue;
+    // A card stretched over several zones is held by them together: each holds it from top to
+    // bottom, and only the leftmost and the rightmost hold its sides.
     const inside = solution.components
       .filter(
         (member) =>
-          member.placement?.[0] === component.id &&
           isDrawn(registry, member.type) &&
-          connectsProperty(registry, member.type) === undefined,
+          connectsProperty(registry, member.type) === undefined &&
+          (presentationOf(registry, member.type) === "card"
+            ? (member.placement ?? []).includes(component.id)
+            : member.placement?.[0] === component.id),
       )
-      .map((member) => current(member.id))
-      .filter((member): member is Box => member !== undefined);
+      .flatMap((member) => {
+        const memberBox = current(member.id);
+        if (!memberBox) return [];
+        const zones = (member.placement ?? [])
+          .map((id) => ({ id, box: current(id) }))
+          .filter((entry): entry is { id: string; box: Box } => entry.box !== undefined);
+        if (presentationOf(registry, member.type) !== "card" || zones.length < 2) {
+          return [{ box: memberBox, left: true, right: true }];
+        }
+        const xs = zones.map((entry) => entry.box.x);
+        return [
+          {
+            box: memberBox,
+            left: box.x === Math.min(...xs),
+            right: box.x === Math.max(...xs),
+          },
+        ];
+      });
     if (inside.length === 0) continue;
-    const left = Math.min(box.x, ...inside.map((b) => b.x - ZONE_PADDING));
-    const top = Math.min(box.y, ...inside.map((b) => b.y - ZONE_TITLE));
-    const right = Math.max(box.x + box.width, ...inside.map((b) => b.x + b.width + ZONE_PADDING));
+    const left = Math.min(
+      box.x,
+      ...inside.filter((m) => m.left).map((m) => m.box.x - ZONE_PADDING),
+    );
+    const top = Math.min(box.y, ...inside.map((m) => m.box.y - ZONE_TITLE));
+    const right = Math.max(
+      box.x + box.width,
+      ...inside.filter((m) => m.right).map((m) => m.box.x + m.box.width + ZONE_PADDING),
+    );
     const bottom = Math.max(
       box.y + box.height,
-      ...inside.map((b) => b.y + b.height + ZONE_PADDING),
+      ...inside.map((m) => m.box.y + m.box.height + ZONE_PADDING),
     );
     const grown = { x: left, y: top, width: right - left, height: bottom - top };
     if (
@@ -391,7 +590,7 @@ export function defaultBoxes(
         ? zoneSize(component)
         : presentation === "gateway"
           ? GATEWAY_SIZE
-          : CARD_SIZE;
+          : { ...CARD_SIZE, width: cardWidth(component) ?? CARD_SIZE.width };
     return { x: at.x, y: at.y, ...size };
   };
 }

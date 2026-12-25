@@ -1,4 +1,5 @@
-import { Handle, type Node, type NodeProps, Position } from "@xyflow/react";
+import { Handle, type Node, type NodeProps, NodeResizeControl, Position } from "@xyflow/react";
+import { MIN_CARD_WIDTH } from "../game/network";
 import { Icon, iconFor } from "./icons";
 import type { Chip } from "./ZoneNode";
 
@@ -18,6 +19,10 @@ export type ComponentNodeData = {
   isNew: boolean;
   /** Traffic filters attached to it, such as security groups. */
   filters: readonly Chip[];
+  /** Where it runs when it is placed in several zones, such as "2 subnets · eu-west-1a, eu-west-1b". */
+  spread: string | undefined;
+  /** It can be stretched over neighbouring frames. */
+  resizable: boolean;
 };
 
 export type ComponentNodeType = Node<ComponentNodeData, "component">;
@@ -32,6 +37,19 @@ export function ComponentNode({ data, selected }: NodeProps<ComponentNodeType>) 
   if (data.isNew) classes.push("is-new");
   return (
     <div className={classes.join(" ")}>
+      {data.resizable &&
+        selected &&
+        (["left", "right"] as const).map((side) => (
+          <NodeResizeControl
+            key={side}
+            position={side}
+            resizeDirection="horizontal"
+            minWidth={MIN_CARD_WIDTH}
+            className="card-resize nodrag"
+          >
+            <span className="card-resize-grip" title="Stretch over neighbouring frames" />
+          </NodeResizeControl>
+        ))}
       <Handle type="target" position={Position.Left} />
       <span className="component-node-strip" aria-hidden="true" />
       {data.isNew && <span className="component-node-new">New</span>}
@@ -56,6 +74,12 @@ export function ComponentNode({ data, selected }: NodeProps<ComponentNodeType>) 
         {data.typeLabel}
         {data.categoryLabel && ` · ${data.categoryLabel}`}
       </span>
+      {data.spread !== undefined && (
+        <span className="spread-badge" title="Runs in each of these zones">
+          <Icon name="stretch" size={11} strokeWidth={2.4} />
+          {data.spread}
+        </span>
+      )}
       {data.roles.length > 0 && (
         <span className="component-node-roles">
           {data.roles.map((role) => (

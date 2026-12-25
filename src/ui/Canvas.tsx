@@ -16,7 +16,11 @@ import { componentLabel, type MessageContext, roleLabel } from "../game/messages
 import {
   type Box,
   CARD_SIZE,
+  cardWidth,
   effectiveRouter,
+  failureDomainChoices,
+  failureDomainOf,
+  failureDomainProperty,
   filtersOf,
   fitZones,
   GATEWAY_SIZE,
@@ -25,23 +29,25 @@ import {
   membersOf,
   paletteTypeWith,
   presentationOf,
-  resizeZone,
+  resizeComponent,
   routesOf,
   type Size,
+  setFailureDomain,
   syncPlacement,
   zoneAtPoint,
   zoneChain,
-  zoneFor,
   zoneForNew,
   zoneSize,
+  zonesFor,
 } from "../game/network";
 import { moveComponent, positionOf } from "../game/solution";
 import { ComponentNode, type ComponentNodeType } from "./ComponentNode";
 import { ConnectionEdge, type ConnectionEdgeType } from "./ConnectionEdge";
 import { GatewayNode, type GatewayNodeType } from "./GatewayNode";
+import { usesZones } from "./NetworkSections";
 import { RegionNode, type RegionNodeType } from "./RegionNode";
 import { regionKind, regionLabel, regionsOf } from "./regions";
-import { type Chip, ZoneNode, type ZoneNodeType } from "./ZoneNode";
+import { type Chip, ZoneNode, type ZoneNodeData, type ZoneNodeType } from "./ZoneNode";
 
 export type Selection = { kind: "component" | "connection"; id: string } | null;
 
@@ -73,6 +79,8 @@ const MINIMAP_COLORS: Record<string, string> = {
   network: "#7a5cc7",
 };
 const edgeTypes = { connection: ConnectionEdge };
+
+const NONE: ReadonlySet<string> = new Set();
 
 interface CanvasProps {
   challenge: Challenge;
@@ -121,12 +129,14 @@ export function Canvas({
   const [dragging, setDragging] = useState<Record<string, Position>>({});
   const [resizing, setResizing] = useState<Record<string, Size>>({});
   const [measured, setMeasured] = useState<Record<string, Size>>({});
-  const [dropTarget, setDropTarget] = useState<string | undefined>(undefined);
+  const [dropTargets, setDropTargets] = useState<ReadonlySet<string>>(NONE);
   const draggingRef = useRef(dragging);
   draggingRef.current = dragging;
   const resizingRef = useRef(resizing);
   resizingRef.current = resizing;
   const pointer = useRef({ x: 0, y: 0 });
+  // Cards can be stretched over frames only where there are frames.
+  const zonesInUse = usesZones(challenge, registry, solution);
 
   /** Where a drawn component is on the canvas, in a solution, with the sizes given. */
   const boxIn = useCallback(
@@ -137,11 +147,16 @@ export function Canvas({
         if (!component || !isDrawn(registry, component.type)) return undefined;
         const position = overrides[id] ?? positionOf(component);
         const presentation = presentationOf(registry, component.type);
-        const size =
-          presentation === "zone"
-            ? (sizes[id] ?? zoneSize(component))
-            : (measured[id] ?? (presentation === "gateway" ? GATEWAY_SIZE : CARD_SIZE));
-        return { ...position, ...size };
+        if (presentation === "zone") return { ...position, ...(sizes[id] ?? zoneSize(component)) };
+        const fallback = presentation === "gateway" ? GATEWAY_SIZE : CARD_SIZE;
+        const height = measured[id]?.height ?? fallback.height;
+        // A stretched card's width is its own; while it is being stretched, the new one counts.
+        const width =
+          sizes[id]?.width ??
+          (presentation === "card" ? cardWidth(component) : undefined) ??
+          measured[id]?.width ??
+          fallback.width;
+        return { ...position, width, height };
       };
     },
     [registry, measured],
@@ -176,6 +191,38 @@ export function Canvas({
     };
     const isNew = (id: string) => highlighted?.has(id) ?? false;
     const selected = (id: string) => selection?.kind === "component" && selection.id === id;
+    const byId = new Map(solution.components.map((component) => [component.id, component]));
+    /** A zone's availability zone, which the player chooses in its header (design.md §21). */
+    const domainOf = (component: Component): ZoneNodeData["failureDomain"] => {
+      const property = failureDomainProperty(registry, component.type);
+      if (property === undefined) return undefined;
+      const choices = failureDomainChoices(registry, challenge.palette, component);
+      const value = failureDomainOf(registry, component);
+      if (choices.length === 0 && value === undefined) return undefined;
+      return {
+        label: registry.getType(component.type)?.properties[property]?.title ?? property,
+        value,
+        choices,
+        onChange: (next) => onChange(setFailureDomain(solution, registry, component.id, next)),
+      };
+    };
+    /** Where a card stretched over several zones runs, such as "2 subnets · eu-west-1a, eu-west-1b". */
+    const spreadOf = (component: Component): string | undefined => {
+      const zones = (component.placement ?? [])
+        .map((id) => byId.get(id))
+        .filter(
+          (zone): zone is Component =>
+            zone !== undefined && presentationOf(registry, zone.type) === "zone",
+        );
+      if (zones.length < 2) return undefined;
+      const types = new Set(zones.map((zone) => zone.type));
+      const typeLabel =
+        types.size === 1 ? registry.getType(zones[0]?.type ?? "")?.label : undefined;
+      const count = `${zones.length} ${typeLabel ? `${typeLabel.toLowerCase()}s` : "zones"}`;
+      const domains = zones.map((zone) => failureDomainOf(registry, zone));
+      if (domains.some((domain) => domain === undefined)) return count;
+      return `${count} · ${[...new Set(domains)].join(", ")}`;
+    };
 
     const zones: ZoneNodeType[] = [];
     const gateways: GatewayNodeType[] = [];
@@ -208,7 +255,8 @@ export function Canvas({
             depth,
             routes: routesText(component.id),
             filters: chips(component.id),
-            dropTarget: dropTarget === component.id,
+            failureDomain: domainOf(component),
+            dropTarget: dropTargets.has(component.id),
             isNew: isNew(component.id),
             readOnly,
           },
@@ -240,11 +288,21 @@ export function Canvas({
         });
       } else {
         const kind = regionKind(registry, component.type);
+        const placeable = type?.category !== "external" && !locked.has(component.id);
         cards.push({
           id: component.id,
           type: "component",
           position,
-          ...(measured[component.id] ? { measured: measured[component.id] } : {}),
+          // Cards have a width of their own, so that they can be stretched over frames.
+          width: box.width,
+          ...(measured[component.id]
+            ? {
+                measured: {
+                  width: box.width,
+                  height: measured[component.id]?.height ?? box.height,
+                },
+              }
+            : {}),
           zIndex: 1,
           selected: selected(component.id),
           deletable: !readOnly && !locked.has(component.id),
@@ -261,6 +319,8 @@ export function Canvas({
             locked: locked.has(component.id),
             isNew: isNew(component.id),
             filters: chips(component.id),
+            spread: spreadOf(component),
+            resizable: !readOnly && placeable && zonesInUse,
           },
         });
       }
@@ -310,8 +370,10 @@ export function Canvas({
     locked,
     readOnly,
     highlighted,
-    dropTarget,
+    dropTargets,
     boxIn,
+    onChange,
+    zonesInUse,
   ]);
 
   const edges = useMemo<ConnectionEdgeType[]>(
@@ -354,21 +416,26 @@ export function Canvas({
     return component !== undefined && presentationOf(registry, component.type) === "zone";
   }
 
-  /** The zone the dragged component's center is over, for the drop highlight. */
-  function zoneUnder(id: string, overrides: Record<string, Position>): string | undefined {
-    const boxOf = boxIn(solution, overrides, resizingRef.current);
+  /** The zones the dragged or stretched component would be placed in, for the drop highlight. */
+  function zonesUnder(
+    id: string,
+    overrides: Record<string, Position>,
+    sizes: Record<string, Size>,
+  ): ReadonlySet<string> {
+    const boxOf = boxIn(solution, overrides, sizes);
     const box = boxOf(id);
-    if (!box) return undefined;
+    if (!box) return NONE;
     const component = byId.get(id);
-    if (registry.getType(component?.type ?? "")?.category === "external") return undefined;
+    if (registry.getType(component?.type ?? "")?.category === "external") return NONE;
     const excluded = new Set([id, ...(isZone(component) ? membersOf(solution, registry, id) : [])]);
     excluded.delete(id);
     const rest = {
       ...solution,
       components: solution.components.filter((c) => !excluded.has(c.id)),
     };
-    // The same rule as on release: a zone only goes into larger ones, a gateway onto a network.
-    return zoneFor(rest, registry, boxOf, id);
+    // The same rule as on release: a zone only goes into larger ones, a gateway onto a network,
+    // and a card into every frame it is stretched over.
+    return new Set(zonesFor(rest, registry, boxOf, id));
   }
 
   function onNodesChange(changes: NodeChange<CanvasNode>[]) {
@@ -377,6 +444,7 @@ export function Canvas({
     const sizes = { ...resizingRef.current };
     let settled = false;
     let dragged: string | undefined;
+    let stretched: string | undefined;
     for (const change of changes) {
       // Regions are drawn from the components; their own changes carry nothing to keep.
       if (change.type !== "add" && change.id.startsWith("region:")) continue;
@@ -414,8 +482,15 @@ export function Canvas({
         const { width, height } = change.dimensions;
         if (change.resizing !== undefined) {
           sizes[change.id] = { width, height };
+          if (change.resizing) stretched = change.id;
           if (change.resizing === false) {
-            next = resizeZone(next, change.id, { width, height }, overrides[change.id]);
+            next = resizeComponent(
+              next,
+              registry,
+              change.id,
+              { width, height },
+              overrides[change.id],
+            );
             delete sizes[change.id];
             delete overrides[change.id];
             settled = true;
@@ -439,8 +514,10 @@ export function Canvas({
       setDragging(overrides);
       setResizing(sizes);
     }
-    if (dragged) setDropTarget(zoneUnder(dragged, overrides));
-    else if (settled) setDropTarget(undefined);
+    if (dragged) setDropTargets(zonesUnder(dragged, overrides, sizes));
+    else if (stretched && presentationOf(registry, byId.get(stretched)?.type ?? "") === "card") {
+      setDropTargets(zonesUnder(stretched, overrides, sizes));
+    } else if (settled) setDropTargets(NONE);
     // The drawing decides where things are: a card dropped in a subnet is placed in it.
     if (settled) {
       next = syncPlacement(next, registry, boxIn(next, overrides, sizes), locked);
@@ -463,7 +540,7 @@ export function Canvas({
   }
 
   function onDrop(event: DragEvent) {
-    setDropTarget(undefined);
+    setDropTargets(NONE);
     const type = event.dataTransfer.getData(DRAG_FORMAT);
     if (!type || readOnly) return;
     event.preventDefault();
@@ -482,7 +559,10 @@ export function Canvas({
     const point = flow.screenToFlowPosition({ x: event.clientX, y: event.clientY });
     const boxOf = boxIn(solution, draggingRef.current, resizingRef.current);
     const zone = zoneAtPoint(solution, registry, boxOf, point);
-    if (zone !== dropTarget) setDropTarget(zone);
+    const current = [...dropTargets];
+    if (current.length !== (zone ? 1 : 0) || (zone && current[0] !== zone)) {
+      setDropTargets(zone ? new Set([zone]) : NONE);
+    }
   }
 
   return (
@@ -515,7 +595,7 @@ export function Canvas({
         nodesConnectable={!readOnly}
         elementsSelectable={!readOnly}
         onDragOver={onDragOver}
-        onDragLeave={() => setDropTarget(undefined)}
+        onDragLeave={() => setDropTargets(NONE)}
         onDrop={onDrop}
         elevateEdgesOnSelect={false}
         elevateNodesOnSelect={false}
