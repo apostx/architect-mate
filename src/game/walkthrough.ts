@@ -25,6 +25,12 @@ function describeScalar(
   return String(value);
 }
 
+/** "A", "A and B", "A, B and C". */
+function listOf(items: readonly string[]): string {
+  if (items.length <= 1) return items.join("");
+  return `${items.slice(0, -1).join(", ")} and ${items.at(-1)}`;
+}
+
 /** A property value in words: "Path /orders, Target Place order". */
 function describeValue(
   context: MessageContext,
@@ -52,7 +58,8 @@ function describeValue(
 
 /**
  * The changes from `previous` to `next`, in words, from the solutions themselves: new
- * components, settings that are new or changed, and new connections.
+ * components and the zones they are placed in, settings that are new or changed, and new
+ * connections.
  */
 export function stepChanges(
   registry: Registry,
@@ -69,9 +76,17 @@ export function stepChanges(
     const type = registry.getType(component.type);
     const old = before.get(component.id);
     const label = componentLabel(context, component.id);
+    const placement = (component.placement ?? []).map((zone) => componentLabel(context, zone));
     if (!old) {
       newIds.add(component.id);
-      changes.push(`${label}, ${withArticle(type?.label ?? component.type)}`);
+      const where = placement.length > 0 ? `, in ${listOf(placement)}` : "";
+      changes.push(`${label}, ${withArticle(type?.label ?? component.type)}${where}`);
+    } else if (JSON.stringify(old.placement ?? []) !== JSON.stringify(component.placement ?? [])) {
+      changes.push(
+        placement.length > 0
+          ? `${label} now runs in ${listOf(placement)}`
+          : `${label} is in no zone`,
+      );
     }
     for (const role of component.roles ?? []) {
       if (!old?.roles?.includes(role)) {

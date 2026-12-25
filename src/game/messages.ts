@@ -167,11 +167,16 @@ function describeValue(
   return value;
 }
 
-/** A property's title from any type of the challenge's palette, in lower case. */
+/**
+ * A property's title from any type of the challenge's palette, for use inside a sentence: its
+ * first letter in lower case, unless it starts with an abbreviation ("KMS key", "Multi-AZ").
+ */
 function propertyTitle(context: MessageContext, name: string): string {
   for (const entry of context.challenge.palette) {
     const title = context.registry.getType(entry.type)?.properties[name]?.title;
-    if (title) return title.toLowerCase();
+    if (!title) continue;
+    const words = title.split(" ");
+    return words.map((word) => (/^[A-Z][a-z]*$/.test(word) ? word.toLowerCase() : word)).join(" ");
   }
   return name;
 }
