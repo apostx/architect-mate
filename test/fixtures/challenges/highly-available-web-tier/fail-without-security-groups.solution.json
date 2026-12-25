@@ -218,13 +218,13 @@
     }
   ],
   "meta": {
-    "note": "The reference design without security groups. It passes, because SolutionValidator 0.22.0 treats a component without a security group as unfiltered (solution-validator#65).",
+    "note": "The reference design without security groups fails: the VPC's default security group lets in only its own members, so visitors cannot reach the load balancer (solution-validator#65, fixed in 0.24.0).",
     "expected": {
       "status": "evaluated",
-      "verdict": "pass",
+      "verdict": "fail",
       "requirements": {
-        "https-lb": "pass",
-        "use-app": "pass",
+        "https-lb": "fail",
+        "use-app": "fail",
         "private-app": "pass",
         "private-db": "pass",
         "ha-lb": "pass",

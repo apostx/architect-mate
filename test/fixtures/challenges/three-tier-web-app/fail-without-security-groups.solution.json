@@ -99,13 +99,13 @@
     }
   ],
   "meta": {
-    "note": "Without any security group the design passes: SolutionValidator treats components without a security group as unfiltered, while AWS would apply the VPC's default group (solution-validator#65). When that is resolved, this fixture fails.",
+    "note": "Without any security group the design fails: the VPC's default security group applies to every component without one, and it lets in only its own members, so visitors cannot reach the load balancer (solution-validator#65, fixed in 0.24.0).",
     "expected": {
       "status": "evaluated",
-      "verdict": "pass",
+      "verdict": "fail",
       "requirements": {
-        "https-lb": "pass",
-        "use-app": "pass",
+        "https-lb": "fail",
+        "use-app": "fail",
         "private-app": "pass",
         "private-db": "pass"
       }
