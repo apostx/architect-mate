@@ -197,7 +197,7 @@ The editor reads everything from the types' traits in the packs, so it has no AW
 
 **Since SolutionValidator 0.26.0** (Iteration 7), the reduced form is lifted: the three issues are fixed. The servers' and the database's endpoint setting is back in C3 and C4, security groups are needed (a component without one gets the VPC's default group, which lets in only its own members), and evidence names the default group: "Orders LB has no security group of its own, so the default one of Orders VPC applies", "No rule of the default security group of Orders VPC matches …". A card's inspector says when the default group applies to it.
 
-**Not built:** NAT gateways, network ACLs and VPC endpoints in a challenge (the editor supports them through their traits, no challenge uses them yet), IP address ranges (`level: "detailed"`), and automatic layout of what is placed. Availability zones came with §21.
+**Not built:** network ACLs and VPC endpoints in a challenge (the editor supports them through their traits, no challenge uses them yet; NAT gateways came with C5 in Iteration 7), IP address ranges (`level: "detailed"`), and automatic layout of what is placed. Availability zones came with §21.
 
 ## 21. High availability editing — Decided (2026-12-25)
 
