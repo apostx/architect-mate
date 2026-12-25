@@ -39,11 +39,11 @@
     },
     {
       "type": "aws.autoscaling-group",
-      "properties": []
+      "properties": ["endpoint"]
     },
     {
       "type": "aws.rds",
-      "properties": ["multiAz"]
+      "properties": ["endpoint", "multiAz"]
     }
   ],
   "task": {
