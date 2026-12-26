@@ -1,0 +1,120 @@
+{
+  "schemaVersion": 1,
+  "packs": ["core", "aws"],
+  "components": [
+    {
+      "id": "customers",
+      "type": "core.internet",
+      "label": "Customers",
+      "meta": {
+        "position": {
+          "x": 0,
+          "y": 160
+        }
+      }
+    },
+    {
+      "id": "orders-api",
+      "type": "aws.api-gateway",
+      "label": "Orders API",
+      "properties": {
+        "routes": [
+          {
+            "path": "/orders",
+            "target": "read-orders"
+          }
+        ],
+        "authorizer": "customer-accounts",
+        "accessLogging": true
+      },
+      "meta": {
+        "position": {
+          "x": 320,
+          "y": 160
+        }
+      }
+    },
+    {
+      "id": "read-orders",
+      "type": "aws.lambda",
+      "label": "Read orders",
+      "properties": {
+        "permissions": [
+          {
+            "resource": "orders",
+            "access": "read"
+          }
+        ]
+      },
+      "meta": {
+        "position": {
+          "x": 640,
+          "y": 160
+        }
+      }
+    },
+    {
+      "id": "orders",
+      "type": "aws.dynamodb",
+      "label": "Orders table",
+      "roles": ["order-store"],
+      "meta": {
+        "position": {
+          "x": 960,
+          "y": 160
+        }
+      }
+    },
+    {
+      "id": "customer-accounts",
+      "type": "aws.cognito-user-pool",
+      "label": "Customer accounts",
+      "meta": {
+        "position": {
+          "x": 320,
+          "y": 440
+        }
+      }
+    }
+  ],
+  "intents": [
+    {
+      "id": "customers-to-orders-api",
+      "from": "customers",
+      "to": "orders-api",
+      "action": "invoke",
+      "port": "https"
+    },
+    {
+      "id": "orders-api-to-read-orders",
+      "from": "orders-api",
+      "to": "read-orders",
+      "action": "invoke"
+    },
+    {
+      "id": "read-orders-to-orders",
+      "from": "read-orders",
+      "to": "orders",
+      "action": "read"
+    },
+    {
+      "id": "customers-to-customer-accounts",
+      "from": "customers",
+      "to": "customer-accounts",
+      "action": "invoke",
+      "port": "https"
+    }
+  ],
+  "meta": {
+    "note": "The reference with a connection from Customers to the user pool, where they sign in. The connection is not needed, but it works.",
+    "expected": {
+      "status": "evaluated",
+      "verdict": "pass",
+      "requirements": {
+        "read-orders": "pass",
+        "signed-in": "pass",
+        "log-requests": "pass"
+      }
+    }
+  }
+}

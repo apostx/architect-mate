@@ -1,0 +1,783 @@
+{
+  "formatVersion": 1,
+  "difficulty": "introductory",
+  "summary": "The online shop adds an order history that only signed-in customers may read, and every request to it is logged.",
+  "scenario": [
+    "The online shop from the serverless orders API adds an order history. Customers read their orders through the HTTPS API, and a Lambda function reads them from the orders table in DynamoDB.",
+    "Only customers who signed in with their shop account may get an answer. Every request to the API must be logged, so that the shop can see who asked for what.",
+    "How would you design it?"
+  ],
+  "analysis": {
+    "assumptions": "pack-defaults"
+  },
+  "palette": [
+    {
+      "type": "aws.api-gateway",
+      "properties": ["routes", "authorizer", "accessLogging"],
+      "references": {
+        "authorizer": ["aws.cognito-user-pool"]
+      }
+    },
+    {
+      "type": "aws.lambda",
+      "properties": ["permissions"]
+    },
+    {
+      "type": "aws.dynamodb",
+      "properties": []
+    },
+    {
+      "type": "aws.cognito-user-pool",
+      "properties": []
+    }
+  ],
+  "task": {
+    "schemaVersion": 1,
+    "id": "only-signed-in-customers-see-their-orders",
+    "title": "Only signed-in customers see their orders",
+    "packs": ["core", "aws"],
+    "provided": [
+      {
+        "id": "customers",
+        "type": "core.internet",
+        "label": "Customers",
+        "locked": true,
+        "meta": {
+          "position": {
+            "x": 0,
+            "y": 160
+          }
+        }
+      }
+    ],
+    "roles": [
+      {
+        "id": "order-store",
+        "label": "Order store",
+        "description": "The table that keeps the orders."
+      }
+    ],
+    "requirements": [
+      {
+        "id": "read-orders",
+        "type": "reachable",
+        "description": "Customers can read their orders: a chain of working connections leads from Customers through a Lambda function to the order store and ends with a read.",
+        "from": {
+          "id": "customers"
+        },
+        "to": {
+          "role": "order-store"
+        },
+        "via": [
+          {
+            "type": "aws.lambda"
+          }
+        ],
+        "action": "read"
+      },
+      {
+        "id": "signed-in",
+        "type": "authenticated",
+        "description": "Only signed-in customers get an answer: a chain of working connections leads from Customers to the order store, and every such chain passes an endpoint whose callers must sign in.",
+        "from": {
+          "id": "customers"
+        },
+        "to": {
+          "role": "order-store"
+        }
+      },
+      {
+        "id": "log-requests",
+        "type": "configured",
+        "description": "Every request is logged: each API Gateway API has access logging on.",
+        "select": {
+          "type": "aws.api-gateway"
+        },
+        "controls": ["access-logging"]
+      }
+    ]
+  },
+  "walkthrough": {
+    "problems": [
+      {
+        "text": "Customers can read their orders.",
+        "requirements": ["read-orders"],
+        "step": 1
+      },
+      {
+        "text": "Only signed-in customers get an answer.",
+        "requirements": ["signed-in"],
+        "step": 2
+      },
+      {
+        "text": "Every request to the API is logged.",
+        "requirements": ["log-requests"],
+        "step": 3
+      }
+    ],
+    "steps": [
+      {
+        "title": "Read the orders through an API",
+        "explanation": [
+          "As in the serverless orders API: a public API Gateway API routes /orders to a Lambda function, and the function reads the orders from the DynamoDB table. Mark the table as the order store.",
+          "The function's execution role needs a read permission on the table, and nothing more. Anyone on the internet can call the API so far."
+        ],
+        "concepts": ["api-route", "execution-role", "least-privilege"],
+        "solution": {
+          "schemaVersion": 1,
+          "packs": ["core", "aws"],
+          "components": [
+            {
+              "id": "customers",
+              "type": "core.internet",
+              "label": "Customers",
+              "meta": {
+                "position": {
+                  "x": 0,
+                  "y": 160
+                }
+              }
+            },
+            {
+              "id": "orders-api",
+              "type": "aws.api-gateway",
+              "label": "Orders API",
+              "properties": {
+                "routes": [
+                  {
+                    "path": "/orders",
+                    "target": "read-orders"
+                  }
+                ]
+              },
+              "meta": {
+                "position": {
+                  "x": 320,
+                  "y": 160
+                }
+              }
+            },
+            {
+              "id": "read-orders",
+              "type": "aws.lambda",
+              "label": "Read orders",
+              "properties": {
+                "permissions": [
+                  {
+                    "resource": "orders",
+                    "access": "read"
+                  }
+                ]
+              },
+              "meta": {
+                "position": {
+                  "x": 640,
+                  "y": 160
+                }
+              }
+            },
+            {
+              "id": "orders",
+              "type": "aws.dynamodb",
+              "label": "Orders table",
+              "roles": ["order-store"],
+              "meta": {
+                "position": {
+                  "x": 960,
+                  "y": 160
+                }
+              }
+            }
+          ],
+          "intents": [
+            {
+              "id": "customers-to-orders-api",
+              "from": "customers",
+              "to": "orders-api",
+              "action": "invoke",
+              "port": "https"
+            },
+            {
+              "id": "orders-api-to-read-orders",
+              "from": "orders-api",
+              "to": "read-orders",
+              "action": "invoke"
+            },
+            {
+              "id": "read-orders-to-orders",
+              "from": "read-orders",
+              "to": "orders",
+              "action": "read"
+            }
+          ]
+        }
+      },
+      {
+        "title": "Let only signed-in customers in",
+        "explanation": [
+          "Add a Cognito user pool for the customers' shop accounts, and choose it as the API's authorizer. A customer signs in with the user pool and gets a token; the API then refuses every request without a valid token, before the function runs.",
+          "The diagram needs no connection from Customers to the user pool: SolutionValidator checks the sign-in where the requests enter, at the API."
+        ],
+        "concepts": ["user-pool", "authorizer"],
+        "solution": {
+          "schemaVersion": 1,
+          "packs": ["core", "aws"],
+          "components": [
+            {
+              "id": "customers",
+              "type": "core.internet",
+              "label": "Customers",
+              "meta": {
+                "position": {
+                  "x": 0,
+                  "y": 160
+                }
+              }
+            },
+            {
+              "id": "orders-api",
+              "type": "aws.api-gateway",
+              "label": "Orders API",
+              "properties": {
+                "routes": [
+                  {
+                    "path": "/orders",
+                    "target": "read-orders"
+                  }
+                ],
+                "authorizer": "customer-accounts"
+              },
+              "meta": {
+                "position": {
+                  "x": 320,
+                  "y": 160
+                }
+              }
+            },
+            {
+              "id": "read-orders",
+              "type": "aws.lambda",
+              "label": "Read orders",
+              "properties": {
+                "permissions": [
+                  {
+                    "resource": "orders",
+                    "access": "read"
+                  }
+                ]
+              },
+              "meta": {
+                "position": {
+                  "x": 640,
+                  "y": 160
+                }
+              }
+            },
+            {
+              "id": "orders",
+              "type": "aws.dynamodb",
+              "label": "Orders table",
+              "roles": ["order-store"],
+              "meta": {
+                "position": {
+                  "x": 960,
+                  "y": 160
+                }
+              }
+            },
+            {
+              "id": "customer-accounts",
+              "type": "aws.cognito-user-pool",
+              "label": "Customer accounts",
+              "meta": {
+                "position": {
+                  "x": 320,
+                  "y": 440
+                }
+              }
+            }
+          ],
+          "intents": [
+            {
+              "id": "customers-to-orders-api",
+              "from": "customers",
+              "to": "orders-api",
+              "action": "invoke",
+              "port": "https"
+            },
+            {
+              "id": "orders-api-to-read-orders",
+              "from": "orders-api",
+              "to": "read-orders",
+              "action": "invoke"
+            },
+            {
+              "id": "read-orders-to-orders",
+              "from": "read-orders",
+              "to": "orders",
+              "action": "read"
+            }
+          ]
+        }
+      },
+      {
+        "title": "Log every request",
+        "explanation": [
+          "Turn on access logging for the API. Every request is then written to CloudWatch Logs, with who called which path and what the answer was.",
+          "If the shop adds another API later, it needs its own authorizer and its own access logs."
+        ],
+        "concepts": ["access-logging"],
+        "solution": {
+          "schemaVersion": 1,
+          "packs": ["core", "aws"],
+          "components": [
+            {
+              "id": "customers",
+              "type": "core.internet",
+              "label": "Customers",
+              "meta": {
+                "position": {
+                  "x": 0,
+                  "y": 160
+                }
+              }
+            },
+            {
+              "id": "orders-api",
+              "type": "aws.api-gateway",
+              "label": "Orders API",
+              "properties": {
+                "routes": [
+                  {
+                    "path": "/orders",
+                    "target": "read-orders"
+                  }
+                ],
+                "authorizer": "customer-accounts",
+                "accessLogging": true
+              },
+              "meta": {
+                "position": {
+                  "x": 320,
+                  "y": 160
+                }
+              }
+            },
+            {
+              "id": "read-orders",
+              "type": "aws.lambda",
+              "label": "Read orders",
+              "properties": {
+                "permissions": [
+                  {
+                    "resource": "orders",
+                    "access": "read"
+                  }
+                ]
+              },
+              "meta": {
+                "position": {
+                  "x": 640,
+                  "y": 160
+                }
+              }
+            },
+            {
+              "id": "orders",
+              "type": "aws.dynamodb",
+              "label": "Orders table",
+              "roles": ["order-store"],
+              "meta": {
+                "position": {
+                  "x": 960,
+                  "y": 160
+                }
+              }
+            },
+            {
+              "id": "customer-accounts",
+              "type": "aws.cognito-user-pool",
+              "label": "Customer accounts",
+              "meta": {
+                "position": {
+                  "x": 320,
+                  "y": 440
+                }
+              }
+            }
+          ],
+          "intents": [
+            {
+              "id": "customers-to-orders-api",
+              "from": "customers",
+              "to": "orders-api",
+              "action": "invoke",
+              "port": "https"
+            },
+            {
+              "id": "orders-api-to-read-orders",
+              "from": "orders-api",
+              "to": "read-orders",
+              "action": "invoke"
+            },
+            {
+              "id": "read-orders-to-orders",
+              "from": "read-orders",
+              "to": "orders",
+              "action": "read"
+            }
+          ]
+        }
+      }
+    ],
+    "mistakes": [
+      {
+        "title": "The API does not ask callers to sign in",
+        "explanation": "The user pool is on the canvas, but the API does not use it, so anyone can read the orders. A user pool protects nothing by itself: choose it as the API's authorizer.",
+        "solution": {
+          "schemaVersion": 1,
+          "packs": ["core", "aws"],
+          "components": [
+            {
+              "id": "customers",
+              "type": "core.internet",
+              "label": "Customers",
+              "meta": {
+                "position": {
+                  "x": 0,
+                  "y": 160
+                }
+              }
+            },
+            {
+              "id": "orders-api",
+              "type": "aws.api-gateway",
+              "label": "Orders API",
+              "properties": {
+                "routes": [
+                  {
+                    "path": "/orders",
+                    "target": "read-orders"
+                  }
+                ],
+                "accessLogging": true
+              },
+              "meta": {
+                "position": {
+                  "x": 320,
+                  "y": 160
+                }
+              }
+            },
+            {
+              "id": "read-orders",
+              "type": "aws.lambda",
+              "label": "Read orders",
+              "properties": {
+                "permissions": [
+                  {
+                    "resource": "orders",
+                    "access": "read"
+                  }
+                ]
+              },
+              "meta": {
+                "position": {
+                  "x": 640,
+                  "y": 160
+                }
+              }
+            },
+            {
+              "id": "orders",
+              "type": "aws.dynamodb",
+              "label": "Orders table",
+              "roles": ["order-store"],
+              "meta": {
+                "position": {
+                  "x": 960,
+                  "y": 160
+                }
+              }
+            },
+            {
+              "id": "customer-accounts",
+              "type": "aws.cognito-user-pool",
+              "label": "Customer accounts",
+              "meta": {
+                "position": {
+                  "x": 320,
+                  "y": 440
+                }
+              }
+            }
+          ],
+          "intents": [
+            {
+              "id": "customers-to-orders-api",
+              "from": "customers",
+              "to": "orders-api",
+              "action": "invoke",
+              "port": "https"
+            },
+            {
+              "id": "orders-api-to-read-orders",
+              "from": "orders-api",
+              "to": "read-orders",
+              "action": "invoke"
+            },
+            {
+              "id": "read-orders-to-orders",
+              "from": "read-orders",
+              "to": "orders",
+              "action": "read"
+            }
+          ]
+        }
+      },
+      {
+        "title": "A second API lets callers in without signing in",
+        "explanation": "Orders API asks callers to sign in, but Mobile API calls the same function without an authorizer. The requirement checks every way in: each API in front of the orders needs the user pool as its authorizer.",
+        "solution": {
+          "schemaVersion": 1,
+          "packs": ["core", "aws"],
+          "components": [
+            {
+              "id": "customers",
+              "type": "core.internet",
+              "label": "Customers",
+              "meta": {
+                "position": {
+                  "x": 0,
+                  "y": 160
+                }
+              }
+            },
+            {
+              "id": "orders-api",
+              "type": "aws.api-gateway",
+              "label": "Orders API",
+              "properties": {
+                "routes": [
+                  {
+                    "path": "/orders",
+                    "target": "read-orders"
+                  }
+                ],
+                "authorizer": "customer-accounts",
+                "accessLogging": true
+              },
+              "meta": {
+                "position": {
+                  "x": 320,
+                  "y": 160
+                }
+              }
+            },
+            {
+              "id": "read-orders",
+              "type": "aws.lambda",
+              "label": "Read orders",
+              "properties": {
+                "permissions": [
+                  {
+                    "resource": "orders",
+                    "access": "read"
+                  }
+                ]
+              },
+              "meta": {
+                "position": {
+                  "x": 640,
+                  "y": 160
+                }
+              }
+            },
+            {
+              "id": "orders",
+              "type": "aws.dynamodb",
+              "label": "Orders table",
+              "roles": ["order-store"],
+              "meta": {
+                "position": {
+                  "x": 960,
+                  "y": 160
+                }
+              }
+            },
+            {
+              "id": "customer-accounts",
+              "type": "aws.cognito-user-pool",
+              "label": "Customer accounts",
+              "meta": {
+                "position": {
+                  "x": 320,
+                  "y": 440
+                }
+              }
+            },
+            {
+              "id": "mobile-api",
+              "type": "aws.api-gateway",
+              "label": "Mobile API",
+              "properties": {
+                "routes": [
+                  {
+                    "path": "/orders",
+                    "target": "read-orders"
+                  }
+                ],
+                "accessLogging": true
+              },
+              "meta": {
+                "position": {
+                  "x": 320,
+                  "y": -120
+                }
+              }
+            }
+          ],
+          "intents": [
+            {
+              "id": "customers-to-orders-api",
+              "from": "customers",
+              "to": "orders-api",
+              "action": "invoke",
+              "port": "https"
+            },
+            {
+              "id": "orders-api-to-read-orders",
+              "from": "orders-api",
+              "to": "read-orders",
+              "action": "invoke"
+            },
+            {
+              "id": "read-orders-to-orders",
+              "from": "read-orders",
+              "to": "orders",
+              "action": "read"
+            },
+            {
+              "id": "customers-to-mobile-api",
+              "from": "customers",
+              "to": "mobile-api",
+              "action": "invoke",
+              "port": "https"
+            },
+            {
+              "id": "mobile-api-to-read-orders",
+              "from": "mobile-api",
+              "to": "read-orders",
+              "action": "invoke"
+            }
+          ]
+        }
+      },
+      {
+        "title": "The function may only write to the table",
+        "explanation": "The function reads the orders, but its execution role allows only writes, so the read fails. With no working way to the orders, the sign-in requirement cannot pass either. Give the function the access it uses: read.",
+        "solution": {
+          "schemaVersion": 1,
+          "packs": ["core", "aws"],
+          "components": [
+            {
+              "id": "customers",
+              "type": "core.internet",
+              "label": "Customers",
+              "meta": {
+                "position": {
+                  "x": 0,
+                  "y": 160
+                }
+              }
+            },
+            {
+              "id": "orders-api",
+              "type": "aws.api-gateway",
+              "label": "Orders API",
+              "properties": {
+                "routes": [
+                  {
+                    "path": "/orders",
+                    "target": "read-orders"
+                  }
+                ],
+                "authorizer": "customer-accounts",
+                "accessLogging": true
+              },
+              "meta": {
+                "position": {
+                  "x": 320,
+                  "y": 160
+                }
+              }
+            },
+            {
+              "id": "read-orders",
+              "type": "aws.lambda",
+              "label": "Read orders",
+              "properties": {
+                "permissions": [
+                  {
+                    "resource": "orders",
+                    "access": "write"
+                  }
+                ]
+              },
+              "meta": {
+                "position": {
+                  "x": 640,
+                  "y": 160
+                }
+              }
+            },
+            {
+              "id": "orders",
+              "type": "aws.dynamodb",
+              "label": "Orders table",
+              "roles": ["order-store"],
+              "meta": {
+                "position": {
+                  "x": 960,
+                  "y": 160
+                }
+              }
+            },
+            {
+              "id": "customer-accounts",
+              "type": "aws.cognito-user-pool",
+              "label": "Customer accounts",
+              "meta": {
+                "position": {
+                  "x": 320,
+                  "y": 440
+                }
+              }
+            }
+          ],
+          "intents": [
+            {
+              "id": "customers-to-orders-api",
+              "from": "customers",
+              "to": "orders-api",
+              "action": "invoke",
+              "port": "https"
+            },
+            {
+              "id": "orders-api-to-read-orders",
+              "from": "orders-api",
+              "to": "read-orders",
+              "action": "invoke"
+            },
+            {
+              "id": "read-orders-to-orders",
+              "from": "read-orders",
+              "to": "orders",
+              "action": "read"
+            }
+          ]
+        }
+      }
+    ]
+  }
+}

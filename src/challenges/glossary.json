@@ -127,6 +127,21 @@
       "id": "encryption-in-transit",
       "term": "Encryption in transit",
       "definition": "Data is encrypted while it travels over the network, with TLS. A bucket policy can refuse requests that do not use it."
+    },
+    {
+      "id": "user-pool",
+      "term": "User pool",
+      "definition": "A Cognito directory of user accounts. Users sign in with it and get a token that proves who they are, which an API can check."
+    },
+    {
+      "id": "authorizer",
+      "term": "Authorizer",
+      "definition": "What an API Gateway API checks before it forwards a request: here a Cognito user pool, whose token the caller must present. Requests without a valid token are refused before any function runs."
+    },
+    {
+      "id": "access-logging",
+      "term": "Access logging",
+      "definition": "The API writes a log entry for every request to CloudWatch Logs: who called which path, when, and what the answer was."
     }
   ]
 }
