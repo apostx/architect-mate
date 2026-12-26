@@ -1,0 +1,1451 @@
+{
+  "formatVersion": 1,
+  "difficulty": "intermediate",
+  "summary": "An audit asks the online shop to protect its orders and invoices: its own encryption key, backups, deletion protection and a private, versioned bucket. Customers must still be able to order.",
+  "scenario": [
+    "The online shop from the serverless orders API keeps its orders in a DynamoDB table, written by a Lambda function behind a public HTTPS API. The function also stores an invoice for every order in an S3 bucket.",
+    "An audit requires that the orders are encrypted with a key the company manages, can be restored to any point in time within the last 30 days, and cannot be deleted by mistake.",
+    "The invoices must keep every version, be reached only over encrypted connections, and must not be publicly accessible. Customers must still be able to place orders.",
+    "How would you design it?"
+  ],
+  "analysis": {
+    "assumptions": "pack-defaults"
+  },
+  "palette": [
+    {
+      "type": "aws.api-gateway",
+      "properties": ["routes"]
+    },
+    {
+      "type": "aws.lambda",
+      "properties": ["permissions"]
+    },
+    {
+      "type": "aws.dynamodb",
+      "properties": ["kmsKey", "pointInTimeRecovery", "deletionProtection"],
+      "references": {
+        "kmsKey": ["aws.kms-key"]
+      }
+    },
+    {
+      "type": "aws.s3",
+      "properties": ["publicAccess", "versioning", "requireTls"]
+    },
+    {
+      "type": "aws.kms-key",
+      "properties": []
+    }
+  ],
+  "task": {
+    "schemaVersion": 1,
+    "id": "protect-the-orders-data",
+    "title": "Protect the orders data",
+    "packs": ["core", "aws"],
+    "provided": [
+      {
+        "id": "customers",
+        "type": "core.internet",
+        "label": "Customers",
+        "locked": true,
+        "meta": {
+          "position": {
+            "x": 0,
+            "y": 160
+          }
+        }
+      }
+    ],
+    "roles": [
+      {
+        "id": "order-store",
+        "label": "Order store",
+        "description": "The table that keeps the orders."
+      },
+      {
+        "id": "invoice-store",
+        "label": "Invoice store",
+        "description": "The bucket that keeps the invoices."
+      }
+    ],
+    "requirements": [
+      {
+        "id": "place-orders",
+        "type": "reachable",
+        "description": "Customers can still place orders: a chain of working connections leads from Customers through a Lambda function to the order store and ends with a write.",
+        "from": {
+          "id": "customers"
+        },
+        "to": {
+          "role": "order-store"
+        },
+        "via": [
+          {
+            "type": "aws.lambda"
+          }
+        ],
+        "action": "write"
+      },
+      {
+        "id": "store-invoices",
+        "type": "reachable",
+        "description": "Every order stores an invoice: a chain of working connections leads from Customers through a Lambda function to the invoice store and ends with a write.",
+        "from": {
+          "id": "customers"
+        },
+        "to": {
+          "role": "invoice-store"
+        },
+        "via": [
+          {
+            "type": "aws.lambda"
+          }
+        ],
+        "action": "write"
+      },
+      {
+        "id": "orders-own-key",
+        "type": "encrypted",
+        "description": "The order store is encrypted with a KMS key that the company manages.",
+        "select": {
+          "role": "order-store"
+        },
+        "customerManagedKey": true
+      },
+      {
+        "id": "orders-restore",
+        "type": "recoverable",
+        "description": "The order store can be restored to any point in time within the last 30 days.",
+        "select": {
+          "role": "order-store"
+        },
+        "pointInTime": true,
+        "retentionDays": 30
+      },
+      {
+        "id": "orders-no-delete",
+        "type": "configured",
+        "description": "The order store cannot be deleted by mistake: deletion protection is on.",
+        "select": {
+          "role": "order-store"
+        },
+        "controls": ["deletion-protection"]
+      },
+      {
+        "id": "invoices-versions",
+        "type": "configured",
+        "description": "The invoice store keeps every version of an invoice: versioning is on.",
+        "select": {
+          "role": "invoice-store"
+        },
+        "controls": ["versioning"]
+      },
+      {
+        "id": "invoices-tls",
+        "type": "configured",
+        "description": "The invoice store accepts only encrypted connections (TLS).",
+        "select": {
+          "role": "invoice-store"
+        },
+        "controls": ["encryption-in-transit"]
+      },
+      {
+        "id": "invoices-private",
+        "type": "not-reachable",
+        "description": "The invoice store is not publicly accessible.",
+        "from": {
+          "id": "customers"
+        },
+        "to": {
+          "role": "invoice-store"
+        }
+      }
+    ]
+  },
+  "walkthrough": {
+    "problems": [
+      {
+        "text": "The invoices are not publicly accessible.",
+        "requirements": ["invoices-private"],
+        "step": 1
+      },
+      {
+        "text": "Customers can still place orders, and every order stores an invoice.",
+        "requirements": ["place-orders", "store-invoices"],
+        "step": 2
+      },
+      {
+        "text": "The orders are encrypted with a key the company manages.",
+        "requirements": ["orders-own-key"],
+        "step": 3
+      },
+      {
+        "text": "The orders can be restored to any point in the last 30 days, and the table cannot be deleted by mistake.",
+        "requirements": ["orders-restore", "orders-no-delete"],
+        "step": 4
+      },
+      {
+        "text": "Every version of an invoice is kept, and the bucket accepts only encrypted connections.",
+        "requirements": ["invoices-versions", "invoices-tls"],
+        "step": 5
+      }
+    ],
+    "steps": [
+      {
+        "title": "Store the orders and the invoices",
+        "explanation": [
+          "Keep the orders in a DynamoDB table and the invoices in an S3 bucket, and mark each with its role.",
+          "A new bucket blocks public access, so the invoices are already private. The rest of the audit is not met yet: both stores still use the defaults."
+        ],
+        "concepts": ["managed-service"],
+        "solution": {
+          "schemaVersion": 1,
+          "packs": ["core", "aws"],
+          "components": [
+            {
+              "id": "customers",
+              "type": "core.internet",
+              "label": "Customers",
+              "meta": {
+                "position": {
+                  "x": 0,
+                  "y": 160
+                }
+              }
+            },
+            {
+              "id": "orders",
+              "type": "aws.dynamodb",
+              "label": "Orders table",
+              "roles": ["order-store"],
+              "meta": {
+                "position": {
+                  "x": 920,
+                  "y": 40
+                }
+              }
+            },
+            {
+              "id": "invoices",
+              "type": "aws.s3",
+              "label": "Invoices bucket",
+              "roles": ["invoice-store"],
+              "meta": {
+                "position": {
+                  "x": 920,
+                  "y": 320
+                }
+              }
+            }
+          ],
+          "intents": []
+        }
+      },
+      {
+        "title": "Let customers place orders",
+        "explanation": [
+          "As in the serverless orders API: a public API Gateway API routes /orders to a Lambda function, which writes the order to the table and the invoice to the bucket.",
+          "The function's execution role needs a write permission on each store, and nothing more."
+        ],
+        "concepts": ["api-route", "execution-role", "least-privilege"],
+        "solution": {
+          "schemaVersion": 1,
+          "packs": ["core", "aws"],
+          "components": [
+            {
+              "id": "customers",
+              "type": "core.internet",
+              "label": "Customers",
+              "meta": {
+                "position": {
+                  "x": 0,
+                  "y": 160
+                }
+              }
+            },
+            {
+              "id": "orders-api",
+              "type": "aws.api-gateway",
+              "label": "Orders API",
+              "properties": {
+                "routes": [
+                  {
+                    "path": "/orders",
+                    "target": "place-order"
+                  }
+                ]
+              },
+              "meta": {
+                "position": {
+                  "x": 320,
+                  "y": 160
+                }
+              }
+            },
+            {
+              "id": "place-order",
+              "type": "aws.lambda",
+              "label": "Place order",
+              "properties": {
+                "permissions": [
+                  {
+                    "resource": "orders",
+                    "access": "write"
+                  },
+                  {
+                    "resource": "invoices",
+                    "access": "write"
+                  }
+                ]
+              },
+              "meta": {
+                "position": {
+                  "x": 640,
+                  "y": 160
+                }
+              }
+            },
+            {
+              "id": "orders",
+              "type": "aws.dynamodb",
+              "label": "Orders table",
+              "roles": ["order-store"],
+              "meta": {
+                "position": {
+                  "x": 920,
+                  "y": 40
+                }
+              }
+            },
+            {
+              "id": "invoices",
+              "type": "aws.s3",
+              "label": "Invoices bucket",
+              "roles": ["invoice-store"],
+              "meta": {
+                "position": {
+                  "x": 920,
+                  "y": 320
+                }
+              }
+            }
+          ],
+          "intents": [
+            {
+              "id": "customers-to-orders-api",
+              "from": "customers",
+              "to": "orders-api",
+              "action": "invoke",
+              "port": "https"
+            },
+            {
+              "id": "orders-api-to-place-order",
+              "from": "orders-api",
+              "to": "place-order",
+              "action": "invoke"
+            },
+            {
+              "id": "place-order-to-orders",
+              "from": "place-order",
+              "to": "orders",
+              "action": "write"
+            },
+            {
+              "id": "place-order-to-invoices",
+              "from": "place-order",
+              "to": "invoices",
+              "action": "write"
+            }
+          ]
+        }
+      },
+      {
+        "title": "Encrypt the orders with the company's own key",
+        "explanation": [
+          "Every table is encrypted at rest, by default with a key AWS manages. The audit asks for a key the company controls: add a KMS key and choose it as the table's key.",
+          "With a customer-managed key, whoever uses the data needs a grant on the key too. Give the function encrypt-decrypt on the key: it writes, so decrypt alone is not enough."
+        ],
+        "concepts": ["customer-managed-key"],
+        "solution": {
+          "schemaVersion": 1,
+          "packs": ["core", "aws"],
+          "components": [
+            {
+              "id": "customers",
+              "type": "core.internet",
+              "label": "Customers",
+              "meta": {
+                "position": {
+                  "x": 0,
+                  "y": 160
+                }
+              }
+            },
+            {
+              "id": "orders-api",
+              "type": "aws.api-gateway",
+              "label": "Orders API",
+              "properties": {
+                "routes": [
+                  {
+                    "path": "/orders",
+                    "target": "place-order"
+                  }
+                ]
+              },
+              "meta": {
+                "position": {
+                  "x": 320,
+                  "y": 160
+                }
+              }
+            },
+            {
+              "id": "place-order",
+              "type": "aws.lambda",
+              "label": "Place order",
+              "properties": {
+                "permissions": [
+                  {
+                    "resource": "orders",
+                    "access": "write"
+                  },
+                  {
+                    "resource": "invoices",
+                    "access": "write"
+                  },
+                  {
+                    "resource": "orders-key",
+                    "access": "encrypt-decrypt"
+                  }
+                ]
+              },
+              "meta": {
+                "position": {
+                  "x": 640,
+                  "y": 160
+                }
+              }
+            },
+            {
+              "id": "orders",
+              "type": "aws.dynamodb",
+              "label": "Orders table",
+              "roles": ["order-store"],
+              "properties": {
+                "kmsKey": "orders-key"
+              },
+              "meta": {
+                "position": {
+                  "x": 920,
+                  "y": 40
+                }
+              }
+            },
+            {
+              "id": "invoices",
+              "type": "aws.s3",
+              "label": "Invoices bucket",
+              "roles": ["invoice-store"],
+              "meta": {
+                "position": {
+                  "x": 920,
+                  "y": 320
+                }
+              }
+            },
+            {
+              "id": "orders-key",
+              "type": "aws.kms-key",
+              "label": "Orders key",
+              "meta": {
+                "position": {
+                  "x": 1220,
+                  "y": 40
+                }
+              }
+            }
+          ],
+          "intents": [
+            {
+              "id": "customers-to-orders-api",
+              "from": "customers",
+              "to": "orders-api",
+              "action": "invoke",
+              "port": "https"
+            },
+            {
+              "id": "orders-api-to-place-order",
+              "from": "orders-api",
+              "to": "place-order",
+              "action": "invoke"
+            },
+            {
+              "id": "place-order-to-orders",
+              "from": "place-order",
+              "to": "orders",
+              "action": "write"
+            },
+            {
+              "id": "place-order-to-invoices",
+              "from": "place-order",
+              "to": "invoices",
+              "action": "write"
+            }
+          ]
+        }
+      },
+      {
+        "title": "Make the orders recoverable",
+        "explanation": [
+          "Point-in-time recovery takes continuous backups, so the table can be restored to any second within its recovery period, 35 days by default.",
+          "Backups help after a bad write; deletion protection stops the table itself from being deleted by mistake. The audit asks for both."
+        ],
+        "concepts": ["point-in-time-recovery", "deletion-protection"],
+        "solution": {
+          "schemaVersion": 1,
+          "packs": ["core", "aws"],
+          "components": [
+            {
+              "id": "customers",
+              "type": "core.internet",
+              "label": "Customers",
+              "meta": {
+                "position": {
+                  "x": 0,
+                  "y": 160
+                }
+              }
+            },
+            {
+              "id": "orders-api",
+              "type": "aws.api-gateway",
+              "label": "Orders API",
+              "properties": {
+                "routes": [
+                  {
+                    "path": "/orders",
+                    "target": "place-order"
+                  }
+                ]
+              },
+              "meta": {
+                "position": {
+                  "x": 320,
+                  "y": 160
+                }
+              }
+            },
+            {
+              "id": "place-order",
+              "type": "aws.lambda",
+              "label": "Place order",
+              "properties": {
+                "permissions": [
+                  {
+                    "resource": "orders",
+                    "access": "write"
+                  },
+                  {
+                    "resource": "invoices",
+                    "access": "write"
+                  },
+                  {
+                    "resource": "orders-key",
+                    "access": "encrypt-decrypt"
+                  }
+                ]
+              },
+              "meta": {
+                "position": {
+                  "x": 640,
+                  "y": 160
+                }
+              }
+            },
+            {
+              "id": "orders",
+              "type": "aws.dynamodb",
+              "label": "Orders table",
+              "roles": ["order-store"],
+              "properties": {
+                "kmsKey": "orders-key",
+                "pointInTimeRecovery": true,
+                "deletionProtection": true
+              },
+              "meta": {
+                "position": {
+                  "x": 920,
+                  "y": 40
+                }
+              }
+            },
+            {
+              "id": "invoices",
+              "type": "aws.s3",
+              "label": "Invoices bucket",
+              "roles": ["invoice-store"],
+              "meta": {
+                "position": {
+                  "x": 920,
+                  "y": 320
+                }
+              }
+            },
+            {
+              "id": "orders-key",
+              "type": "aws.kms-key",
+              "label": "Orders key",
+              "meta": {
+                "position": {
+                  "x": 1220,
+                  "y": 40
+                }
+              }
+            }
+          ],
+          "intents": [
+            {
+              "id": "customers-to-orders-api",
+              "from": "customers",
+              "to": "orders-api",
+              "action": "invoke",
+              "port": "https"
+            },
+            {
+              "id": "orders-api-to-place-order",
+              "from": "orders-api",
+              "to": "place-order",
+              "action": "invoke"
+            },
+            {
+              "id": "place-order-to-orders",
+              "from": "place-order",
+              "to": "orders",
+              "action": "write"
+            },
+            {
+              "id": "place-order-to-invoices",
+              "from": "place-order",
+              "to": "invoices",
+              "action": "write"
+            }
+          ]
+        }
+      },
+      {
+        "title": "Protect the invoices",
+        "explanation": [
+          "Turn on versioning, so that an overwritten or deleted invoice keeps its earlier versions.",
+          "Turn on TLS only: the bucket policy then refuses requests that do not use an encrypted connection."
+        ],
+        "concepts": ["object-versioning", "encryption-in-transit"],
+        "solution": {
+          "schemaVersion": 1,
+          "packs": ["core", "aws"],
+          "components": [
+            {
+              "id": "customers",
+              "type": "core.internet",
+              "label": "Customers",
+              "meta": {
+                "position": {
+                  "x": 0,
+                  "y": 160
+                }
+              }
+            },
+            {
+              "id": "orders-api",
+              "type": "aws.api-gateway",
+              "label": "Orders API",
+              "properties": {
+                "routes": [
+                  {
+                    "path": "/orders",
+                    "target": "place-order"
+                  }
+                ]
+              },
+              "meta": {
+                "position": {
+                  "x": 320,
+                  "y": 160
+                }
+              }
+            },
+            {
+              "id": "place-order",
+              "type": "aws.lambda",
+              "label": "Place order",
+              "properties": {
+                "permissions": [
+                  {
+                    "resource": "orders",
+                    "access": "write"
+                  },
+                  {
+                    "resource": "invoices",
+                    "access": "write"
+                  },
+                  {
+                    "resource": "orders-key",
+                    "access": "encrypt-decrypt"
+                  }
+                ]
+              },
+              "meta": {
+                "position": {
+                  "x": 640,
+                  "y": 160
+                }
+              }
+            },
+            {
+              "id": "orders",
+              "type": "aws.dynamodb",
+              "label": "Orders table",
+              "roles": ["order-store"],
+              "properties": {
+                "kmsKey": "orders-key",
+                "pointInTimeRecovery": true,
+                "deletionProtection": true
+              },
+              "meta": {
+                "position": {
+                  "x": 920,
+                  "y": 40
+                }
+              }
+            },
+            {
+              "id": "invoices",
+              "type": "aws.s3",
+              "label": "Invoices bucket",
+              "roles": ["invoice-store"],
+              "properties": {
+                "versioning": true,
+                "requireTls": true
+              },
+              "meta": {
+                "position": {
+                  "x": 920,
+                  "y": 320
+                }
+              }
+            },
+            {
+              "id": "orders-key",
+              "type": "aws.kms-key",
+              "label": "Orders key",
+              "meta": {
+                "position": {
+                  "x": 1220,
+                  "y": 40
+                }
+              }
+            }
+          ],
+          "intents": [
+            {
+              "id": "customers-to-orders-api",
+              "from": "customers",
+              "to": "orders-api",
+              "action": "invoke",
+              "port": "https"
+            },
+            {
+              "id": "orders-api-to-place-order",
+              "from": "orders-api",
+              "to": "place-order",
+              "action": "invoke"
+            },
+            {
+              "id": "place-order-to-orders",
+              "from": "place-order",
+              "to": "orders",
+              "action": "write"
+            },
+            {
+              "id": "place-order-to-invoices",
+              "from": "place-order",
+              "to": "invoices",
+              "action": "write"
+            }
+          ]
+        }
+      }
+    ],
+    "mistakes": [
+      {
+        "title": "The function has no grant on the key",
+        "explanation": "The table is encrypted with the company's key, but the function has no permission on it, so its writes fail. With a customer-managed key, whoever reads or writes the data needs a grant on the key too.",
+        "solution": {
+          "schemaVersion": 1,
+          "packs": ["core", "aws"],
+          "components": [
+            {
+              "id": "customers",
+              "type": "core.internet",
+              "label": "Customers",
+              "meta": {
+                "position": {
+                  "x": 0,
+                  "y": 160
+                }
+              }
+            },
+            {
+              "id": "orders-api",
+              "type": "aws.api-gateway",
+              "label": "Orders API",
+              "properties": {
+                "routes": [
+                  {
+                    "path": "/orders",
+                    "target": "place-order"
+                  }
+                ]
+              },
+              "meta": {
+                "position": {
+                  "x": 320,
+                  "y": 160
+                }
+              }
+            },
+            {
+              "id": "place-order",
+              "type": "aws.lambda",
+              "label": "Place order",
+              "properties": {
+                "permissions": [
+                  {
+                    "resource": "orders",
+                    "access": "write"
+                  },
+                  {
+                    "resource": "invoices",
+                    "access": "write"
+                  }
+                ]
+              },
+              "meta": {
+                "position": {
+                  "x": 640,
+                  "y": 160
+                }
+              }
+            },
+            {
+              "id": "orders",
+              "type": "aws.dynamodb",
+              "label": "Orders table",
+              "roles": ["order-store"],
+              "properties": {
+                "kmsKey": "orders-key",
+                "pointInTimeRecovery": true,
+                "deletionProtection": true
+              },
+              "meta": {
+                "position": {
+                  "x": 920,
+                  "y": 40
+                }
+              }
+            },
+            {
+              "id": "invoices",
+              "type": "aws.s3",
+              "label": "Invoices bucket",
+              "roles": ["invoice-store"],
+              "properties": {
+                "versioning": true,
+                "requireTls": true
+              },
+              "meta": {
+                "position": {
+                  "x": 920,
+                  "y": 320
+                }
+              }
+            },
+            {
+              "id": "orders-key",
+              "type": "aws.kms-key",
+              "label": "Orders key",
+              "meta": {
+                "position": {
+                  "x": 1220,
+                  "y": 40
+                }
+              }
+            }
+          ],
+          "intents": [
+            {
+              "id": "customers-to-orders-api",
+              "from": "customers",
+              "to": "orders-api",
+              "action": "invoke",
+              "port": "https"
+            },
+            {
+              "id": "orders-api-to-place-order",
+              "from": "orders-api",
+              "to": "place-order",
+              "action": "invoke"
+            },
+            {
+              "id": "place-order-to-orders",
+              "from": "place-order",
+              "to": "orders",
+              "action": "write"
+            },
+            {
+              "id": "place-order-to-invoices",
+              "from": "place-order",
+              "to": "invoices",
+              "action": "write"
+            }
+          ]
+        }
+      },
+      {
+        "title": "The function may only decrypt with the key",
+        "explanation": "Decrypt allows reading the data. The function writes orders, which needs encrypt-decrypt on the key.",
+        "solution": {
+          "schemaVersion": 1,
+          "packs": ["core", "aws"],
+          "components": [
+            {
+              "id": "customers",
+              "type": "core.internet",
+              "label": "Customers",
+              "meta": {
+                "position": {
+                  "x": 0,
+                  "y": 160
+                }
+              }
+            },
+            {
+              "id": "orders-api",
+              "type": "aws.api-gateway",
+              "label": "Orders API",
+              "properties": {
+                "routes": [
+                  {
+                    "path": "/orders",
+                    "target": "place-order"
+                  }
+                ]
+              },
+              "meta": {
+                "position": {
+                  "x": 320,
+                  "y": 160
+                }
+              }
+            },
+            {
+              "id": "place-order",
+              "type": "aws.lambda",
+              "label": "Place order",
+              "properties": {
+                "permissions": [
+                  {
+                    "resource": "orders",
+                    "access": "write"
+                  },
+                  {
+                    "resource": "invoices",
+                    "access": "write"
+                  },
+                  {
+                    "resource": "orders-key",
+                    "access": "decrypt"
+                  }
+                ]
+              },
+              "meta": {
+                "position": {
+                  "x": 640,
+                  "y": 160
+                }
+              }
+            },
+            {
+              "id": "orders",
+              "type": "aws.dynamodb",
+              "label": "Orders table",
+              "roles": ["order-store"],
+              "properties": {
+                "kmsKey": "orders-key",
+                "pointInTimeRecovery": true,
+                "deletionProtection": true
+              },
+              "meta": {
+                "position": {
+                  "x": 920,
+                  "y": 40
+                }
+              }
+            },
+            {
+              "id": "invoices",
+              "type": "aws.s3",
+              "label": "Invoices bucket",
+              "roles": ["invoice-store"],
+              "properties": {
+                "versioning": true,
+                "requireTls": true
+              },
+              "meta": {
+                "position": {
+                  "x": 920,
+                  "y": 320
+                }
+              }
+            },
+            {
+              "id": "orders-key",
+              "type": "aws.kms-key",
+              "label": "Orders key",
+              "meta": {
+                "position": {
+                  "x": 1220,
+                  "y": 40
+                }
+              }
+            }
+          ],
+          "intents": [
+            {
+              "id": "customers-to-orders-api",
+              "from": "customers",
+              "to": "orders-api",
+              "action": "invoke",
+              "port": "https"
+            },
+            {
+              "id": "orders-api-to-place-order",
+              "from": "orders-api",
+              "to": "place-order",
+              "action": "invoke"
+            },
+            {
+              "id": "place-order-to-orders",
+              "from": "place-order",
+              "to": "orders",
+              "action": "write"
+            },
+            {
+              "id": "place-order-to-invoices",
+              "from": "place-order",
+              "to": "invoices",
+              "action": "write"
+            }
+          ]
+        }
+      },
+      {
+        "title": "The table uses the key AWS manages",
+        "explanation": "The table is encrypted, but with a key AWS manages. The audit asks for a key the company controls: choose a KMS key as the table's key.",
+        "solution": {
+          "schemaVersion": 1,
+          "packs": ["core", "aws"],
+          "components": [
+            {
+              "id": "customers",
+              "type": "core.internet",
+              "label": "Customers",
+              "meta": {
+                "position": {
+                  "x": 0,
+                  "y": 160
+                }
+              }
+            },
+            {
+              "id": "orders-api",
+              "type": "aws.api-gateway",
+              "label": "Orders API",
+              "properties": {
+                "routes": [
+                  {
+                    "path": "/orders",
+                    "target": "place-order"
+                  }
+                ]
+              },
+              "meta": {
+                "position": {
+                  "x": 320,
+                  "y": 160
+                }
+              }
+            },
+            {
+              "id": "place-order",
+              "type": "aws.lambda",
+              "label": "Place order",
+              "properties": {
+                "permissions": [
+                  {
+                    "resource": "orders",
+                    "access": "write"
+                  },
+                  {
+                    "resource": "invoices",
+                    "access": "write"
+                  }
+                ]
+              },
+              "meta": {
+                "position": {
+                  "x": 640,
+                  "y": 160
+                }
+              }
+            },
+            {
+              "id": "orders",
+              "type": "aws.dynamodb",
+              "label": "Orders table",
+              "roles": ["order-store"],
+              "properties": {
+                "pointInTimeRecovery": true,
+                "deletionProtection": true
+              },
+              "meta": {
+                "position": {
+                  "x": 920,
+                  "y": 40
+                }
+              }
+            },
+            {
+              "id": "invoices",
+              "type": "aws.s3",
+              "label": "Invoices bucket",
+              "roles": ["invoice-store"],
+              "properties": {
+                "versioning": true,
+                "requireTls": true
+              },
+              "meta": {
+                "position": {
+                  "x": 920,
+                  "y": 320
+                }
+              }
+            }
+          ],
+          "intents": [
+            {
+              "id": "customers-to-orders-api",
+              "from": "customers",
+              "to": "orders-api",
+              "action": "invoke",
+              "port": "https"
+            },
+            {
+              "id": "orders-api-to-place-order",
+              "from": "orders-api",
+              "to": "place-order",
+              "action": "invoke"
+            },
+            {
+              "id": "place-order-to-orders",
+              "from": "place-order",
+              "to": "orders",
+              "action": "write"
+            },
+            {
+              "id": "place-order-to-invoices",
+              "from": "place-order",
+              "to": "invoices",
+              "action": "write"
+            }
+          ]
+        }
+      },
+      {
+        "title": "Deletion protection, but no point-in-time recovery",
+        "explanation": "Deletion protection stops the table from being deleted, but it cannot undo a bad write or a deleted item. Only backups can: turn on point-in-time recovery too.",
+        "solution": {
+          "schemaVersion": 1,
+          "packs": ["core", "aws"],
+          "components": [
+            {
+              "id": "customers",
+              "type": "core.internet",
+              "label": "Customers",
+              "meta": {
+                "position": {
+                  "x": 0,
+                  "y": 160
+                }
+              }
+            },
+            {
+              "id": "orders-api",
+              "type": "aws.api-gateway",
+              "label": "Orders API",
+              "properties": {
+                "routes": [
+                  {
+                    "path": "/orders",
+                    "target": "place-order"
+                  }
+                ]
+              },
+              "meta": {
+                "position": {
+                  "x": 320,
+                  "y": 160
+                }
+              }
+            },
+            {
+              "id": "place-order",
+              "type": "aws.lambda",
+              "label": "Place order",
+              "properties": {
+                "permissions": [
+                  {
+                    "resource": "orders",
+                    "access": "write"
+                  },
+                  {
+                    "resource": "invoices",
+                    "access": "write"
+                  },
+                  {
+                    "resource": "orders-key",
+                    "access": "encrypt-decrypt"
+                  }
+                ]
+              },
+              "meta": {
+                "position": {
+                  "x": 640,
+                  "y": 160
+                }
+              }
+            },
+            {
+              "id": "orders",
+              "type": "aws.dynamodb",
+              "label": "Orders table",
+              "roles": ["order-store"],
+              "properties": {
+                "kmsKey": "orders-key",
+                "deletionProtection": true
+              },
+              "meta": {
+                "position": {
+                  "x": 920,
+                  "y": 40
+                }
+              }
+            },
+            {
+              "id": "invoices",
+              "type": "aws.s3",
+              "label": "Invoices bucket",
+              "roles": ["invoice-store"],
+              "properties": {
+                "versioning": true,
+                "requireTls": true
+              },
+              "meta": {
+                "position": {
+                  "x": 920,
+                  "y": 320
+                }
+              }
+            },
+            {
+              "id": "orders-key",
+              "type": "aws.kms-key",
+              "label": "Orders key",
+              "meta": {
+                "position": {
+                  "x": 1220,
+                  "y": 40
+                }
+              }
+            }
+          ],
+          "intents": [
+            {
+              "id": "customers-to-orders-api",
+              "from": "customers",
+              "to": "orders-api",
+              "action": "invoke",
+              "port": "https"
+            },
+            {
+              "id": "orders-api-to-place-order",
+              "from": "orders-api",
+              "to": "place-order",
+              "action": "invoke"
+            },
+            {
+              "id": "place-order-to-orders",
+              "from": "place-order",
+              "to": "orders",
+              "action": "write"
+            },
+            {
+              "id": "place-order-to-invoices",
+              "from": "place-order",
+              "to": "invoices",
+              "action": "write"
+            }
+          ]
+        }
+      },
+      {
+        "title": "The invoice bucket is public",
+        "explanation": "Versioning and TLS protect the invoices, but public access lets anyone on the internet read them. Leave public access off.",
+        "solution": {
+          "schemaVersion": 1,
+          "packs": ["core", "aws"],
+          "components": [
+            {
+              "id": "customers",
+              "type": "core.internet",
+              "label": "Customers",
+              "meta": {
+                "position": {
+                  "x": 0,
+                  "y": 160
+                }
+              }
+            },
+            {
+              "id": "orders-api",
+              "type": "aws.api-gateway",
+              "label": "Orders API",
+              "properties": {
+                "routes": [
+                  {
+                    "path": "/orders",
+                    "target": "place-order"
+                  }
+                ]
+              },
+              "meta": {
+                "position": {
+                  "x": 320,
+                  "y": 160
+                }
+              }
+            },
+            {
+              "id": "place-order",
+              "type": "aws.lambda",
+              "label": "Place order",
+              "properties": {
+                "permissions": [
+                  {
+                    "resource": "orders",
+                    "access": "write"
+                  },
+                  {
+                    "resource": "invoices",
+                    "access": "write"
+                  },
+                  {
+                    "resource": "orders-key",
+                    "access": "encrypt-decrypt"
+                  }
+                ]
+              },
+              "meta": {
+                "position": {
+                  "x": 640,
+                  "y": 160
+                }
+              }
+            },
+            {
+              "id": "orders",
+              "type": "aws.dynamodb",
+              "label": "Orders table",
+              "roles": ["order-store"],
+              "properties": {
+                "kmsKey": "orders-key",
+                "pointInTimeRecovery": true,
+                "deletionProtection": true
+              },
+              "meta": {
+                "position": {
+                  "x": 920,
+                  "y": 40
+                }
+              }
+            },
+            {
+              "id": "invoices",
+              "type": "aws.s3",
+              "label": "Invoices bucket",
+              "roles": ["invoice-store"],
+              "properties": {
+                "publicAccess": true,
+                "versioning": true,
+                "requireTls": true
+              },
+              "meta": {
+                "position": {
+                  "x": 920,
+                  "y": 320
+                }
+              }
+            },
+            {
+              "id": "orders-key",
+              "type": "aws.kms-key",
+              "label": "Orders key",
+              "meta": {
+                "position": {
+                  "x": 1220,
+                  "y": 40
+                }
+              }
+            }
+          ],
+          "intents": [
+            {
+              "id": "customers-to-orders-api",
+              "from": "customers",
+              "to": "orders-api",
+              "action": "invoke",
+              "port": "https"
+            },
+            {
+              "id": "orders-api-to-place-order",
+              "from": "orders-api",
+              "to": "place-order",
+              "action": "invoke"
+            },
+            {
+              "id": "place-order-to-orders",
+              "from": "place-order",
+              "to": "orders",
+              "action": "write"
+            },
+            {
+              "id": "place-order-to-invoices",
+              "from": "place-order",
+              "to": "invoices",
+              "action": "write"
+            }
+          ]
+        }
+      }
+    ]
+  }
+}
