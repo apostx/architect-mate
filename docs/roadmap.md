@@ -1,6 +1,6 @@
 # Roadmap
 
-> **Status:** 2026-12-26 · **Current iteration: 9 (Sign in), approved**
+> **Status:** 2026-12-26 · **Current iteration: 9 (Sign in), implemented, in review**
 
 Only the current iteration is a commitment. Later iterations are proposals: their scope is confirmed with the product owner before each one starts. Decisions and open questions are in [design.md](design.md).
 
@@ -15,7 +15,7 @@ Only the current iteration is a commitment. Later iterations are proposals: thei
 | 6 | High availability | 0.6.0 | Done (released 2026-12-25) |
 | 7 | Private subnets that reach out | 0.7.0 | Done (released 2026-12-25) |
 | 8 | Protect the data | 0.8.0 | Done (released 2026-12-26) |
-| 9 | Sign in | 0.9.0 | Approved 2026-12-26 |
+| 9 | Sign in | 0.9.0 | Implemented, in review |
 
 On 2026-12-24 the product owner approved iterations 2 to 5 together ("all of them can go"). The order is the developer AI's: the smallest and most independent first; the diagram style before the walkthrough and the networks, because both draw diagrams and network zones can reuse DomainMap's regions. Each iteration that changes the UI starts with designs for the product owner to choose from (design.md §8).
 
@@ -128,8 +128,8 @@ Release (every iteration): its `feat` commits produce the next minor version; me
 
 The product owner approved it on 2026-12-26 (option A of three: the others were C9, a queue for order spikes, which can promise only a path through the queue until [solution-validator#87](https://github.com/apostx/solution-validator/issues/87) is resolved, and both challenges together). SolutionValidator 0.28.0 stays; no newer version exists.
 
-1. **Designs first** for the API's authorizer ([design.md §8](design.md#8-design-validation--decided-2026-11-12-procedure-proposed)): the authorizer refers to one component, so it uses the select of [design.md §22](design.md#22-encryption-keys--decided-2026-12-26); the designs show how the canvas says which user pool signs callers in.
-2. **C8, "Only signed-in customers see their orders"** ([challenges.md](challenges.md#c8-only-signed-in-customers-see-their-orders-candidate)): an API with a Cognito user pool as its authorizer in front of a function that reads the orders table, verified against 0.28.0, with fixtures and a walkthrough.
+1. **Designs first** for the API's authorizer ([design.md §8](design.md#8-design-validation--decided-2026-11-12-procedure-proposed)): the authorizer refers to one component, so it uses the select of [design.md §22](design.md#22-encryption-keys--decided-2026-12-26); the designs show how the canvas says which user pool signs callers in. The product owner chose design A, a badge on the API card, on 2026-12-26 ([design.md §23](design.md#23-sign-in--decided-2026-12-26)). Done.
+2. **C8, "Only signed-in customers see their orders"** ([challenges.md](challenges.md#c8-only-signed-in-customers-see-their-orders)): an API with a Cognito user pool as its authorizer in front of a function that reads the orders table, verified against 0.28.0. It has nine fixtures, a walkthrough of three steps and three typical mistakes, and three glossary terms. Access logging replaced the candidate's `not-reachable` check, which could not fail. Done.
 
 Out of scope: C9 and C6 (they wait for [solution-validator#87](https://github.com/apostx/solution-validator/issues/87) and [#88](https://github.com/apostx/solution-validator/issues/88)), Lambda authorizers in the select, per-component results and `any-of` in the UI.
 
