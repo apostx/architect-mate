@@ -1,6 +1,6 @@
 # Roadmap
 
-> **Status:** 2026-12-25 · **Current iteration: 8 (Protect the data), approved**
+> **Status:** 2026-12-26 · **Current iteration: 8 (Protect the data), implemented, in review**
 
 Only the current iteration is a commitment. Later iterations are proposals: their scope is confirmed with the product owner before each one starts. Decisions and open questions are in [design.md](design.md).
 
@@ -14,7 +14,7 @@ Only the current iteration is a commitment. Later iterations are proposals: thei
 | 5 | Networks in the editor | 0.5.0 | Done (released 2026-12-24) |
 | 6 | High availability | 0.6.0 | Done (released 2026-12-25) |
 | 7 | Private subnets that reach out | 0.7.0 | Done (released 2026-12-25) |
-| 8 | Protect the data | 0.8.0 | Approved 2026-12-25 |
+| 8 | Protect the data | 0.8.0 | Implemented, in review |
 
 On 2026-12-24 the product owner approved iterations 2 to 5 together ("all of them can go"). The order is the developer AI's: the smallest and most independent first; the diagram style before the walkthrough and the networks, because both draw diagrams and network zones can reuse DomainMap's regions. Each iteration that changes the UI starts with designs for the product owner to choose from (design.md §8).
 
@@ -117,7 +117,7 @@ Release (every iteration): its `feat` commits produce the next minor version; me
 The product owner approved it on 2026-12-25 (option A of three: the others were a challenge that accepts alternative designs with `any-of`, and per-component results in the results panel; both need new UI).
 
 1. **Upgrade to SolutionValidator 0.28.0**, in its own pull request. 0.26.1 explains in the `redundant` evidence why a component is not redundant ([#79](https://github.com/apostx/solution-validator/issues/79)), so the game stops adding the availability facts' evidence; 0.27.0 returns per-component results and 0.28.0 adds `any-of`, which no challenge uses yet. Done.
-2. **C7, "Protect the orders data"** ([challenges.md](challenges.md#c7-protect-the-orders-data)): encryption with a customer-managed key (and the function's grant on it), point-in-time recovery, deletion protection, and a versioned, TLS-only, private bucket, verified against 0.28.0, with fixtures and a walkthrough. Settings are edited in the inspector; if the challenge needs new UI, designs come first.
+2. **C7, "Protect the orders data"** ([challenges.md](challenges.md#c7-protect-the-orders-data)): encryption with a customer-managed key (and the function's grant on it), point-in-time recovery, deletion protection, and a versioned, TLS-only, private bucket, verified against 0.28.0, with fixtures and a walkthrough. It needed one new control, the select for a store's KMS key: the product owner chose design B (a select and a key badge on the card) on 2026-12-26 ([design.md §22](design.md#22-encryption-keys--decided-2026-12-26)). Twelve fixtures, a walkthrough of five steps and five typical mistakes, and five glossary terms. Done.
 
 Out of scope: `any-of` and per-component results in the UI, C6, regions and cross-region copies of backups.
 

@@ -1,6 +1,6 @@
 # Challenges
 
-> **Status:** 2026-12-25 · C1 to C5 are implemented, with guided walkthroughs, and checked with SolutionValidator 0.28.0. The others are candidates.
+> **Status:** 2026-12-26 · C1 to C5 and C7 are implemented, with guided walkthroughs, and checked with SolutionValidator 0.28.0. The others are candidates.
 
 This document records the direction for challenge content ([design.md §9](design.md#9-challenge-content--decided-2026-11-12)), candidate challenges, and what SolutionValidator cannot check yet.
 
@@ -164,18 +164,31 @@ The walkthrough has two steps, because there are two requirements and every step
 
 ### C7. Protect the orders data
 
-*The online shop's serverless orders API (API Gateway, Lambda, DynamoDB) also keeps invoices in an S3 bucket. An audit requires that the orders table is encrypted with a key the company manages, can be restored to any point in the last 30 days and cannot be deleted by mistake, and that the invoices bucket keeps every version of a file, accepts only encrypted connections and is not publicly accessible. Customers must still be able to place orders.*
+**Implemented in Iteration 8** ([`src/challenges/protect-the-orders-data.json`](../src/challenges/protect-the-orders-data.json)), verified against SolutionValidator 0.28.0 on 2026-12-26, with the key select of [design.md §22](design.md#22-encryption-keys--decided-2026-12-26). It is the sixth challenge in the list.
 
-- `reachable`: customers → the orders table (role), action `write`.
-- `encrypted`: the orders table, `customerManagedKey: true`.
-- `recoverable`: the orders table, `pointInTime: true`, `retentionDays: 30`.
-- `configured`: the orders table, `deletion-protection`; the invoices bucket, `versioning` and `encryption-in-transit`.
-- `not-reachable`: customers → the invoices bucket.
+*The online shop from the serverless orders API keeps its orders in a DynamoDB table, written by a Lambda function behind a public HTTPS API, and the function stores an invoice for every order in an S3 bucket. An audit requires that the orders are encrypted with a key the company manages, can be restored to any point in time within the last 30 days, and cannot be deleted by mistake; the invoices must keep every version, be reached only over encrypted connections, and must not be publicly accessible. Customers must still be able to place orders.*
 
-**Checked against 0.28.0 on 2026-12-25 (planned for iteration 8):** decidable.
+Palette: API Gateway (routes), Lambda function (permissions), DynamoDB table (KMS key, point-in-time recovery, deletion protection), S3 bucket (public access, versioning, TLS only) and KMS key (no properties). The table's KMS key offers only KMS keys (`references`, [challenge-format.md](challenge-format.md)), because the library accepts any store as a key ([#86](https://github.com/apostx/solution-validator/issues/86)). Provided: Customers (`core.internet`, locked). Roles: `order-store`, `invoice-store`. Analysis: logical level, `pack-defaults`. Difficulty: intermediate.
 
-- Pass: the reference (a KMS key on the table, and the function's `encrypt-decrypt` grant on it; point-in-time recovery on, with the default 35 days; deletion protection; the bucket with versioning and TLS only). Also a continuous AWS Backup plan that covers the table instead of its own point-in-time recovery.
-- Fail: an AWS-owned key (`CUSTOMER_KEY_MISSING`); the key without the function's grant (`reachable` fails: `KEY_GRANT_MISSING` on the write); no point-in-time recovery (`BACKUP_OFF`); 7 days of recovery (`RETENTION_TOO_SHORT`); a daily backup plan (`POINT_IN_TIME_MISSING`); no deletion protection, no versioning, or no TLS-only setting (`CONTROL_OFF`); a public bucket (`ACCESSIBLE`).
+| Requirement | SolutionValidator check |
+|---|---|
+| `place-orders` | `reachable` from Customers to the `order-store` role, `via` a Lambda function, action `write` |
+| `store-invoices` | `reachable` from Customers to the `invoice-store` role, `via` a Lambda function, action `write` |
+| `orders-own-key` | `encrypted`, the `order-store` role, `customerManagedKey: true` |
+| `orders-restore` | `recoverable`, the `order-store` role, `pointInTime: true`, `retentionDays: 30` |
+| `orders-no-delete` | `configured`, the `order-store` role, `deletion-protection` |
+| `invoices-versions` | `configured`, the `invoice-store` role, `versioning` |
+| `invoices-tls` | `configured`, the `invoice-store` role, `encryption-in-transit` |
+| `invoices-private` | `not-reachable` from Customers to the `invoice-store` role |
+
+Verification ([fixtures](../test/fixtures/challenges/protect-the-orders-data/)):
+
+- Pass: the reference (the table encrypted with a KMS key that the function may use with `encrypt-decrypt`, point-in-time recovery with the default 35 days, deletion protection; the bucket private, with versioning and TLS only).
+- Fail: no grant on the key, or only `decrypt` (`place-orders`: the write fails with `KEY_GRANT_MISSING`); the key AWS manages (`orders-own-key`, `CUSTOMER_KEY_MISSING`); deletion protection without point-in-time recovery (`orders-restore`, `BACKUP_OFF`); no deletion protection, no versioning or no TLS only (`CONTROL_OFF`); a public bucket (`invoices-private`, `ACCESSIBLE`); no write permission on the bucket (`store-invoices`); the defaults only (five requirements fail).
+- Incomplete: the invoice store role unassigned.
+- Every requirement and every connection is decidable. The recovery period (an integer) and AWS Backup plans (a list of references) are not in the palette, because the editor has no fields for them yet; the library also accepts a continuous backup plan that covers the table instead of its own point-in-time recovery, and 7 days of recovery fail (`RETENTION_TOO_SHORT`), checked on 2026-12-25.
+
+The walkthrough has five steps (the two stores with their roles; the API, the function, its permissions and the connections; the KMS key, the table's key and the function's grant; point-in-time recovery and deletion protection; versioning and TLS only), and five typical mistakes (no grant on the key, a decrypt-only grant, the key AWS manages, deletion protection without backups, a public bucket). The glossary has terms for customer-managed keys, point-in-time recovery, deletion protection, versioning and encryption in transit.
 
 ## Gaps: topics SolutionValidator cannot check yet
 

@@ -218,7 +218,25 @@ The product owner chose **variant A, "stretch a card across subnets"**, on 2026-
 
 **Not built:** regions and cross-region copies, zones in vertical stacks (a card stretched downwards), and a sandbox for trying failures.
 
-## 22. Open questions
+## 22. Encryption keys — Decided (2026-12-26)
+
+The product owner chose **variant B, "a select and a key badge on the card"**, on 2026-12-26 from three designs on page 7 of the design canvas (§8); the others had only the select (A) and a dashed "encrypted with" line from the store to its key (C).
+
+**Implemented** in `src/ui/PropertyEditor.tsx`, `Inspector.tsx`, `ComponentNode.tsx`, `Canvas.tsx`, `icons.tsx`, `src/game/keys.ts` and `src/challenges/challenge.ts`:
+
+- **A property that refers to one component** (an `x-component-ref` string, such as a table's KMS key) is a select in the inspector: "None (default)" and the components it may refer to. The pack's help text says what unset means ("a key AWS manages"). Removing the component clears the reference, as for list items.
+- **The types it offers** come from the challenge: a palette entry's `references` names them per property (C7: only `aws.kms-key` for the table's `kmsKey`). Without `references`, every other component is offered. SolutionValidator accepts any store with read or write access levels as a key, so the challenge names the type ([solution-validator#86](https://github.com/apostx/solution-validator/issues/86)); the game does not decide which components are keys. With no component of those types, the select says to add one from the palette.
+- **On the canvas:** a store whose pack `encryption` trait binds a key property shows a key badge with its key's name, and a key's card says what it encrypts ("Encrypts Orders table"). Both only repeat the setting; no line is drawn.
+- **The function's grant on the key** stays in its Permissions list (Resource: the key, Access: `encrypt-decrypt`), as before.
+- **The security category** (KMS keys) has its own colour and a key icon in the palette, on cards and in the inspector.
+- **Wording:** evidence names controls by their labels from the pack ("has deletion protection on"), and a store's own backups are said once ("Orders table keeps no backups", for the library's "{source} keeps no backups of {component}" when both are the same). Hyphenated words in property titles read in lower case inside a sentence ("point-in-time recovery").
+- **Walkthrough changes** of the first step no longer list the task's provided components (Customers) as new.
+
+**C7, "Protect the orders data"** ([challenges.md](challenges.md#c7-protect-the-orders-data)), uses it.
+
+**Not built:** editing integers (a table's recovery period) and lists of references (an AWS Backup plan's resources), a key on the S3 bucket, and key rotation, which no requirement checks.
+
+## 23. Open questions
 
 These come from the vision or from the work so far. None is decided; ask the product owner before building anything that depends on them.
 
@@ -227,4 +245,4 @@ These come from the vision or from the work so far. None is decided; ask the pro
 | Q5 | Is a sandbox (free design) mode wanted later? | Not a first-release requirement. |
 | Q8 | Should GitHub Pages serve every `main` push or only releases? | Currently every push to `main`. |
 
-Decided: Q1 (§11), Q2 (§12), Q3 (§14), Q4 (§13), Q6 (§15), Q7 (§16), Q9 (§17), Q10 (§18). The network editor's layout and the high availability editing were chosen without an open question (§20, §21).
+Decided: Q1 (§11), Q2 (§12), Q3 (§14), Q4 (§13), Q6 (§15), Q7 (§16), Q9 (§17), Q10 (§18). The network editor's layout, the high availability editing and the encryption key select were chosen without an open question (§20, §21, §22).
