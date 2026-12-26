@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.8.0](https://github.com/apostx/architect-mate/compare/v0.7.0...v0.8.0) (2026-12-26)
+
+
+### Features
+
+* add the Protect the orders data challenge (C7) ([b04b95d](https://github.com/apostx/architect-mate/commit/b04b95d7aeaf2aa3089a908c59ca181dca51bfef))
+* select a store's encryption key, with a key badge on the cards ([e53f6a1](https://github.com/apostx/architect-mate/commit/e53f6a1f3f5a786c249d338347a7cf8bdd27639c))
+
 ## [0.7.0](https://github.com/apostx/architect-mate/compare/v0.6.0...v0.7.0) (2026-12-25)
 
 
