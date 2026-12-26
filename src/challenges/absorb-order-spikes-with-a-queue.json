@@ -1,0 +1,829 @@
+{
+  "formatVersion": 1,
+  "difficulty": "intermediate",
+  "summary": "The online shop puts its orders in a queue, so that a sale's spike of orders reaches the orders table only as fast as it is processed.",
+  "scenario": [
+    "The online shop from the serverless orders API runs a sale. Orders arrive much faster than usual, and writing every order to the table as it arrives overloads the processing.",
+    "Put a queue between accepting and storing the orders. The API's function only puts each order in an SQS queue. Another function takes the orders from the queue and writes them to the orders table, and no order may reach the table any other way.",
+    "How would you design it?"
+  ],
+  "analysis": {
+    "assumptions": "pack-defaults"
+  },
+  "palette": [
+    {
+      "type": "aws.api-gateway",
+      "properties": ["routes"]
+    },
+    {
+      "type": "aws.lambda",
+      "properties": ["permissions"]
+    },
+    {
+      "type": "aws.sqs",
+      "properties": []
+    },
+    {
+      "type": "aws.sns",
+      "properties": ["subscriptions"]
+    },
+    {
+      "type": "aws.dynamodb",
+      "properties": []
+    }
+  ],
+  "task": {
+    "schemaVersion": 1,
+    "id": "absorb-order-spikes-with-a-queue",
+    "title": "Absorb order spikes with a queue",
+    "packs": ["core", "aws"],
+    "provided": [
+      {
+        "id": "customers",
+        "type": "core.internet",
+        "label": "Customers",
+        "locked": true,
+        "meta": {
+          "position": {
+            "x": 0,
+            "y": 160
+          }
+        }
+      }
+    ],
+    "roles": [
+      {
+        "id": "order-queue",
+        "label": "Order queue",
+        "description": "Where the orders wait until they are processed."
+      },
+      {
+        "id": "order-store",
+        "label": "Order store",
+        "description": "The table that keeps the orders."
+      }
+    ],
+    "requirements": [
+      {
+        "id": "accept-orders",
+        "type": "reachable",
+        "description": "Orders are accepted into the queue: a chain of working connections leads from Customers through a Lambda function to the order queue and ends with a send.",
+        "from": {
+          "id": "customers"
+        },
+        "to": {
+          "role": "order-queue"
+        },
+        "via": [
+          {
+            "type": "aws.lambda"
+          }
+        ],
+        "action": "send"
+      },
+      {
+        "id": "hold-orders",
+        "type": "uses",
+        "description": "The orders wait in a queue: the order queue is an SQS queue, which keeps each message until a consumer takes it.",
+        "select": {
+          "role": "order-queue",
+          "type": "aws.sqs"
+        },
+        "min": 1
+      },
+      {
+        "id": "store-orders",
+        "type": "reachable",
+        "description": "Orders reach the table only through the queue: a chain of working connections leads from Customers to the order store and ends with a write, and every such chain passes a Lambda function, the order queue and another Lambda function, in that order.",
+        "from": {
+          "id": "customers"
+        },
+        "to": {
+          "role": "order-store"
+        },
+        "via": [
+          {
+            "type": "aws.lambda"
+          },
+          {
+            "role": "order-queue"
+          },
+          {
+            "type": "aws.lambda"
+          }
+        ],
+        "viaEvery": true,
+        "action": "write"
+      }
+    ]
+  },
+  "walkthrough": {
+    "problems": [
+      {
+        "text": "Orders are accepted into a queue.",
+        "requirements": ["accept-orders"],
+        "step": 1
+      },
+      {
+        "text": "The orders wait in an SQS queue.",
+        "requirements": ["hold-orders"],
+        "step": 1
+      },
+      {
+        "text": "Orders reach the table only through the queue.",
+        "requirements": ["store-orders"],
+        "step": 2
+      }
+    ],
+    "steps": [
+      {
+        "title": "Accept orders into a queue",
+        "explanation": [
+          "As in the serverless orders API, a public API Gateway API routes /orders to a Lambda function. This function only accepts each order: it sends the order as a message to an SQS queue. Mark the queue as the order queue, and the DynamoDB table as the order store.",
+          "The function's execution role needs a send permission on the queue, and nothing on the orders table."
+        ],
+        "concepts": ["api-route", "message-queue", "execution-role"],
+        "solution": {
+          "schemaVersion": 1,
+          "packs": ["core", "aws"],
+          "components": [
+            {
+              "id": "customers",
+              "type": "core.internet",
+              "label": "Customers",
+              "meta": {
+                "position": {
+                  "x": 0,
+                  "y": 160
+                }
+              }
+            },
+            {
+              "id": "orders-api",
+              "type": "aws.api-gateway",
+              "label": "Orders API",
+              "properties": {
+                "routes": [
+                  {
+                    "path": "/orders",
+                    "target": "accept-order"
+                  }
+                ]
+              },
+              "meta": {
+                "position": {
+                  "x": 320,
+                  "y": 160
+                }
+              }
+            },
+            {
+              "id": "accept-order",
+              "type": "aws.lambda",
+              "label": "Accept order",
+              "properties": {
+                "permissions": [
+                  {
+                    "resource": "order-queue",
+                    "access": "send"
+                  }
+                ]
+              },
+              "meta": {
+                "position": {
+                  "x": 640,
+                  "y": 160
+                }
+              }
+            },
+            {
+              "id": "order-queue",
+              "type": "aws.sqs",
+              "label": "Order queue",
+              "roles": ["order-queue"],
+              "meta": {
+                "position": {
+                  "x": 960,
+                  "y": 160
+                }
+              }
+            },
+            {
+              "id": "orders",
+              "type": "aws.dynamodb",
+              "label": "Orders table",
+              "roles": ["order-store"],
+              "meta": {
+                "position": {
+                  "x": 640,
+                  "y": 440
+                }
+              }
+            }
+          ],
+          "intents": [
+            {
+              "id": "customers-to-orders-api",
+              "from": "customers",
+              "to": "orders-api",
+              "action": "invoke",
+              "port": "https"
+            },
+            {
+              "id": "orders-api-to-accept-order",
+              "from": "orders-api",
+              "to": "accept-order",
+              "action": "invoke"
+            },
+            {
+              "id": "accept-order-to-order-queue",
+              "from": "accept-order",
+              "to": "order-queue",
+              "action": "send"
+            }
+          ]
+        }
+      },
+      {
+        "title": "Process the orders at the table's pace",
+        "explanation": [
+          "A second Lambda function takes the orders from the queue and writes them to the table. Its execution role needs receive on the queue and write on the table.",
+          "The function opens the connection: Lambda polls the queue for it and hands it the orders in batches. Draw the connection from Process orders to the queue with the action Receive, although the orders flow the other way, from the queue to the function.",
+          "During a sale, the orders wait in the queue, and the table gets them only as fast as the function writes them."
+        ],
+        "concepts": ["event-source-mapping", "decoupling", "least-privilege"],
+        "solution": {
+          "schemaVersion": 1,
+          "packs": ["core", "aws"],
+          "components": [
+            {
+              "id": "customers",
+              "type": "core.internet",
+              "label": "Customers",
+              "meta": {
+                "position": {
+                  "x": 0,
+                  "y": 160
+                }
+              }
+            },
+            {
+              "id": "orders-api",
+              "type": "aws.api-gateway",
+              "label": "Orders API",
+              "properties": {
+                "routes": [
+                  {
+                    "path": "/orders",
+                    "target": "accept-order"
+                  }
+                ]
+              },
+              "meta": {
+                "position": {
+                  "x": 320,
+                  "y": 160
+                }
+              }
+            },
+            {
+              "id": "accept-order",
+              "type": "aws.lambda",
+              "label": "Accept order",
+              "properties": {
+                "permissions": [
+                  {
+                    "resource": "order-queue",
+                    "access": "send"
+                  }
+                ]
+              },
+              "meta": {
+                "position": {
+                  "x": 640,
+                  "y": 160
+                }
+              }
+            },
+            {
+              "id": "order-queue",
+              "type": "aws.sqs",
+              "label": "Order queue",
+              "roles": ["order-queue"],
+              "meta": {
+                "position": {
+                  "x": 960,
+                  "y": 160
+                }
+              }
+            },
+            {
+              "id": "process-orders",
+              "type": "aws.lambda",
+              "label": "Process orders",
+              "properties": {
+                "permissions": [
+                  {
+                    "resource": "order-queue",
+                    "access": "receive"
+                  },
+                  {
+                    "resource": "orders",
+                    "access": "write"
+                  }
+                ]
+              },
+              "meta": {
+                "position": {
+                  "x": 960,
+                  "y": 440
+                }
+              }
+            },
+            {
+              "id": "orders",
+              "type": "aws.dynamodb",
+              "label": "Orders table",
+              "roles": ["order-store"],
+              "meta": {
+                "position": {
+                  "x": 640,
+                  "y": 440
+                }
+              }
+            }
+          ],
+          "intents": [
+            {
+              "id": "customers-to-orders-api",
+              "from": "customers",
+              "to": "orders-api",
+              "action": "invoke",
+              "port": "https"
+            },
+            {
+              "id": "orders-api-to-accept-order",
+              "from": "orders-api",
+              "to": "accept-order",
+              "action": "invoke"
+            },
+            {
+              "id": "accept-order-to-order-queue",
+              "from": "accept-order",
+              "to": "order-queue",
+              "action": "send"
+            },
+            {
+              "id": "process-orders-to-order-queue",
+              "from": "process-orders",
+              "to": "order-queue",
+              "action": "receive"
+            },
+            {
+              "id": "process-orders-to-orders",
+              "from": "process-orders",
+              "to": "orders",
+              "action": "write"
+            }
+          ]
+        }
+      }
+    ],
+    "mistakes": [
+      {
+        "title": "The queue calls the processing function",
+        "explanation": "Diagrams often draw an arrow from the queue to the function, but a queue calls no one: the function polls it, and its execution role needs a receive permission on the queue. Draw the connection from Process orders to the queue with the action Receive.",
+        "solution": {
+          "schemaVersion": 1,
+          "packs": ["core", "aws"],
+          "components": [
+            {
+              "id": "customers",
+              "type": "core.internet",
+              "label": "Customers",
+              "meta": {
+                "position": {
+                  "x": 0,
+                  "y": 160
+                }
+              }
+            },
+            {
+              "id": "orders-api",
+              "type": "aws.api-gateway",
+              "label": "Orders API",
+              "properties": {
+                "routes": [
+                  {
+                    "path": "/orders",
+                    "target": "accept-order"
+                  }
+                ]
+              },
+              "meta": {
+                "position": {
+                  "x": 320,
+                  "y": 160
+                }
+              }
+            },
+            {
+              "id": "accept-order",
+              "type": "aws.lambda",
+              "label": "Accept order",
+              "properties": {
+                "permissions": [
+                  {
+                    "resource": "order-queue",
+                    "access": "send"
+                  }
+                ]
+              },
+              "meta": {
+                "position": {
+                  "x": 640,
+                  "y": 160
+                }
+              }
+            },
+            {
+              "id": "order-queue",
+              "type": "aws.sqs",
+              "label": "Order queue",
+              "roles": ["order-queue"],
+              "meta": {
+                "position": {
+                  "x": 960,
+                  "y": 160
+                }
+              }
+            },
+            {
+              "id": "process-orders",
+              "type": "aws.lambda",
+              "label": "Process orders",
+              "properties": {
+                "permissions": [
+                  {
+                    "resource": "order-queue",
+                    "access": "receive"
+                  },
+                  {
+                    "resource": "orders",
+                    "access": "write"
+                  }
+                ]
+              },
+              "meta": {
+                "position": {
+                  "x": 960,
+                  "y": 440
+                }
+              }
+            },
+            {
+              "id": "orders",
+              "type": "aws.dynamodb",
+              "label": "Orders table",
+              "roles": ["order-store"],
+              "meta": {
+                "position": {
+                  "x": 640,
+                  "y": 440
+                }
+              }
+            }
+          ],
+          "intents": [
+            {
+              "id": "customers-to-orders-api",
+              "from": "customers",
+              "to": "orders-api",
+              "action": "invoke",
+              "port": "https"
+            },
+            {
+              "id": "orders-api-to-accept-order",
+              "from": "orders-api",
+              "to": "accept-order",
+              "action": "invoke"
+            },
+            {
+              "id": "accept-order-to-order-queue",
+              "from": "accept-order",
+              "to": "order-queue",
+              "action": "send"
+            },
+            {
+              "id": "order-queue-to-process-orders",
+              "from": "order-queue",
+              "to": "process-orders",
+              "action": "invoke"
+            },
+            {
+              "id": "process-orders-to-orders",
+              "from": "process-orders",
+              "to": "orders",
+              "action": "write"
+            }
+          ]
+        }
+      },
+      {
+        "title": "The accepting function also writes to the table",
+        "explanation": "The orders go through the queue, but Accept order also writes them to the table directly, so a sale's spike still reaches the table at once. Every way to the table must pass the queue: only Process orders may write to it.",
+        "solution": {
+          "schemaVersion": 1,
+          "packs": ["core", "aws"],
+          "components": [
+            {
+              "id": "customers",
+              "type": "core.internet",
+              "label": "Customers",
+              "meta": {
+                "position": {
+                  "x": 0,
+                  "y": 160
+                }
+              }
+            },
+            {
+              "id": "orders-api",
+              "type": "aws.api-gateway",
+              "label": "Orders API",
+              "properties": {
+                "routes": [
+                  {
+                    "path": "/orders",
+                    "target": "accept-order"
+                  }
+                ]
+              },
+              "meta": {
+                "position": {
+                  "x": 320,
+                  "y": 160
+                }
+              }
+            },
+            {
+              "id": "accept-order",
+              "type": "aws.lambda",
+              "label": "Accept order",
+              "properties": {
+                "permissions": [
+                  {
+                    "resource": "order-queue",
+                    "access": "send"
+                  },
+                  {
+                    "resource": "orders",
+                    "access": "write"
+                  }
+                ]
+              },
+              "meta": {
+                "position": {
+                  "x": 640,
+                  "y": 160
+                }
+              }
+            },
+            {
+              "id": "order-queue",
+              "type": "aws.sqs",
+              "label": "Order queue",
+              "roles": ["order-queue"],
+              "meta": {
+                "position": {
+                  "x": 960,
+                  "y": 160
+                }
+              }
+            },
+            {
+              "id": "process-orders",
+              "type": "aws.lambda",
+              "label": "Process orders",
+              "properties": {
+                "permissions": [
+                  {
+                    "resource": "order-queue",
+                    "access": "receive"
+                  },
+                  {
+                    "resource": "orders",
+                    "access": "write"
+                  }
+                ]
+              },
+              "meta": {
+                "position": {
+                  "x": 960,
+                  "y": 440
+                }
+              }
+            },
+            {
+              "id": "orders",
+              "type": "aws.dynamodb",
+              "label": "Orders table",
+              "roles": ["order-store"],
+              "meta": {
+                "position": {
+                  "x": 640,
+                  "y": 440
+                }
+              }
+            }
+          ],
+          "intents": [
+            {
+              "id": "customers-to-orders-api",
+              "from": "customers",
+              "to": "orders-api",
+              "action": "invoke",
+              "port": "https"
+            },
+            {
+              "id": "orders-api-to-accept-order",
+              "from": "orders-api",
+              "to": "accept-order",
+              "action": "invoke"
+            },
+            {
+              "id": "accept-order-to-order-queue",
+              "from": "accept-order",
+              "to": "order-queue",
+              "action": "send"
+            },
+            {
+              "id": "process-orders-to-order-queue",
+              "from": "process-orders",
+              "to": "order-queue",
+              "action": "receive"
+            },
+            {
+              "id": "process-orders-to-orders",
+              "from": "process-orders",
+              "to": "orders",
+              "action": "write"
+            },
+            {
+              "id": "accept-order-to-orders",
+              "from": "accept-order",
+              "to": "orders",
+              "action": "write"
+            }
+          ]
+        }
+      },
+      {
+        "title": "A topic instead of a queue",
+        "explanation": "An SNS topic passes each message on to its subscribers at once, so a spike reaches the processing function and the table as fast as the orders arrive. An SQS queue keeps the orders until the function takes them.",
+        "solution": {
+          "schemaVersion": 1,
+          "packs": ["core", "aws"],
+          "components": [
+            {
+              "id": "customers",
+              "type": "core.internet",
+              "label": "Customers",
+              "meta": {
+                "position": {
+                  "x": 0,
+                  "y": 160
+                }
+              }
+            },
+            {
+              "id": "orders-api",
+              "type": "aws.api-gateway",
+              "label": "Orders API",
+              "properties": {
+                "routes": [
+                  {
+                    "path": "/orders",
+                    "target": "accept-order"
+                  }
+                ]
+              },
+              "meta": {
+                "position": {
+                  "x": 320,
+                  "y": 160
+                }
+              }
+            },
+            {
+              "id": "accept-order",
+              "type": "aws.lambda",
+              "label": "Accept order",
+              "properties": {
+                "permissions": [
+                  {
+                    "resource": "order-queue",
+                    "access": "send"
+                  }
+                ]
+              },
+              "meta": {
+                "position": {
+                  "x": 640,
+                  "y": 160
+                }
+              }
+            },
+            {
+              "id": "order-queue",
+              "type": "aws.sns",
+              "label": "Order topic",
+              "roles": ["order-queue"],
+              "properties": {
+                "subscriptions": [
+                  {
+                    "target": "process-orders"
+                  }
+                ]
+              },
+              "meta": {
+                "position": {
+                  "x": 960,
+                  "y": 160
+                }
+              }
+            },
+            {
+              "id": "process-orders",
+              "type": "aws.lambda",
+              "label": "Process orders",
+              "properties": {
+                "permissions": [
+                  {
+                    "resource": "order-queue",
+                    "access": "receive"
+                  },
+                  {
+                    "resource": "orders",
+                    "access": "write"
+                  }
+                ]
+              },
+              "meta": {
+                "position": {
+                  "x": 960,
+                  "y": 440
+                }
+              }
+            },
+            {
+              "id": "orders",
+              "type": "aws.dynamodb",
+              "label": "Orders table",
+              "roles": ["order-store"],
+              "meta": {
+                "position": {
+                  "x": 640,
+                  "y": 440
+                }
+              }
+            }
+          ],
+          "intents": [
+            {
+              "id": "customers-to-orders-api",
+              "from": "customers",
+              "to": "orders-api",
+              "action": "invoke",
+              "port": "https"
+            },
+            {
+              "id": "orders-api-to-accept-order",
+              "from": "orders-api",
+              "to": "accept-order",
+              "action": "invoke"
+            },
+            {
+              "id": "accept-order-to-order-queue",
+              "from": "accept-order",
+              "to": "order-queue",
+              "action": "send"
+            },
+            {
+              "id": "order-queue-to-process-orders",
+              "from": "order-queue",
+              "to": "process-orders",
+              "action": "invoke"
+            },
+            {
+              "id": "process-orders-to-orders",
+              "from": "process-orders",
+              "to": "orders",
+              "action": "write"
+            }
+          ]
+        }
+      }
+    ]
+  }
+}

@@ -1,4 +1,5 @@
 import type { Registry } from "solution-validator";
+import absorbOrderSpikesWithAQueue from "./absorb-order-spikes-with-a-queue.json";
 import { type Challenge, parseChallenge } from "./challenge";
 import { type GlossaryTerm, parseGlossary } from "./glossary";
 import glossaryFile from "./glossary.json";
@@ -19,6 +20,7 @@ export const CHALLENGE_FILES: readonly unknown[] = [
   privateServersDownloadUpdates,
   protectTheOrdersData,
   onlySignedInCustomersSeeTheirOrders,
+  absorbOrderSpikesWithAQueue,
 ];
 
 /**
