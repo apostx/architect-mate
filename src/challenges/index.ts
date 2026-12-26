@@ -3,6 +3,7 @@ import { type Challenge, parseChallenge } from "./challenge";
 import { type GlossaryTerm, parseGlossary } from "./glossary";
 import glossaryFile from "./glossary.json";
 import highlyAvailableWebTier from "./highly-available-web-tier.json";
+import onlySignedInCustomersSeeTheirOrders from "./only-signed-in-customers-see-their-orders.json";
 import privateServersDownloadUpdates from "./private-servers-download-updates.json";
 import protectTheOrdersData from "./protect-the-orders-data.json";
 import serverlessOrdersApi from "./serverless-orders-api.json";
@@ -17,6 +18,7 @@ export const CHALLENGE_FILES: readonly unknown[] = [
   highlyAvailableWebTier,
   privateServersDownloadUpdates,
   protectTheOrdersData,
+  onlySignedInCustomersSeeTheirOrders,
 ];
 
 /**

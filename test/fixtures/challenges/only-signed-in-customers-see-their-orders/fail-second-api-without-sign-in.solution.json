@@ -1,0 +1,146 @@
+{
+  "schemaVersion": 1,
+  "packs": ["core", "aws"],
+  "components": [
+    {
+      "id": "customers",
+      "type": "core.internet",
+      "label": "Customers",
+      "meta": {
+        "position": {
+          "x": 0,
+          "y": 160
+        }
+      }
+    },
+    {
+      "id": "orders-api",
+      "type": "aws.api-gateway",
+      "label": "Orders API",
+      "properties": {
+        "routes": [
+          {
+            "path": "/orders",
+            "target": "read-orders"
+          }
+        ],
+        "authorizer": "customer-accounts",
+        "accessLogging": true
+      },
+      "meta": {
+        "position": {
+          "x": 320,
+          "y": 160
+        }
+      }
+    },
+    {
+      "id": "read-orders",
+      "type": "aws.lambda",
+      "label": "Read orders",
+      "properties": {
+        "permissions": [
+          {
+            "resource": "orders",
+            "access": "read"
+          }
+        ]
+      },
+      "meta": {
+        "position": {
+          "x": 640,
+          "y": 160
+        }
+      }
+    },
+    {
+      "id": "orders",
+      "type": "aws.dynamodb",
+      "label": "Orders table",
+      "roles": ["order-store"],
+      "meta": {
+        "position": {
+          "x": 960,
+          "y": 160
+        }
+      }
+    },
+    {
+      "id": "customer-accounts",
+      "type": "aws.cognito-user-pool",
+      "label": "Customer accounts",
+      "meta": {
+        "position": {
+          "x": 320,
+          "y": 440
+        }
+      }
+    },
+    {
+      "id": "mobile-api",
+      "type": "aws.api-gateway",
+      "label": "Mobile API",
+      "properties": {
+        "routes": [
+          {
+            "path": "/orders",
+            "target": "read-orders"
+          }
+        ],
+        "accessLogging": true
+      },
+      "meta": {
+        "position": {
+          "x": 320,
+          "y": -120
+        }
+      }
+    }
+  ],
+  "intents": [
+    {
+      "id": "customers-to-orders-api",
+      "from": "customers",
+      "to": "orders-api",
+      "action": "invoke",
+      "port": "https"
+    },
+    {
+      "id": "orders-api-to-read-orders",
+      "from": "orders-api",
+      "to": "read-orders",
+      "action": "invoke"
+    },
+    {
+      "id": "read-orders-to-orders",
+      "from": "read-orders",
+      "to": "orders",
+      "action": "read"
+    },
+    {
+      "id": "customers-to-mobile-api",
+      "from": "customers",
+      "to": "mobile-api",
+      "action": "invoke",
+      "port": "https"
+    },
+    {
+      "id": "mobile-api-to-read-orders",
+      "from": "mobile-api",
+      "to": "read-orders",
+      "action": "invoke"
+    }
+  ],
+  "meta": {
+    "note": "Typical mistake: a second API lets callers in without signing in. Orders API asks callers to sign in, but Mobile API calls the same function without an authorizer. The requirement checks every way in: each API in front of the orders needs the user pool as its authorizer.",
+    "expected": {
+      "status": "evaluated",
+      "verdict": "fail",
+      "requirements": {
+        "read-orders": "pass",
+        "signed-in": "fail",
+        "log-requests": "pass"
+      }
+    }
+  }
+}
