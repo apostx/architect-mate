@@ -59,7 +59,8 @@ function describeValue(
 /**
  * The changes from `previous` to `next`, in words, from the solutions themselves: new
  * components and the zones they are placed in, settings that are new or changed, and new
- * connections. Without `previous` (the first step), the task's provided components are not new.
+ * connections, with the new components before the changes to the others. Without `previous`
+ * (the first step), the task's provided components are not new.
  */
 export function stepChanges(
   registry: Registry,
@@ -79,7 +80,13 @@ export function stepChanges(
       properties?: Record<string, unknown>;
     }
   >(start.map((component) => [component.id, component]));
-  for (const component of next.components) {
+  // New components come first, so that a setting never names a component before it is added
+  // ("Customer accounts, a Cognito user pool" before "On Orders API, Authorizer: Customer accounts").
+  const ordered = [
+    ...next.components.filter((component) => !before.has(component.id)),
+    ...next.components.filter((component) => before.has(component.id)),
+  ];
+  for (const component of ordered) {
     const type = registry.getType(component.type);
     const old = before.get(component.id);
     const label = componentLabel(context, component.id);
