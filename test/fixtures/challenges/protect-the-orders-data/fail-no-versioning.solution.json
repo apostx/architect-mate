@@ -1,0 +1,150 @@
+{
+  "schemaVersion": 1,
+  "packs": ["core", "aws"],
+  "components": [
+    {
+      "id": "customers",
+      "type": "core.internet",
+      "label": "Customers",
+      "meta": {
+        "position": {
+          "x": 0,
+          "y": 160
+        }
+      }
+    },
+    {
+      "id": "orders-api",
+      "type": "aws.api-gateway",
+      "label": "Orders API",
+      "properties": {
+        "routes": [
+          {
+            "path": "/orders",
+            "target": "place-order"
+          }
+        ]
+      },
+      "meta": {
+        "position": {
+          "x": 320,
+          "y": 160
+        }
+      }
+    },
+    {
+      "id": "place-order",
+      "type": "aws.lambda",
+      "label": "Place order",
+      "properties": {
+        "permissions": [
+          {
+            "resource": "orders",
+            "access": "write"
+          },
+          {
+            "resource": "invoices",
+            "access": "write"
+          },
+          {
+            "resource": "orders-key",
+            "access": "encrypt-decrypt"
+          }
+        ]
+      },
+      "meta": {
+        "position": {
+          "x": 640,
+          "y": 160
+        }
+      }
+    },
+    {
+      "id": "orders",
+      "type": "aws.dynamodb",
+      "label": "Orders table",
+      "roles": ["order-store"],
+      "properties": {
+        "kmsKey": "orders-key",
+        "pointInTimeRecovery": true,
+        "deletionProtection": true
+      },
+      "meta": {
+        "position": {
+          "x": 920,
+          "y": 40
+        }
+      }
+    },
+    {
+      "id": "invoices",
+      "type": "aws.s3",
+      "label": "Invoices bucket",
+      "roles": ["invoice-store"],
+      "properties": {
+        "requireTls": true
+      },
+      "meta": {
+        "position": {
+          "x": 920,
+          "y": 320
+        }
+      }
+    },
+    {
+      "id": "orders-key",
+      "type": "aws.kms-key",
+      "label": "Orders key",
+      "meta": {
+        "position": {
+          "x": 1220,
+          "y": 40
+        }
+      }
+    }
+  ],
+  "intents": [
+    {
+      "id": "customers-to-orders-api",
+      "from": "customers",
+      "to": "orders-api",
+      "action": "invoke",
+      "port": "https"
+    },
+    {
+      "id": "orders-api-to-place-order",
+      "from": "orders-api",
+      "to": "place-order",
+      "action": "invoke"
+    },
+    {
+      "id": "place-order-to-orders",
+      "from": "place-order",
+      "to": "orders",
+      "action": "write"
+    },
+    {
+      "id": "place-order-to-invoices",
+      "from": "place-order",
+      "to": "invoices",
+      "action": "write"
+    }
+  ],
+  "meta": {
+    "note": "The bucket accepts only TLS, but does not keep versions.",
+    "expected": {
+      "status": "evaluated",
+      "verdict": "fail",
+      "requirements": {
+        "place-orders": "pass",
+        "store-invoices": "pass",
+        "orders-own-key": "pass",
+        "orders-restore": "pass",
+        "orders-no-delete": "pass",
+        "invoices-versions": "fail",
+        "invoices-tls": "pass",
+        "invoices-private": "pass"
+      }
+    }
+  }
+}

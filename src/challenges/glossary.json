@@ -102,6 +102,31 @@
       "id": "nat-gateway",
       "term": "NAT gateway",
       "definition": "Lets components without public addresses in private subnets open connections to the internet, from the NAT gateway's own public address; it lets in only the replies. It sits in a public subnet, whose route to the internet gateway it uses."
+    },
+    {
+      "id": "customer-managed-key",
+      "term": "Customer-managed key",
+      "definition": "A KMS key that the company creates and controls, instead of a key AWS manages. Stores that use it encrypt with it, and whoever reads or writes their data needs a grant on the key as well: decrypt for reading, encrypt-decrypt for writing."
+    },
+    {
+      "id": "point-in-time-recovery",
+      "term": "Point-in-time recovery",
+      "definition": "Continuous backups of a table, so that it can be restored to any second within the recovery period (up to 35 days for DynamoDB). It undoes bad writes and deleted items."
+    },
+    {
+      "id": "deletion-protection",
+      "term": "Deletion protection",
+      "definition": "A setting that stops a table or database from being deleted while it is on. It does not undo changes to the data: that needs backups."
+    },
+    {
+      "id": "object-versioning",
+      "term": "Versioning",
+      "definition": "An S3 bucket keeps the earlier versions of an object when it is overwritten or deleted, so a lost or damaged file can be restored."
+    },
+    {
+      "id": "encryption-in-transit",
+      "term": "Encryption in transit",
+      "definition": "Data is encrypted while it travels over the network, with TLS. A bucket policy can refuse requests that do not use it."
     }
   ]
 }
