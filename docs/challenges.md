@@ -156,11 +156,13 @@ Verification ([fixtures](../test/fixtures/challenges/private-servers-download-up
 
 The walkthrough has two steps, because there are two requirements and every step must meet more of them (the servers in a private subnet with their security group; the public subnet, the internet gateway, the NAT gateway, both route tables and the connection), and four typical mistakes (the private route to the internet gateway, the NAT gateway in the private subnet, the public subnet without a route, the servers in the public subnet). The glossary has a NAT gateway term.
 
-### C6. Private access to object storage (needs verification)
+### C6. Private access to object storage (blocked)
 
 *A function in a VPC writes reports to an S3 bucket. Security requires that this traffic does not go through the internet.*
 
-- `reachable`: the function (role) → the reports bucket (role), action `write`, with a gateway VPC endpoint. Verify how "not through the internet" can be checked; if it cannot, the challenge needs a library change first.
+- `reachable`: the function (role) → the reports bucket (role), action `write`, with a gateway VPC endpoint.
+
+**Checked against 0.28.0 on 2026-12-26:** not checkable. A gateway endpoint and a NAT gateway both make the write pass, and `via: [{ "type": "aws.gateway-endpoint" }]` fails for both (`PATH_BYPASSES_VIA`), because `via` matches the components of the intent chain, not the gateways on a hop's route. The connection evidence tells the two apart (`PRIVATE_SERVICE_ROUTE` against `NAT_ROUTE`), but no requirement uses it. Reported as [solution-validator#88](https://github.com/apostx/solution-validator/issues/88); C6 waits for it.
 
 ### C7. Protect the orders data
 
@@ -189,6 +191,36 @@ Verification ([fixtures](../test/fixtures/challenges/protect-the-orders-data/)):
 - Every requirement and every connection is decidable. The recovery period (an integer) and AWS Backup plans (a list of references) are not in the palette, because the editor has no fields for them yet; the library also accepts a continuous backup plan that covers the table instead of its own point-in-time recovery, and 7 days of recovery fail (`RETENTION_TOO_SHORT`), checked on 2026-12-25.
 
 The walkthrough has five steps (the two stores with their roles; the API, the function, its permissions and the connections; the KMS key, the table's key and the function's grant; point-in-time recovery and deletion protection; versioning and TLS only), and five typical mistakes (no grant on the key, a decrypt-only grant, the key AWS manages, deletion protection without backups, a public bucket). The glossary has terms for customer-managed keys, point-in-time recovery, deletion protection, versioning and encryption in transit.
+
+### C8. Only signed-in customers see their orders (candidate)
+
+*The online shop adds an order history. Customers read their orders through the HTTPS API, a Lambda function reads the orders table, and only customers who signed in with their shop account may get an answer. The table must not be publicly accessible.*
+
+- `reachable`: customers → the orders table (role), `via` a Lambda function, action `read`.
+- `authenticated`: from customers to the orders table: every chain passes an endpoint whose callers must sign in.
+- `not-reachable`: customers → the orders table.
+
+**Checked against 0.28.0 on 2026-12-26:** decidable. The API's `authorizer` is a reference to one component, so it would use the select from [design.md §22](design.md#22-encryption-keys--decided-2026-12-26), offering Cognito user pools.
+
+- Pass: the API with a Cognito user pool as its authorizer; also a Lambda authorizer function; also a design where customers also connect to the user pool.
+- Fail: no authorizer (`PATH_UNAUTHENTICATED`); a second API without an authorizer in front of the same function (`PATH_UNAUTHENTICATED`); an API that reads the table directly (`PATH_BYPASSES_VIA`).
+- The table as the authorizer is a `model-validity` error (`NETWORK_REFERENCE_INVALID`): the select would not offer it.
+
+### C9. Absorb order spikes with a queue (candidate)
+
+*During sales, orders arrive faster than they can be processed. The API's function should only accept an order and put it in an SQS queue; another function receives the orders from the queue and writes them to the orders table.*
+
+- `reachable`: customers → the orders table (role), `via` a Lambda function, the queue (role) and a Lambda function, action `write`.
+- `uses`: at least one SQS queue.
+
+**Checked against 0.28.0 on 2026-12-26:** decidable, with one gap.
+
+- Pass: the reference (the accepting function may `send` to the queue, the processing function may `receive` from it and `write` to the table).
+- Fail:
+  - no `send` or no `receive` permission (`PATH_MISSING`);
+  - an SNS topic instead of the queue (`uses` fails);
+  - a connection from the queue to the processing function (`invoke`), which is how AWS diagrams draw it. The function polls the queue, so the connection goes from the function to the queue with `receive` (`PATH_MISSING`).
+- Gap: a design that keeps the queue and also lets the accepting function write to the table directly passes, because `via` needs only one chain through the queue ([solution-validator#87](https://github.com/apostx/solution-validator/issues/87)). The challenge can promise only "a path through the queue".
 
 ## Gaps: topics SolutionValidator cannot check yet
 
