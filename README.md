@@ -4,7 +4,7 @@ A minimalist, visual system design and solution architecture practice game. The 
 
 Solutions are modeled and validated by [SolutionValidator](https://github.com/apostx/solution-validator). The game runs entirely in the browser and is hosted on GitHub Pages: <https://apostx.github.io/architect-mate/>.
 
-> **Status:** early development. Five challenges are playable: "Serverless orders API", "Static website with a private bucket", "Three-tier web application", "Highly available web tier" and "Private servers that download updates".
+> **Status:** early development. Six challenges are playable: "Serverless orders API", "Static website with a private bucket", "Three-tier web application", "Highly available web tier", "Private servers that download updates" and "Protect the orders data".
 
 ## Documentation
 
