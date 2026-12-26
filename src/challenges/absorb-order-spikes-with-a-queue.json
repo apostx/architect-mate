@@ -215,7 +215,7 @@
               "roles": ["order-store"],
               "meta": {
                 "position": {
-                  "x": 640,
+                  "x": 960,
                   "y": 440
                 }
               }
@@ -248,7 +248,7 @@
         "title": "Process the orders at the table's pace",
         "explanation": [
           "A second Lambda function takes the orders from the queue and writes them to the table. Its execution role needs receive on the queue and write on the table.",
-          "The function opens the connection: Lambda polls the queue for it and hands it the orders in batches. Draw the connection from Process orders to the queue with the action Receive, although the orders flow the other way, from the queue to the function.",
+          "The function opens the connection: Lambda polls the queue for it and hands it the orders in batches. Draw the connection from Process orders to the queue with the action Receive, although the orders flow the other way, from the queue to the function: the chevrons on the line show it.",
           "During a sale, the orders wait in the queue, and the table gets them only as fast as the function writes them."
         ],
         "concepts": ["event-source-mapping", "decoupling", "least-privilege"],
@@ -335,7 +335,7 @@
               },
               "meta": {
                 "position": {
-                  "x": 960,
+                  "x": 640,
                   "y": 440
                 }
               }
@@ -347,7 +347,7 @@
               "roles": ["order-store"],
               "meta": {
                 "position": {
-                  "x": 640,
+                  "x": 960,
                   "y": 440
                 }
               }
@@ -476,7 +476,7 @@
               },
               "meta": {
                 "position": {
-                  "x": 960,
+                  "x": 640,
                   "y": 440
                 }
               }
@@ -488,7 +488,7 @@
               "roles": ["order-store"],
               "meta": {
                 "position": {
-                  "x": 640,
+                  "x": 960,
                   "y": 440
                 }
               }
@@ -619,7 +619,7 @@
               },
               "meta": {
                 "position": {
-                  "x": 960,
+                  "x": 640,
                   "y": 440
                 }
               }
@@ -631,7 +631,7 @@
               "roles": ["order-store"],
               "meta": {
                 "position": {
-                  "x": 640,
+                  "x": 960,
                   "y": 440
                 }
               }
@@ -771,7 +771,7 @@
               },
               "meta": {
                 "position": {
-                  "x": 960,
+                  "x": 640,
                   "y": 440
                 }
               }
@@ -783,7 +783,7 @@
               "roles": ["order-store"],
               "meta": {
                 "position": {
-                  "x": 640,
+                  "x": 960,
                   "y": 440
                 }
               }

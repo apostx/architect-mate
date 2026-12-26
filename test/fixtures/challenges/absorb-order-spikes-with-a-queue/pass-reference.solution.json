@@ -81,7 +81,7 @@
       },
       "meta": {
         "position": {
-          "x": 960,
+          "x": 640,
           "y": 440
         }
       }
@@ -93,7 +93,7 @@
       "roles": ["order-store"],
       "meta": {
         "position": {
-          "x": 640,
+          "x": 960,
           "y": 440
         }
       }

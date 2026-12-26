@@ -41,7 +41,7 @@ import {
   zonesFor,
 } from "../game/network";
 import { authorizerOf, encryptedWith, keyOf, signsInFor } from "../game/references";
-import { moveComponent, positionOf } from "../game/solution";
+import { flowsBack, moveComponent, positionOf } from "../game/solution";
 import { ComponentNode, type ComponentNodeType } from "./ComponentNode";
 import { ConnectionEdge, type ConnectionEdgeType } from "./ConnectionEdge";
 import { GatewayNode, type GatewayNodeType } from "./GatewayNode";
@@ -78,6 +78,8 @@ const MINIMAP_COLORS: Record<string, string> = {
   "data-store": "#4a57cf",
   external: "#66758a",
   network: "#7a5cc7",
+  security: "#b0413e",
+  messaging: "#a3367a",
 };
 const edgeTypes = { connection: ConnectionEdge };
 
@@ -423,10 +425,11 @@ export function Canvas({
           data: {
             purpose: [intent.action, intent.port].filter((part) => part !== undefined).join(" · "),
             verdict,
+            reverse: intent.action !== undefined && flowsBack(registry, intent.action),
           },
         };
       }),
-    [solution.intents, verdicts, selection, highlighted],
+    [solution.intents, verdicts, selection, highlighted, registry],
   );
 
   const byId = useMemo(

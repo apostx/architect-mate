@@ -78,7 +78,7 @@
       "roles": ["order-store"],
       "meta": {
         "position": {
-          "x": 640,
+          "x": 960,
           "y": 440
         }
       }

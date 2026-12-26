@@ -108,6 +108,18 @@ const PATHS: Record<string, ReactNode> = {
   ),
   chevronUp: <path d="M6 15l6-6 6 6" />,
   chevronLeft: <path d="M15 6l-6 6 6 6" />,
+  queue: (
+    <>
+      <rect x="3" y="6" width="18" height="12" rx="2.5" />
+      <path d="M8 10v4M12 10v4M16 10v4" />
+    </>
+  ),
+  topic: (
+    <>
+      <circle cx="12" cy="12" r="2" />
+      <path d="M16.2 7.8a6 6 0 0 1 0 8.4M7.8 16.2a6 6 0 0 1 0-8.4M19 5a10 10 0 0 1 0 14M5 19a10 10 0 0 1 0-14" />
+    </>
+  ),
   chevronDown: <path d="M6 9l6 6 6-6" />,
 };
 
@@ -133,6 +145,8 @@ const TYPE_ICONS: Record<string, IconName> = {
   "aws.rds": "database",
   "aws.kms-key": "key",
   "aws.cognito-user-pool": "user",
+  "aws.sqs": "queue",
+  "aws.sns": "topic",
 };
 
 const CATEGORY_ICONS: Record<string, IconName> = {
@@ -142,6 +156,7 @@ const CATEGORY_ICONS: Record<string, IconName> = {
   "data-store": "database",
   network: "frame",
   security: "key",
+  messaging: "queue",
 };
 
 export function iconFor(type: string, category: string | undefined): IconName {
