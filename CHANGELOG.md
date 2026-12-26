@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.9.0](https://github.com/apostx/architect-mate/compare/v0.8.0...v0.9.0) (2026-12-26)
+
+
+### Features
+
+* add the Only signed-in customers see their orders challenge (C8) ([e97c80f](https://github.com/apostx/architect-mate/commit/e97c80f4f88119dd537a7e92a4982cf4067def43))
+* show the user pool that signs in an API's callers on the cards ([b637988](https://github.com/apostx/architect-mate/commit/b6379889258d0c88cd1f2594190effc54c3f1b45))
+
+
+### Bug Fixes
+
+* list new components before the settings that name them in walkthrough steps ([b129035](https://github.com/apostx/architect-mate/commit/b129035aa2babfccc74eeee5f518e3d80450d6e7))
+
 ## [0.8.0](https://github.com/apostx/architect-mate/compare/v0.7.0...v0.8.0) (2026-12-26)
 
 
