@@ -1,6 +1,6 @@
 # Roadmap
 
-> **Status:** 2026-12-26 · **Iteration 9 (Sign in) is done; the next iteration is not approved yet**
+> **Status:** 2026-12-26 · **Current iteration: 10 (Decouple with a queue), approved**
 
 Only the current iteration is a commitment. Later iterations are proposals: their scope is confirmed with the product owner before each one starts. Decisions and open questions are in [design.md](design.md).
 
@@ -16,6 +16,7 @@ Only the current iteration is a commitment. Later iterations are proposals: thei
 | 7 | Private subnets that reach out | 0.7.0 | Done (released 2026-12-25) |
 | 8 | Protect the data | 0.8.0 | Done (released 2026-12-26) |
 | 9 | Sign in | 0.9.0 | Done (released 2026-12-26) |
+| 10 | Decouple with a queue | 0.10.0 | Approved 2026-12-26 |
 
 On 2026-12-24 the product owner approved iterations 2 to 5 together ("all of them can go"). The order is the developer AI's: the smallest and most independent first; the diagram style before the walkthrough and the networks, because both draw diagrams and network zones can reuse DomainMap's regions. Each iteration that changes the UI starts with designs for the product owner to choose from (design.md §8).
 
@@ -132,6 +133,27 @@ The product owner approved it on 2026-12-26 (option A of three: the others were 
 2. **C8, "Only signed-in customers see their orders"** ([challenges.md](challenges.md#c8-only-signed-in-customers-see-their-orders)): an API with a Cognito user pool as its authorizer in front of a function that reads the orders table, verified against 0.28.0. It has nine fixtures, a walkthrough of three steps and three typical mistakes, and three glossary terms. Access logging replaced the candidate's `not-reachable` check, which could not fail. Done.
 
 Out of scope: C9 and C6 (they wait for [solution-validator#87](https://github.com/apostx/solution-validator/issues/87) and [#88](https://github.com/apostx/solution-validator/issues/88)), Lambda authorizers in the select, per-component results and `any-of` in the UI.
+
+Release (every iteration): its `feat` commits produce the next minor version; merge the release pull request when the iteration is complete.
+
+## Iteration 10 — Decouple with a queue (approved 2026-12-26)
+
+The product owner approved it on 2026-12-26 (option A of three). The others were:
+- C6, private access to object storage, which needs two new editor controls;
+- both challenges together.
+
+SolutionValidator 0.28.1 to 0.30.0 resolved the three issues that limited C7 and C9 and blocked C6 ([#86](https://github.com/apostx/solution-validator/issues/86), [#87](https://github.com/apostx/solution-validator/issues/87), [#88](https://github.com/apostx/solution-validator/issues/88)).
+
+1. **Upgrade to SolutionValidator 0.30.0**, in its own pull request:
+   - 0.28.1 treats a key property that names something other than a key as no customer-managed key (`KEY_NOT_A_KEY`).
+   - 0.29.0 adds `viaEvery` and `private` to `reachable`.
+   - 0.30.0 adds VPC peering connections and transit gateways (`aws` pack 0.18.0), which no challenge uses yet.
+2. **C9, "Absorb order spikes with a queue"** ([challenges.md](challenges.md#c9-absorb-order-spikes-with-a-queue-candidate)): an SQS queue between the function that accepts orders and the one that writes them. It uses `viaEvery`, so orders reach the table only through the queue. It is verified against 0.30.0, with fixtures and a walkthrough. No new editor controls are expected.
+
+Out of scope:
+- C6;
+- peering and transit gateways;
+- per-component results and `any-of` in the UI.
 
 Release (every iteration): its `feat` commits produce the next minor version; merge the release pull request when the iteration is complete.
 
