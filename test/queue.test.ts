@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { loadChallenges } from "../src/challenges/index";
 import { evaluate } from "../src/game/evaluate";
 import { renderEvidence } from "../src/game/messages";
+import { flowsBack } from "../src/game/solution";
 import { createGameRegistry } from "../src/validation/registry";
 
 const registry = createGameRegistry();
@@ -34,6 +35,13 @@ describe("C9, absorb order spikes with a queue", () => {
     expect(c9.palette.map((entry) => entry.type)).toEqual(
       expect.arrayContaining(["aws.sqs", "aws.sns"]),
     );
+  });
+
+  it("takes from the pack which actions carry their data back to the source", () => {
+    expect(flowsBack(registry, "receive")).toBe(true);
+    expect(flowsBack(registry, "send")).toBe(false);
+    expect(flowsBack(registry, "write")).toBe(false);
+    expect(flowsBack(registry, "unknown")).toBe(false);
   });
 
   it("names the chain in the direction the orders flow, through the receive", () => {

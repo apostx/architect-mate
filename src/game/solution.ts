@@ -228,6 +228,15 @@ export function connectionOptions(registry: Registry, targetType: string): Conne
 }
 
 /**
+ * Whether a connection with this action carries its data from the target to the source, as a
+ * function that receives from a queue does. The pack says so (`flow: "reverse"` on the action);
+ * the game only draws it.
+ */
+export function flowsBack(registry: Registry, action: string): boolean {
+  return registry.getAction(action)?.flow === "reverse";
+}
+
+/**
  * The ports a connection with this action may use: the ports of the `accepts` rules of the
  * target's type that name the action, in rule order. Rules without ports add none.
  */

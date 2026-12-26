@@ -4,6 +4,7 @@ import { componentLabel, type MessageContext, renderEvidence, withArticle } from
 import { presentationOf } from "../game/network";
 import {
   connectionOptions,
+  flowsBack,
   portsFor,
   setConnectionAction,
   setConnectionPort,
@@ -243,6 +244,23 @@ function ConnectionInspector({
           ))}
         </select>
       </label>
+      {intent.action !== undefined && flowsBack(registry, intent.action) && (
+        <div className="flow-note">
+          <Icon name="queue" size={16} />
+          <div>
+            <p className="flow-note-title">
+              The data flows the other way: from {componentLabel(context, intent.to)} to{" "}
+              {componentLabel(context, intent.from)}.
+            </p>
+            <p className="field-help">
+              {componentLabel(context, intent.from)} opens the connection and receives from{" "}
+              {componentLabel(context, intent.to)}, so the arrow points to{" "}
+              {componentLabel(context, intent.to)}. The chevrons on the line show where the data
+              goes.
+            </p>
+          </div>
+        </div>
+      )}
       {ports.length > 1 ? (
         <label className="field">
           <span className="field-label">Port</span>

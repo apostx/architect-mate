@@ -45,6 +45,9 @@
   --strip-security: #b0413e;
   --cat-security-bg: #f6e9e8;
   --cat-security-fg: #8f2f2c;
+  --strip-messaging: #a3367a;
+  --cat-messaging-bg: #f6e8f0;
+  --cat-messaging-fg: #8a2c66;
   --zone-0-bg: rgb(122 92 199 / 0.06);
   --zone-0-border: #a796de;
   --zone-0-title: #5b43a8;
@@ -105,6 +108,9 @@
     --strip-security: #ec8d87;
     --cat-security-bg: #3d2423;
     --cat-security-fg: #f3b1ac;
+    --strip-messaging: #ee8fc6;
+    --cat-messaging-bg: #3a2231;
+    --cat-messaging-fg: #f2b3d6;
     --zone-0-bg: rgb(185 166 242 / 0.07);
     --zone-0-border: #6d5cab;
     --zone-0-title: #c9bbf7;
@@ -446,6 +452,10 @@ select {
   --strip: var(--strip-security);
 }
 
+.component-node.category-messaging {
+  --strip: var(--strip-messaging);
+}
+
 /* The key that encrypts a card, and on a key, what it encrypts (design.md §22). */
 .key-badge {
   display: inline-flex;
@@ -564,6 +574,37 @@ select {
   fill: var(--edge);
 }
 
+/* Chevrons on a connection whose data flows to its source, as from a queue (design.md §24). */
+.connection-flow {
+  fill: none;
+  stroke: var(--strip-messaging);
+  stroke-width: 2.2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  pointer-events: none;
+}
+
+.flow-note {
+  display: flex;
+  gap: 10px;
+  padding: 10px 12px;
+  border: 1px solid color-mix(in srgb, var(--strip-messaging) 30%, transparent);
+  border-radius: 8px;
+  background: var(--cat-messaging-bg);
+}
+
+.flow-note > svg {
+  flex: none;
+  margin-top: 2px;
+  color: var(--cat-messaging-fg);
+}
+
+.flow-note-title {
+  margin: 0 0 4px;
+  font-weight: 600;
+  color: var(--cat-messaging-fg);
+}
+
 .canvas .react-flow__edge.verdict-pass .connection-start {
   fill: var(--pass);
 }
@@ -611,6 +652,11 @@ select {
 .type-icon.category-security {
   background: var(--cat-security-bg);
   color: var(--cat-security-fg);
+}
+
+.type-icon.category-messaging {
+  background: var(--cat-messaging-bg);
+  color: var(--cat-messaging-fg);
 }
 
 .connection-label {
@@ -1227,6 +1273,11 @@ select {
 .type-chip.category-data-store {
   background: var(--cat-data-bg);
   color: var(--cat-data-fg);
+}
+
+.type-chip.category-messaging {
+  background: var(--cat-messaging-bg);
+  color: var(--cat-messaging-fg);
 }
 
 .challenge-card-footer {
@@ -1850,6 +1901,14 @@ select {
 
 .palette-item-icon.category-security {
   color: var(--strip-security);
+}
+
+.palette-item-strip.category-messaging {
+  background: var(--strip-messaging);
+}
+
+.palette-item-icon.category-messaging {
+  color: var(--strip-messaging);
 }
 
 .palette-item-text {
