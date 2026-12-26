@@ -77,6 +77,12 @@ const PATHS: Record<string, ReactNode> = {
       <path d="M11 12l8-8M16 7l2 2M14 9l2 2" />
     </>
   ),
+  user: (
+    <>
+      <circle cx="12" cy="8" r="4" />
+      <path d="M4 21c0-4 3.6-7 8-7s8 3 8 7" />
+    </>
+  ),
   domain: (
     <>
       <path d="M4 20V8l5-3v15M9 20V4l11 4v12M3 20h18" />
@@ -126,6 +132,7 @@ const TYPE_ICONS: Record<string, IconName> = {
   "aws.autoscaling-group": "servers",
   "aws.rds": "database",
   "aws.kms-key": "key",
+  "aws.cognito-user-pool": "user",
 };
 
 const CATEGORY_ICONS: Record<string, IconName> = {

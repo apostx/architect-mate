@@ -12,7 +12,6 @@ import {
 import { type DragEvent, type RefObject, useCallback, useMemo, useRef, useState } from "react";
 import type { Component, Registry, Solution, Verdict } from "solution-validator";
 import type { Challenge, Position } from "../challenges/challenge";
-import { encryptedWith, keyOf } from "../game/keys";
 import { componentLabel, listOf, type MessageContext, roleLabel } from "../game/messages";
 import {
   type Box,
@@ -41,6 +40,7 @@ import {
   zoneSize,
   zonesFor,
 } from "../game/network";
+import { authorizerOf, encryptedWith, keyOf, signsInFor } from "../game/references";
 import { moveComponent, positionOf } from "../game/solution";
 import { ComponentNode, type ComponentNodeType } from "./ComponentNode";
 import { ConnectionEdge, type ConnectionEdgeType } from "./ConnectionEdge";
@@ -225,15 +225,23 @@ export function Canvas({
       return `${count} · ${[...new Set(domains)].join(", ")}`;
     };
 
-    /** The key that encrypts a card, and for a key, what it encrypts (design.md §22). */
-    const keysOf = (component: Component) => {
+    /**
+     * The key that encrypts a card and the user pool that signs in its callers, and for a key or
+     * a user pool, what uses it (design.md §22, §23).
+     */
+    const referencesOf = (component: Component) => {
       const key = keyOf(registry, component);
-      const encrypted = encryptedWith(solution, registry, component.id).map((other) =>
-        label(other.id),
-      );
+      const authorizer = authorizerOf(registry, component);
+      const labels = (others: readonly Component[]) => others.map((other) => label(other.id));
+      const encrypted = labels(encryptedWith(solution, registry, component.id));
+      const signedIn = labels(signsInFor(solution, registry, component.id));
       return {
         encryptionKey: key === undefined ? undefined : label(key),
-        encrypts: encrypted.length > 0 ? `Encrypts ${listOf(encrypted)}` : undefined,
+        authorizer: authorizer === undefined ? undefined : label(authorizer),
+        notes: [
+          ...(encrypted.length > 0 ? [`Encrypts ${listOf(encrypted)}`] : []),
+          ...(signedIn.length > 0 ? [`Signs in callers of ${listOf(signedIn)}`] : []),
+        ],
       };
     };
 
@@ -334,7 +342,7 @@ export function Canvas({
             filters: chips(component.id),
             spread: spreadOf(component),
             resizable: !readOnly && placeable && zonesInUse,
-            ...keysOf(component),
+            ...referencesOf(component),
           },
         });
       }
