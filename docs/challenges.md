@@ -200,7 +200,7 @@ The walkthrough has five steps (the two stores with their roles; the API, the fu
 - `authenticated`: from customers to the orders table: every chain passes an endpoint whose callers must sign in.
 - `not-reachable`: customers → the orders table.
 
-**Checked against 0.28.0 on 2026-12-26:** decidable. The API's `authorizer` is a reference to one component, so it would use the select from [design.md §22](design.md#22-encryption-keys--decided-2026-12-26), offering Cognito user pools.
+**Checked against 0.28.0 on 2026-12-26 (planned for iteration 9):** decidable. The API's `authorizer` is a reference to one component, so it would use the select from [design.md §22](design.md#22-encryption-keys--decided-2026-12-26), offering Cognito user pools.
 
 - Pass: the API with a Cognito user pool as its authorizer; also a Lambda authorizer function; also a design where customers also connect to the user pool.
 - Fail: no authorizer (`PATH_UNAUTHENTICATED`); a second API without an authorizer in front of the same function (`PATH_UNAUTHENTICATED`); an API that reads the table directly (`PATH_BYPASSES_VIA`).
