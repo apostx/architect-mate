@@ -1,6 +1,6 @@
 # Roadmap
 
-> **Status:** 2026-12-26 · **Current iteration: 8 (Protect the data), implemented, in review**
+> **Status:** 2026-12-26 · **Iteration 8 (Protect the data) is done; the next iteration is not approved yet**
 
 Only the current iteration is a commitment. Later iterations are proposals: their scope is confirmed with the product owner before each one starts. Decisions and open questions are in [design.md](design.md).
 
@@ -14,7 +14,7 @@ Only the current iteration is a commitment. Later iterations are proposals: thei
 | 5 | Networks in the editor | 0.5.0 | Done (released 2026-12-24) |
 | 6 | High availability | 0.6.0 | Done (released 2026-12-25) |
 | 7 | Private subnets that reach out | 0.7.0 | Done (released 2026-12-25) |
-| 8 | Protect the data | 0.8.0 | Implemented, in review |
+| 8 | Protect the data | 0.8.0 | Done (released 2026-12-26) |
 
 On 2026-12-24 the product owner approved iterations 2 to 5 together ("all of them can go"). The order is the developer AI's: the smallest and most independent first; the diagram style before the walkthrough and the networks, because both draw diagrams and network zones can reuse DomainMap's regions. Each iteration that changes the UI starts with designs for the product owner to choose from (design.md §8).
 
@@ -112,7 +112,7 @@ Out of scope: C6, regions, IP address ranges, and challenges for the checks adde
 
 Release (every iteration): its `feat` commits produce the next minor version; merge the release pull request when the iteration is complete.
 
-## Iteration 8 — Protect the data (approved 2026-12-25)
+## Iteration 8 — Protect the data (done, 0.8.0)
 
 The product owner approved it on 2026-12-25 (option A of three: the others were a challenge that accepts alternative designs with `any-of`, and per-component results in the results panel; both need new UI).
 
