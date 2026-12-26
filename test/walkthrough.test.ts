@@ -121,8 +121,8 @@ describe("step changes", () => {
     const context = { registry, challenge, solution: third.solution };
     const changes = stepChanges(registry, context, second.solution, third.solution);
     expect(changes.changes).toEqual([
-      "On Orders API, Routes: Path /orders, Target Place order",
       "Place order, a Lambda function",
+      "On Orders API, Routes: Path /orders, Target Place order",
       "Connection Orders API → Place order (invoke)",
     ]);
     expect([...changes.newIds].sort()).toEqual(["orders-api-to-place-order", "place-order"]);
