@@ -156,13 +156,19 @@ Verification ([fixtures](../test/fixtures/challenges/private-servers-download-up
 
 The walkthrough has two steps, because there are two requirements and every step must meet more of them (the servers in a private subnet with their security group; the public subnet, the internet gateway, the NAT gateway, both route tables and the connection), and four typical mistakes (the private route to the internet gateway, the NAT gateway in the private subnet, the public subnet without a route, the servers in the public subnet). The glossary has a NAT gateway term.
 
-### C6. Private access to object storage (blocked)
+### C6. Private access to object storage (candidate)
 
 *A function in a VPC writes reports to an S3 bucket. Security requires that this traffic does not go through the internet.*
 
 - `reachable`: the function (role) → the reports bucket (role), action `write`, with a gateway VPC endpoint.
 
 **Checked against 0.28.0 on 2026-12-26:** not checkable. A gateway endpoint and a NAT gateway both make the write pass, and `via: [{ "type": "aws.gateway-endpoint" }]` fails for both (`PATH_BYPASSES_VIA`), because `via` matches the components of the intent chain, not the gateways on a hop's route. The connection evidence tells the two apart (`PRIVATE_SERVICE_ROUTE` against `NAT_ROUTE`), but no requirement uses it. Reported as [solution-validator#88](https://github.com/apostx/solution-validator/issues/88); C6 waits for it.
+
+**Checked against 0.30.0 on 2026-12-26** (a build of the library, not installed yet): decidable with `reachable` and `private: true` (0.29.0). The reference passes (`PATH_PRIVATE`). These fail with `PATH_THROUGH_INTERNET`: a NAT gateway instead of the endpoint, and a function that is not attached to the VPC. These fail with `PATH_MISSING`: no endpoint, and an endpoint without a route to it.
+
+The editor cannot build it yet. It needs two new controls:
+- the endpoint's `services`, a list of references, which the inspector cannot edit;
+- a route whose destination is a service (the bucket), where the Routes section offers only `internet`.
 
 ### C7. Protect the orders data
 
@@ -245,7 +251,7 @@ Every requirement and every connection is decidable. With no API at all, `log-re
 - `reachable`: customers → the orders table (role), `via` a Lambda function, the queue (role) and a Lambda function, action `write`.
 - `uses`: at least one SQS queue.
 
-**Checked against 0.28.0 on 2026-12-26:** decidable, with one gap.
+**Checked against 0.28.0 on 2026-12-26:** decidable, with one gap, which 0.29.0 closes (see below).
 
 - Pass: the reference (the accepting function may `send` to the queue, the processing function may `receive` from it and `write` to the table).
 - Fail:
@@ -253,6 +259,8 @@ Every requirement and every connection is decidable. With no API at all, `log-re
   - an SNS topic instead of the queue (`uses` fails);
   - a connection from the queue to the processing function (`invoke`), which is how AWS diagrams draw it. The function polls the queue, so the connection goes from the function to the queue with `receive` (`PATH_MISSING`).
 - Gap: a design that keeps the queue and also lets the accepting function write to the table directly passes, because `via` needs only one chain through the queue ([solution-validator#87](https://github.com/apostx/solution-validator/issues/87)). The challenge can promise only "a path through the queue".
+
+**Checked against 0.30.0 on 2026-12-26** (a build of the library, not installed yet): with `viaEvery: true` (0.29.0), the reference passes (`PATH_ONLY_VIA`), and the design that also writes directly fails (`PATH_BYPASSES_VIA`). The other results are unchanged. The challenge can promise "only through the queue". It needs no new controls.
 
 ## Gaps: topics SolutionValidator cannot check yet
 
