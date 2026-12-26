@@ -148,6 +148,8 @@ SolutionValidator 0.28.1 to 0.30.0 resolved the three issues that limited C7 and
    - 0.28.1 treats a key property that names something other than a key as no customer-managed key (`KEY_NOT_A_KEY`).
    - 0.29.0 adds `viaEvery` and `private` to `reachable`.
    - 0.30.0 adds VPC peering connections and transit gateways (`aws` pack 0.18.0), which no challenge uses yet.
+
+   The game's tests pass unchanged. A store still qualifies as a key ([#97](https://github.com/apostx/solution-validator/issues/97), reported), so C7 keeps `references`. Done.
 2. **C9, "Absorb order spikes with a queue"** ([challenges.md](challenges.md#c9-absorb-order-spikes-with-a-queue-candidate)): an SQS queue between the function that accepts orders and the one that writes them. It uses `viaEvery`, so orders reach the table only through the queue. It is verified against 0.30.0, with fixtures and a walkthrough. No new editor controls are expected.
 
 Out of scope:
