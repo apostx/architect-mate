@@ -12,7 +12,8 @@ import {
 import { type DragEvent, type RefObject, useCallback, useMemo, useRef, useState } from "react";
 import type { Component, Registry, Solution, Verdict } from "solution-validator";
 import type { Challenge, Position } from "../challenges/challenge";
-import { componentLabel, type MessageContext, roleLabel } from "../game/messages";
+import { encryptedWith, keyOf } from "../game/keys";
+import { componentLabel, listOf, type MessageContext, roleLabel } from "../game/messages";
 import {
   type Box,
   CARD_SIZE,
@@ -224,6 +225,18 @@ export function Canvas({
       return `${count} · ${[...new Set(domains)].join(", ")}`;
     };
 
+    /** The key that encrypts a card, and for a key, what it encrypts (design.md §22). */
+    const keysOf = (component: Component) => {
+      const key = keyOf(registry, component);
+      const encrypted = encryptedWith(solution, registry, component.id).map((other) =>
+        label(other.id),
+      );
+      return {
+        encryptionKey: key === undefined ? undefined : label(key),
+        encrypts: encrypted.length > 0 ? `Encrypts ${listOf(encrypted)}` : undefined,
+      };
+    };
+
     const zones: ZoneNodeType[] = [];
     const gateways: GatewayNodeType[] = [];
     const cards: ComponentNodeType[] = [];
@@ -321,6 +334,7 @@ export function Canvas({
             filters: chips(component.id),
             spread: spreadOf(component),
             resizable: !readOnly && placeable && zonesInUse,
+            ...keysOf(component),
           },
         });
       }

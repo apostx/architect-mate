@@ -15,6 +15,8 @@ interface PropertyEditorProps {
   value: unknown;
   /** Components a reference may point to. */
   components: readonly ComponentOption[];
+  /** Shown under a reference with nothing to choose, such as "Add a KMS key first." */
+  emptyHint?: string | undefined;
   /** `undefined` removes the value, so the pack default applies. */
   onChange(value: unknown): void;
 }
@@ -25,9 +27,17 @@ function defaultOf(schema: PropertySchema): unknown {
 
 /**
  * An editor generated from a property's schema in the pack. Only the kinds of properties the
- * challenges expose are supported: enumerations, booleans and lists of objects.
+ * challenges expose are supported: enumerations, booleans, references to one component and lists
+ * of objects.
  */
-export function PropertyEditor({ name, schema, value, components, onChange }: PropertyEditorProps) {
+export function PropertyEditor({
+  name,
+  schema,
+  value,
+  components,
+  emptyHint,
+  onChange,
+}: PropertyEditorProps) {
   const title = schema.title ?? name;
   const effective = value ?? defaultOf(schema);
   const help = schema.description ? <p className="field-help">{schema.description}</p> : null;
@@ -47,6 +57,31 @@ export function PropertyEditor({ name, schema, value, components, onChange }: Pr
             </option>
           ))}
         </select>
+        {help}
+      </label>
+    );
+  }
+
+  if (schema.type === "string" && schema["x-component-ref"]) {
+    // Unset is a meaningful choice (for a KMS key: a key the provider manages), so it is offered.
+    const current = typeof value === "string" ? value : "";
+    const known = current === "" || components.some((component) => component.id === current);
+    return (
+      <label className="field">
+        <span className="field-label">{title}</span>
+        <select
+          value={current}
+          onChange={(event) => onChange(event.target.value === "" ? undefined : event.target.value)}
+        >
+          <option value="">None (default)</option>
+          {!known && <option value={current}>{current}</option>}
+          {components.map((component) => (
+            <option key={component.id} value={component.id}>
+              {component.label}
+            </option>
+          ))}
+        </select>
+        {components.length === 0 && emptyHint && <p className="field-help">{emptyHint}</p>}
         {help}
       </label>
     );

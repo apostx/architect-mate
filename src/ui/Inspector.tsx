@@ -1,6 +1,6 @@
-import type { IntentVerdict, Registry, Solution } from "solution-validator";
+import type { Component, IntentVerdict, Registry, Solution } from "solution-validator";
 import type { Challenge } from "../challenges/challenge";
-import { componentLabel, type MessageContext, renderEvidence } from "../game/messages";
+import { componentLabel, type MessageContext, renderEvidence, withArticle } from "../game/messages";
 import { presentationOf } from "../game/network";
 import {
   connectionOptions,
@@ -76,11 +76,29 @@ function ComponentInspector({
       : registry.getType(candidate.type)?.category === "external"
         ? 2
         : 1;
-  const others = solution.components
+  const ranked = solution.components
     .filter((candidate) => candidate.id !== id)
     .map((candidate, index) => ({ candidate, index }))
     .sort((a, b) => rank(a.candidate) - rank(b.candidate) || a.index - b.index)
-    .map(({ candidate }) => ({ id: candidate.id, label: candidate.label ?? candidate.id }));
+    .map(({ candidate }) => candidate);
+  const optionOf = (candidate: Component) => ({
+    id: candidate.id,
+    label: candidate.label ?? candidate.id,
+  });
+  const others = ranked.map(optionOf);
+  /** The components a property may refer to: the types the challenge names, or every other one. */
+  const candidatesFor = (name: string) => {
+    const types = entry?.references?.[name];
+    return types
+      ? ranked.filter((candidate) => types.includes(candidate.type)).map(optionOf)
+      : others;
+  };
+  const emptyHintFor = (name: string) => {
+    const types = entry?.references?.[name];
+    if (!types) return undefined;
+    const labels = types.map((type) => withArticle(registry.getType(type)?.label ?? type));
+    return `Add ${labels.join(" or ")} from the palette first.`;
+  };
   const roles = challenge.task.roles ?? [];
   const presentation = presentationOf(registry, component.type);
   const section = { challenge, registry, solution, locked, component, onChange };
@@ -151,7 +169,8 @@ function ComponentInspector({
                 name={name}
                 schema={schema}
                 value={component.properties?.[name]}
-                components={others}
+                components={candidatesFor(name)}
+                emptyHint={emptyHintFor(name)}
                 onChange={(value) => onChange(setProperty(solution, id, name, value))}
               />
             );
