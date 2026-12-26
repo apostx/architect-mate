@@ -260,7 +260,7 @@ Every requirement and every connection is decidable. With no API at all, `log-re
   - a connection from the queue to the processing function (`invoke`), which is how AWS diagrams draw it. The function polls the queue, so the connection goes from the function to the queue with `receive` (`PATH_MISSING`).
 - Gap: a design that keeps the queue and also lets the accepting function write to the table directly passes, because `via` needs only one chain through the queue ([solution-validator#87](https://github.com/apostx/solution-validator/issues/87)). The challenge can promise only "a path through the queue".
 
-**Checked against 0.30.0 on 2026-12-26** (a build of the library, not installed yet): with `viaEvery: true` (0.29.0), the reference passes (`PATH_ONLY_VIA`), and the design that also writes directly fails (`PATH_BYPASSES_VIA`). The other results are unchanged. The challenge can promise "only through the queue". It needs no new controls.
+**Checked against 0.30.0 on 2026-12-26** (a build of the library, not installed yet; planned for iteration 10): with `viaEvery: true` (0.29.0), the reference passes (`PATH_ONLY_VIA`), and the design that also writes directly fails (`PATH_BYPASSES_VIA`). The other results are unchanged. The challenge can promise "only through the queue". It needs no new controls.
 
 ## Gaps: topics SolutionValidator cannot check yet
 
