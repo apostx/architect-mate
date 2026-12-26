@@ -1,6 +1,6 @@
 # Challenges
 
-> **Status:** 2026-12-26 · C1 to C5, C7 and C8 are implemented, with guided walkthroughs, and checked with SolutionValidator 0.30.0. The others are candidates.
+> **Status:** 2026-12-26 · C1 to C5 and C7 to C9 are implemented, with guided walkthroughs, and checked with SolutionValidator 0.30.0. The others are candidates.
 
 This document records the direction for challenge content ([design.md §9](design.md#9-challenge-content--decided-2026-11-12)), candidate challenges, and what SolutionValidator cannot check yet.
 
@@ -244,23 +244,54 @@ Every requirement and every connection is decidable. With no API at all, `log-re
 - **Three typical mistakes:** no authorizer, a second API without sign-in, a function that may only write.
 - **Glossary:** user pool, authorizer and access logging.
 
-### C9. Absorb order spikes with a queue (candidate)
+### C9. Absorb order spikes with a queue
 
-*During sales, orders arrive faster than they can be processed. The API's function should only accept an order and put it in an SQS queue; another function receives the orders from the queue and writes them to the orders table.*
+**Implemented in Iteration 10** ([`src/challenges/absorb-order-spikes-with-a-queue.json`](../src/challenges/absorb-order-spikes-with-a-queue.json)), verified against SolutionValidator 0.30.0 on 2026-12-26, with the receive chevrons of [design.md §24](design.md#24-queues--decided-2026-12-26). It is the eighth challenge in the list.
 
-- `reachable`: customers → the orders table (role), `via` a Lambda function, the queue (role) and a Lambda function, action `write`.
-- `uses`: at least one SQS queue.
+*The online shop from the serverless orders API runs a sale, and orders arrive much faster than usual. The API's function only puts each order in an SQS queue. Another function takes the orders from the queue and writes them to the orders table, and no order may reach the table any other way.*
 
-**Checked against 0.28.0 on 2026-12-26:** decidable, with one gap, which 0.29.0 closes (see below).
+**Setup:**
+- **Palette:**
+  - API Gateway (routes);
+  - Lambda function (permissions);
+  - SQS queue (no properties);
+  - SNS topic (subscriptions), for the typical mistake;
+  - DynamoDB table (no properties).
+- **Provided:** Customers (`core.internet`, locked).
+- **Roles:** `order-queue`, `order-store`.
+- **Analysis:** logical level, `pack-defaults`.
+- **Difficulty:** intermediate.
 
-- Pass: the reference (the accepting function may `send` to the queue, the processing function may `receive` from it and `write` to the table).
-- Fail:
-  - no `send` or no `receive` permission (`PATH_MISSING`);
-  - an SNS topic instead of the queue (`uses` fails);
-  - a connection from the queue to the processing function (`invoke`), which is how AWS diagrams draw it. The function polls the queue, so the connection goes from the function to the queue with `receive` (`PATH_MISSING`).
-- Gap: a design that keeps the queue and also lets the accepting function write to the table directly passes, because `via` needs only one chain through the queue ([solution-validator#87](https://github.com/apostx/solution-validator/issues/87)). The challenge can promise only "a path through the queue".
+| Requirement | SolutionValidator check |
+|---|---|
+| `accept-orders` | `reachable` from Customers to the `order-queue` role, `via` a Lambda function, action `send` |
+| `hold-orders` | `uses` at least one component that is an `aws.sqs` and has the `order-queue` role |
+| `store-orders` | `reachable` from Customers to the `order-store` role, `via` a Lambda function, the `order-queue` role and a Lambda function, with `viaEvery`, action `write` |
 
-**Checked against 0.30.0 on 2026-12-26 (planned for iteration 10):** with `viaEvery: true` (0.29.0), the reference passes (`PATH_ONLY_VIA`), and the design that also writes directly fails (`PATH_BYPASSES_VIA`). The other results are unchanged. The challenge can promise "only through the queue". It needs no new controls.
+The candidate's single `reachable` requirement is split in two:
+- each walkthrough step then meets more requirements than the one before;
+- a design whose queue works, but whose processing does not, gets credit for the first part.
+
+`hold-orders` selects the role and the type together, so a topic with the role fails even if an unrelated queue is on the canvas.
+
+**Verification** ([fixtures](../test/fixtures/challenges/absorb-order-spikes-with-a-queue/)):
+- **Pass:** the reference: Accept order may send to the queue, and Process orders may receive from it and write to the table (`PATH_ONLY_VIA`).
+- **Fail:**
+  - the queue calls the processing function (`store-orders`, `PATH_MISSING`): the connection fails, because a function does not accept invoke from a queue;
+  - the accepting function also writes to the table (`store-orders`, `PATH_BYPASSES_VIA`);
+  - an SNS topic instead of the queue (`hold-orders`); `store-orders` passes, because the topic has the role;
+  - one function that sends, receives and writes (`store-orders`, `PATH_BYPASSES_VIA`): its write bypasses the queue;
+  - the API also routes to Process orders (`store-orders`, `PATH_BYPASSES_VIA`);
+  - no send permission (`accept-orders` and `store-orders`);
+  - no receive permission (`store-orders`).
+- **Incomplete:** the design of C1, with no order queue.
+
+Every requirement and every connection is decidable.
+
+**Walkthrough:**
+- **Two steps:** accept the orders into the queue, with the table marked as the order store; then process them from the queue.
+- **Three typical mistakes:** the queue calls the function, the accepting function also writes, a topic instead of a queue.
+- **Glossary:** message queue, event source mapping and decoupling.
 
 ## Gaps: topics SolutionValidator cannot check yet
 

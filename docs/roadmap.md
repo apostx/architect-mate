@@ -1,6 +1,6 @@
 # Roadmap
 
-> **Status:** 2026-12-26 · **Current iteration: 10 (Decouple with a queue), approved**
+> **Status:** 2026-12-26 · **Current iteration: 10 (Decouple with a queue), implemented, in review**
 
 Only the current iteration is a commitment. Later iterations are proposals: their scope is confirmed with the product owner before each one starts. Decisions and open questions are in [design.md](design.md).
 
@@ -16,7 +16,7 @@ Only the current iteration is a commitment. Later iterations are proposals: thei
 | 7 | Private subnets that reach out | 0.7.0 | Done (released 2026-12-25) |
 | 8 | Protect the data | 0.8.0 | Done (released 2026-12-26) |
 | 9 | Sign in | 0.9.0 | Done (released 2026-12-26) |
-| 10 | Decouple with a queue | 0.10.0 | Approved 2026-12-26 |
+| 10 | Decouple with a queue | 0.10.0 | Implemented, in review |
 
 On 2026-12-24 the product owner approved iterations 2 to 5 together ("all of them can go"). The order is the developer AI's: the smallest and most independent first; the diagram style before the walkthrough and the networks, because both draw diagrams and network zones can reuse DomainMap's regions. Each iteration that changes the UI starts with designs for the product owner to choose from (design.md §8).
 
@@ -150,7 +150,7 @@ SolutionValidator 0.28.1 to 0.30.0 resolved the three issues that limited C7 and
    - 0.30.0 adds VPC peering connections and transit gateways (`aws` pack 0.18.0), which no challenge uses yet.
 
    The game's tests pass unchanged. A store still qualifies as a key ([#97](https://github.com/apostx/solution-validator/issues/97), reported), so C7 keeps `references`. Done.
-2. **C9, "Absorb order spikes with a queue"** ([challenges.md](challenges.md#c9-absorb-order-spikes-with-a-queue-candidate)): an SQS queue between the function that accepts orders and the one that writes them. It uses `viaEvery`, so orders reach the table only through the queue. It is verified against 0.30.0, with fixtures and a walkthrough. No new editor controls are expected.
+2. **C9, "Absorb order spikes with a queue"** ([challenges.md](challenges.md#c9-absorb-order-spikes-with-a-queue)): an SQS queue between the function that accepts orders and the one that writes them. It uses `viaEvery`, so orders reach the table only through the queue. It is verified against 0.30.0, with fixtures and a walkthrough. It needed no new editor controls. The queue did need a look of its own: the product owner chose design A, chevrons on a receive connection that point back to the function ([design.md §24](design.md#24-queues--decided-2026-12-26)). Done.
 
 Out of scope:
 - C6;

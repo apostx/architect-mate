@@ -256,7 +256,26 @@ The product owner chose **variant A, "a select and a badge on the API card"**, o
 
 **Not built:** Lambda authorizers in the select, locks on connections (variant B), and what a user pool's accounts allow (MFA, sign-up), which no requirement checks.
 
-## 24. Open questions
+## 24. Queues — Decided (2026-12-26)
+
+The product owner chose **variant A, "the arrow as connected, with chevrons for the data"**, on 2026-12-26 from two designs on page 9 of the design canvas (§8). The other, B, drew a receive from the queue to the function, the way the orders flow, and stored it the library's way round.
+
+**Implemented** in `src/ui/ConnectionEdge.tsx`, `edgeGeometry.ts`, `Canvas.tsx`, `Inspector.tsx` and `icons.tsx`, and in `src/game/solution.ts` and `messages.ts`:
+
+- **The messaging category** (SQS queues, SNS topics) has a magenta colour in the palette, on cards, in the inspector, on the challenge cards and in the minimap. Queues have a tray icon, topics a broadcast icon. The minimap also gets the security colour, which it lacked.
+- **A connection whose data flows to its source**, such as a function that receives from a queue:
+  - The arrow still points from the function to the queue, as SolutionValidator models it.
+  - Two magenta chevrons on the line point back to the function.
+  - The pack decides which actions these are (`flow: "reverse"` on the core pack's `receive`); the game does not.
+- **The inspector** of such a connection says "The data flows the other way: from Order queue to Process orders.", and that the function opens the connection.
+- **Drawing is unchanged:** drag from the function to the queue and choose Receive. A connection from the queue to the function gets Invoke, the only action a function accepts, and SolutionValidator rejects it: the first typical mistake of C9.
+- **Results name chains the way the data flows** ("… → Order queue → Process orders → Orders table"), as the library's chain steps say (`flow: "reverse"`).
+
+**C9, "Absorb order spikes with a queue"** ([challenges.md](challenges.md#c9-absorb-order-spikes-with-a-queue)), uses it.
+
+**Not built:** drawing a receive in the data's direction (variant B), and other connection points for such connections: the receive arrow meets the send arrow at the queue's left side.
+
+## 25. Open questions
 
 These come from the vision or from the work so far. None is decided; ask the product owner before building anything that depends on them.
 
@@ -265,4 +284,4 @@ These come from the vision or from the work so far. None is decided; ask the pro
 | Q5 | Is a sandbox (free design) mode wanted later? | Not a first-release requirement. |
 | Q8 | Should GitHub Pages serve every `main` push or only releases? | Currently every push to `main`. |
 
-Decided: Q1 (§11), Q2 (§12), Q3 (§14), Q4 (§13), Q6 (§15), Q7 (§16), Q9 (§17), Q10 (§18). The network editor's layout, the high availability editing, the encryption key select and the sign-in badge were chosen without an open question (§20, §21, §22, §23).
+Decided: Q1 (§11), Q2 (§12), Q3 (§14), Q4 (§13), Q6 (§15), Q7 (§16), Q9 (§17), Q10 (§18). The network editor's layout, the high availability editing, the encryption key select, the sign-in badge and the receive chevrons were chosen without an open question (§20, §21, §22, §23, §24).
