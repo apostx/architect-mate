@@ -2,8 +2,8 @@ import { describe, expect, it } from "vitest";
 import { parseChallenge } from "../src/challenges/challenge";
 import { loadChallenges } from "../src/challenges/index";
 import { evaluate } from "../src/game/evaluate";
-import { encryptedWith, keyOf, keyProperty } from "../src/game/keys";
 import { renderEvidence } from "../src/game/messages";
+import { encryptedWith, keyOf, keyProperty } from "../src/game/references";
 import { stepChanges } from "../src/game/walkthrough";
 import { createGameRegistry } from "../src/validation/registry";
 

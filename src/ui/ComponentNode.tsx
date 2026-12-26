@@ -25,8 +25,13 @@ export type ComponentNodeData = {
   resizable: boolean;
   /** The name of the key that encrypts it, when the player chose one (design.md §22). */
   encryptionKey: string | undefined;
-  /** For a key: the components it encrypts, such as "Encrypts Orders table". */
-  encrypts: string | undefined;
+  /** The name of the user pool its callers sign in with, when the player chose one (§23). */
+  authorizer: string | undefined;
+  /**
+   * What uses it, for a key or a user pool: "Encrypts Orders table", "Signs in callers of
+   * Orders API".
+   */
+  notes: readonly string[];
 };
 
 export type ComponentNodeType = Node<ComponentNodeData, "component">;
@@ -90,7 +95,17 @@ export function ComponentNode({ data, selected }: NodeProps<ComponentNodeType>) 
           {data.encryptionKey}
         </span>
       )}
-      {data.encrypts !== undefined && <span className="component-node-note">{data.encrypts}</span>}
+      {data.authorizer !== undefined && (
+        <span className="key-badge" title={`Callers sign in with ${data.authorizer}`}>
+          <Icon name="user" size={11} strokeWidth={2.4} />
+          {data.authorizer}
+        </span>
+      )}
+      {data.notes.map((note) => (
+        <span key={note} className="component-node-note">
+          {note}
+        </span>
+      ))}
       {data.roles.length > 0 && (
         <span className="component-node-roles">
           {data.roles.map((role) => (
