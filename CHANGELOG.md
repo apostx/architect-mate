@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.10.0](https://github.com/apostx/architect-mate/compare/v0.9.0...v0.10.0) (2026-12-26)
+
+
+### Features
+
+* add the Absorb order spikes with a queue challenge (C9) ([57b83c6](https://github.com/apostx/architect-mate/commit/57b83c641f84bd8d95f99458e892ab879140488a))
+* show queues and where a receive's data flows on the canvas ([4e7f446](https://github.com/apostx/architect-mate/commit/4e7f446850de05ee58431c6f6848f3c44a8a38f7))
+
 ## [0.9.0](https://github.com/apostx/architect-mate/compare/v0.8.0...v0.9.0) (2026-12-26)
 
 
