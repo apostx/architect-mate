@@ -1,6 +1,6 @@
 # Challenges
 
-> **Status:** 2026-12-26 · C1 to C5, C7 and C8 are implemented, with guided walkthroughs, and checked with SolutionValidator 0.28.0. The others are candidates.
+> **Status:** 2026-12-26 · C1 to C5, C7 and C8 are implemented, with guided walkthroughs, and checked with SolutionValidator 0.30.0. The others are candidates.
 
 This document records the direction for challenge content ([design.md §9](design.md#9-challenge-content--decided-2026-11-12)), candidate challenges, and what SolutionValidator cannot check yet.
 
@@ -11,13 +11,13 @@ This document records the direction for challenge content ([design.md §9](desig
 - Later challenges may resemble system design interview problems, where SolutionValidator can check them.
 - Every requirement of a challenge maps to a SolutionValidator requirement. A challenge must not promise a check the library cannot make.
 
-## What SolutionValidator can check (v0.28.0)
+## What SolutionValidator can check (v0.30.0)
 
 Requirement types:
 
 | Type | Meaning |
 |---|---|
-| `reachable` | A matching target can be reached from a matching source through a chain of working intents (optionally for an action or port on the last hop). With `via`, the chain must pass through matching components, in order (since 0.16.0). |
+| `reachable` | A matching target can be reached from a matching source through a chain of working intents (optionally for an action or port on the last hop). With `via`, the chain must pass through matching components, in order (since 0.16.0); with `viaEvery`, every chain must (since 0.29.0). With `private`, no hop of the chain may go through the internet, as with a gateway VPC endpoint instead of a NAT gateway (since 0.29.0). |
 | `not-reachable` | No matching target is directly accessible from a matching source, whether or not an intent exists. Each port of the target is tried on its own (since 0.23.1); `port` checks only that one. |
 | `uses` | The solution contains at least `min` and at most `max` components that match a selector; `max: 0` forbids them (since 0.16.0). |
 | `redundant` | Every matching component runs in more than one failure domain (managed by the provider or spread by the design). With `level: "region"`, in more than one region; with `together`, the matches survive together (since 0.21.0). |
@@ -28,7 +28,7 @@ Requirement types:
 | `configured` | Every matching component has the listed controls on: encryption in transit, versioning, access logging, deletion protection (since 0.26.0). |
 | `any-of` | Passes when any of its alternatives (other requirements) passes; each alternative's result is kept (since 0.28.0). No challenge uses it yet. |
 
-Selectors pick components by provided `id`, `type`, `category`, `trait` or a `role` the player assigns. The `aws` pack (0.17.0) has API Gateway (with direct integrations to DynamoDB and S3, and authorizers), Lambda, DynamoDB, S3, SQS, SNS, EventBridge, Kinesis, Data Firehose, CloudFront (with origin access control), Route 53 records, Application Load Balancer, EC2, Auto Scaling groups, ECS services, EKS clusters, RDS (with Multi-AZ), ElastiCache, DAX, EFS, KMS keys, Secrets Manager secrets, Cognito user pools, VPC, subnets, internet, NAT and egress-only gateways, route tables, security groups, network ACLs and gateway VPC endpoints. Regions and cross-region copies are modeled since 0.21.0, backups since 0.23.0, and since 0.24.0 the VPC's default security group and internet gateways that carry connections only for components with public addresses. Since 0.27.0, requirements that check each matching component also return each component's result (`items`); the game does not show them yet. Check the library's `docs/formats.md` at the installed release tag before writing a challenge ([CLAUDE.md](../CLAUDE.md#solutionvalidator-dependency)).
+Selectors pick components by provided `id`, `type`, `category`, `trait` or a `role` the player assigns. The `aws` pack (0.18.0) has API Gateway (with direct integrations to DynamoDB and S3, and authorizers), Lambda, DynamoDB, S3, SQS, SNS, EventBridge, Kinesis, Data Firehose, CloudFront (with origin access control), Route 53 records, Application Load Balancer, EC2, Auto Scaling groups, ECS services, EKS clusters, RDS (with Multi-AZ), ElastiCache, DAX, EFS, KMS keys, Secrets Manager secrets, Cognito user pools, VPC, subnets, internet, NAT and egress-only gateways, route tables, security groups, network ACLs, gateway VPC endpoints, VPC peering connections and transit gateways (since 0.30.0). Regions and cross-region copies are modeled since 0.21.0, backups since 0.23.0, and since 0.24.0 the VPC's default security group and internet gateways that carry connections only for components with public addresses. Since 0.27.0, requirements that check each matching component also return each component's result (`items`); the game does not show them yet. Check the library's `docs/formats.md` at the installed release tag before writing a challenge ([CLAUDE.md](../CLAUDE.md#solutionvalidator-dependency)).
 
 ## Candidates
 
@@ -164,7 +164,7 @@ The walkthrough has two steps, because there are two requirements and every step
 
 **Checked against 0.28.0 on 2026-12-26:** not checkable. A gateway endpoint and a NAT gateway both make the write pass, and `via: [{ "type": "aws.gateway-endpoint" }]` fails for both (`PATH_BYPASSES_VIA`), because `via` matches the components of the intent chain, not the gateways on a hop's route. The connection evidence tells the two apart (`PRIVATE_SERVICE_ROUTE` against `NAT_ROUTE`), but no requirement uses it. Reported as [solution-validator#88](https://github.com/apostx/solution-validator/issues/88); C6 waits for it.
 
-**Checked against 0.30.0 on 2026-12-26** (a build of the library, not installed yet): decidable with `reachable` and `private: true` (0.29.0). The reference passes (`PATH_PRIVATE`). These fail with `PATH_THROUGH_INTERNET`: a NAT gateway instead of the endpoint, and a function that is not attached to the VPC. These fail with `PATH_MISSING`: no endpoint, and an endpoint without a route to it.
+**Checked against 0.30.0 on 2026-12-26:** decidable with `reachable` and `private: true` (0.29.0). The reference passes (`PATH_PRIVATE`). These fail with `PATH_THROUGH_INTERNET`: a NAT gateway instead of the endpoint, and a function that is not attached to the VPC. These fail with `PATH_MISSING`: no endpoint, and an endpoint without a route to it.
 
 The editor cannot build it yet. It needs two new controls:
 - the endpoint's `services`, a list of references, which the inspector cannot edit;
@@ -176,7 +176,7 @@ The editor cannot build it yet. It needs two new controls:
 
 *The online shop from the serverless orders API keeps its orders in a DynamoDB table, written by a Lambda function behind a public HTTPS API, and the function stores an invoice for every order in an S3 bucket. An audit requires that the orders are encrypted with a key the company manages, can be restored to any point in time within the last 30 days, and cannot be deleted by mistake; the invoices must keep every version, be reached only over encrypted connections, and must not be publicly accessible. Customers must still be able to place orders.*
 
-Palette: API Gateway (routes), Lambda function (permissions), DynamoDB table (KMS key, point-in-time recovery, deletion protection), S3 bucket (public access, versioning, TLS only) and KMS key (no properties). The table's KMS key offers only KMS keys (`references`, [challenge-format.md](challenge-format.md)), because the library accepts any store as a key ([#86](https://github.com/apostx/solution-validator/issues/86)). Provided: Customers (`core.internet`, locked). Roles: `order-store`, `invoice-store`. Analysis: logical level, `pack-defaults`. Difficulty: intermediate.
+Palette: API Gateway (routes), Lambda function (permissions), DynamoDB table (KMS key, point-in-time recovery, deletion protection), S3 bucket (public access, versioning, TLS only) and KMS key (no properties). The table's KMS key offers only KMS keys (`references`, [challenge-format.md](challenge-format.md)), because the library accepted any store as a key ([#86](https://github.com/apostx/solution-validator/issues/86)); since 0.28.1 it rejects functions and queues, but still accepts a bucket or a table ([#97](https://github.com/apostx/solution-validator/issues/97)). Provided: Customers (`core.internet`, locked). Roles: `order-store`, `invoice-store`. Analysis: logical level, `pack-defaults`. Difficulty: intermediate.
 
 | Requirement | SolutionValidator check |
 |---|---|
@@ -260,7 +260,7 @@ Every requirement and every connection is decidable. With no API at all, `log-re
   - a connection from the queue to the processing function (`invoke`), which is how AWS diagrams draw it. The function polls the queue, so the connection goes from the function to the queue with `receive` (`PATH_MISSING`).
 - Gap: a design that keeps the queue and also lets the accepting function write to the table directly passes, because `via` needs only one chain through the queue ([solution-validator#87](https://github.com/apostx/solution-validator/issues/87)). The challenge can promise only "a path through the queue".
 
-**Checked against 0.30.0 on 2026-12-26** (a build of the library, not installed yet; planned for iteration 10): with `viaEvery: true` (0.29.0), the reference passes (`PATH_ONLY_VIA`), and the design that also writes directly fails (`PATH_BYPASSES_VIA`). The other results are unchanged. The challenge can promise "only through the queue". It needs no new controls.
+**Checked against 0.30.0 on 2026-12-26 (planned for iteration 10):** with `viaEvery: true` (0.29.0), the reference passes (`PATH_ONLY_VIA`), and the design that also writes directly fails (`PATH_BYPASSES_VIA`). The other results are unchanged. The challenge can promise "only through the queue". It needs no new controls.
 
 ## Gaps: topics SolutionValidator cannot check yet
 
