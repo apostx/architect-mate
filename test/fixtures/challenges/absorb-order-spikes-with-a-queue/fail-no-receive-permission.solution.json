@@ -1,0 +1,143 @@
+{
+  "schemaVersion": 1,
+  "packs": ["core", "aws"],
+  "components": [
+    {
+      "id": "customers",
+      "type": "core.internet",
+      "label": "Customers",
+      "meta": {
+        "position": {
+          "x": 0,
+          "y": 160
+        }
+      }
+    },
+    {
+      "id": "orders-api",
+      "type": "aws.api-gateway",
+      "label": "Orders API",
+      "properties": {
+        "routes": [
+          {
+            "path": "/orders",
+            "target": "accept-order"
+          }
+        ]
+      },
+      "meta": {
+        "position": {
+          "x": 320,
+          "y": 160
+        }
+      }
+    },
+    {
+      "id": "accept-order",
+      "type": "aws.lambda",
+      "label": "Accept order",
+      "properties": {
+        "permissions": [
+          {
+            "resource": "order-queue",
+            "access": "send"
+          }
+        ]
+      },
+      "meta": {
+        "position": {
+          "x": 640,
+          "y": 160
+        }
+      }
+    },
+    {
+      "id": "order-queue",
+      "type": "aws.sqs",
+      "label": "Order queue",
+      "roles": ["order-queue"],
+      "meta": {
+        "position": {
+          "x": 960,
+          "y": 160
+        }
+      }
+    },
+    {
+      "id": "process-orders",
+      "type": "aws.lambda",
+      "label": "Process orders",
+      "properties": {
+        "permissions": [
+          {
+            "resource": "orders",
+            "access": "write"
+          }
+        ]
+      },
+      "meta": {
+        "position": {
+          "x": 960,
+          "y": 440
+        }
+      }
+    },
+    {
+      "id": "orders",
+      "type": "aws.dynamodb",
+      "label": "Orders table",
+      "roles": ["order-store"],
+      "meta": {
+        "position": {
+          "x": 640,
+          "y": 440
+        }
+      }
+    }
+  ],
+  "intents": [
+    {
+      "id": "customers-to-orders-api",
+      "from": "customers",
+      "to": "orders-api",
+      "action": "invoke",
+      "port": "https"
+    },
+    {
+      "id": "orders-api-to-accept-order",
+      "from": "orders-api",
+      "to": "accept-order",
+      "action": "invoke"
+    },
+    {
+      "id": "accept-order-to-order-queue",
+      "from": "accept-order",
+      "to": "order-queue",
+      "action": "send"
+    },
+    {
+      "id": "process-orders-to-order-queue",
+      "from": "process-orders",
+      "to": "order-queue",
+      "action": "receive"
+    },
+    {
+      "id": "process-orders-to-orders",
+      "from": "process-orders",
+      "to": "orders",
+      "action": "write"
+    }
+  ],
+  "meta": {
+    "note": "Process orders may write to the table, but has no permission to receive from the queue.",
+    "expected": {
+      "status": "evaluated",
+      "verdict": "fail",
+      "requirements": {
+        "accept-orders": "pass",
+        "hold-orders": "pass",
+        "store-orders": "fail"
+      }
+    }
+  }
+}

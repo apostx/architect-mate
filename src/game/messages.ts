@@ -128,13 +128,16 @@ function describeSelector(context: MessageContext, text: string): string {
 /** The chain a `reachable` result is based on (solution-validator#45). */
 export type Chain = NonNullable<RequirementResult["chain"]>;
 
-/** "Customers → Orders API → Place order", from a requirement's chain. */
+/**
+ * "Customers → Orders API → Place order", from a requirement's chain, in the direction the data
+ * flows: a step that receives from a queue (`flow: "reverse"`) carries the data from its `to`.
+ */
 function describeChain(context: MessageContext, chain: Chain): string {
   const first = chain[0];
   if (!first) return "";
-  return [first.from, ...chain.map((step) => step.to)]
-    .map((id) => componentLabel(context, id))
-    .join(" → ");
+  const source = (step: Chain[number]) => (step.flow === "reverse" ? step.to : step.from);
+  const target = (step: Chain[number]) => (step.flow === "reverse" ? step.from : step.to);
+  return [source(first), ...chain.map(target)].map((id) => componentLabel(context, id)).join(" → ");
 }
 
 /** Renders the library's list of `via` selectors ("type aws.lambda, then type aws.dax"). */

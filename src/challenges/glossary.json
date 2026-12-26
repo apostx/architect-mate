@@ -142,6 +142,21 @@
       "id": "access-logging",
       "term": "Access logging",
       "definition": "The API writes a log entry for every request to CloudWatch Logs: who called which path, when, and what the answer was."
+    },
+    {
+      "id": "message-queue",
+      "term": "Message queue",
+      "definition": "A service that keeps messages until a consumer takes them, such as an SQS queue. Producers send messages to it; consumers receive them, at their own pace, and delete each one once it is handled."
+    },
+    {
+      "id": "event-source-mapping",
+      "term": "Event source mapping",
+      "definition": "How Lambda reads a queue for a function: Lambda polls the queue and invokes the function with a batch of messages. The function's execution role needs a receive permission on the queue."
+    },
+    {
+      "id": "decoupling",
+      "term": "Decoupling",
+      "definition": "Parts of a system no longer wait for each other: the accepting function is done once the order is in the queue, and the processing takes the orders at its own pace, so a spike fills the queue instead of overloading the table."
     }
   ]
 }
