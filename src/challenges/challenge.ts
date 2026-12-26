@@ -1,5 +1,6 @@
 import {
   type AnalyzeOptions,
+  type ComponentType,
   type Finding,
   parseTask,
   type Registry,
@@ -22,6 +23,11 @@ export interface PaletteEntry {
    * offers. New zones get one of them (design.md §21).
    */
   readonly failureDomains?: readonly string[];
+  /**
+   * For a property that refers to one component (such as a table's KMS key): the component
+   * types the editor offers. Without it, every other component is offered (design.md §22).
+   */
+  readonly references?: Readonly<Record<string, readonly string[]>>;
 }
 
 /**
@@ -124,11 +130,13 @@ function parsePalette(value: unknown, registry: Registry, errors: string[]): Pal
       errors.push(`${path}.properties: ${String(name)} is not a property of ${entry.type}.`);
       return false;
     });
-    if (entry.failureDomains === undefined) return [{ type: entry.type, properties }];
+    const references = parseReferences(entry.references, type, properties, registry, path, errors);
+    const base = { type: entry.type, properties, ...(references ? { references } : {}) };
+    if (entry.failureDomains === undefined) return [base];
     const domains = entry.failureDomains;
     if (typeof type.traits.zone?.failureDomain !== "object") {
       errors.push(`${path}.failureDomains: ${entry.type} has no failure domain.`);
-      return [{ type: entry.type, properties }];
+      return [base];
     }
     if (
       !Array.isArray(domains) ||
@@ -137,10 +145,46 @@ function parsePalette(value: unknown, registry: Registry, errors: string[]): Pal
       new Set(domains).size !== domains.length
     ) {
       errors.push(`${path}.failureDomains must be a non-empty array of different strings.`);
-      return [{ type: entry.type, properties }];
+      return [base];
     }
-    return [{ type: entry.type, properties, failureDomains: [...domains] }];
+    return [{ ...base, failureDomains: [...domains] }];
   });
+}
+
+/** A palette entry's `references`: for editable single references, the types to offer. */
+function parseReferences(
+  value: unknown,
+  type: ComponentType,
+  properties: readonly string[],
+  registry: Registry,
+  path: string,
+  errors: string[],
+): Record<string, string[]> | undefined {
+  if (value === undefined) return undefined;
+  if (!isRecord(value)) {
+    errors.push(`${path}.references must be an object.`);
+    return undefined;
+  }
+  const references: Record<string, string[]> = {};
+  for (const [name, types] of Object.entries(value)) {
+    const schema = type.properties[name];
+    if (!properties.includes(name) || schema?.type !== "string" || !schema["x-component-ref"]) {
+      errors.push(
+        `${path}.references.${name} must name an editable property that refers to a component.`,
+      );
+      continue;
+    }
+    if (
+      !Array.isArray(types) ||
+      types.length === 0 ||
+      !types.every((candidate) => isNonEmptyString(candidate) && registry.getType(candidate))
+    ) {
+      errors.push(`${path}.references.${name} must be a non-empty array of known types.`);
+      continue;
+    }
+    references[name] = [...types];
+  }
+  return references;
 }
 
 /**

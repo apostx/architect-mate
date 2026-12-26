@@ -71,6 +71,12 @@ const PATHS: Record<string, ReactNode> = {
     </>
   ),
   shield: <path d="M12 3l7 3v5c0 4.5-3 8-7 10-4-2-7-5.5-7-10V6l7-3z" />,
+  key: (
+    <>
+      <circle cx="8" cy="15" r="4" />
+      <path d="M11 12l8-8M16 7l2 2M14 9l2 2" />
+    </>
+  ),
   domain: (
     <>
       <path d="M4 20V8l5-3v15M9 20V4l11 4v12M3 20h18" />
@@ -119,6 +125,7 @@ const TYPE_ICONS: Record<string, IconName> = {
   "aws.alb": "balancer",
   "aws.autoscaling-group": "servers",
   "aws.rds": "database",
+  "aws.kms-key": "key",
 };
 
 const CATEGORY_ICONS: Record<string, IconName> = {
@@ -127,6 +134,7 @@ const CATEGORY_ICONS: Record<string, IconName> = {
   compute: "function",
   "data-store": "database",
   network: "frame",
+  security: "key",
 };
 
 export function iconFor(type: string, category: string | undefined): IconName {

@@ -1,7 +1,13 @@
 import type { PropertySchema, Registry, Solution } from "solution-validator";
 import type { WalkthroughProblem } from "../challenges/walkthrough";
 import type { Evaluation } from "./evaluate";
-import { componentLabel, connectionLabel, type MessageContext, withArticle } from "./messages";
+import {
+  componentLabel,
+  connectionLabel,
+  listOf,
+  type MessageContext,
+  withArticle,
+} from "./messages";
 
 /** What a walkthrough step adds to the previous one, as text, and which ids are new. */
 export interface StepChanges {
@@ -23,12 +29,6 @@ function describeScalar(
     return componentLabel(context, value);
   }
   return String(value);
-}
-
-/** "A", "A and B", "A, B and C". */
-function listOf(items: readonly string[]): string {
-  if (items.length <= 1) return items.join("");
-  return `${items.slice(0, -1).join(", ")} and ${items.at(-1)}`;
 }
 
 /** A property value in words: "Path /orders, Target Place order". */
@@ -59,7 +59,7 @@ function describeValue(
 /**
  * The changes from `previous` to `next`, in words, from the solutions themselves: new
  * components and the zones they are placed in, settings that are new or changed, and new
- * connections.
+ * connections. Without `previous` (the first step), the task's provided components are not new.
  */
 export function stepChanges(
   registry: Registry,
@@ -69,9 +69,16 @@ export function stepChanges(
 ): StepChanges {
   const changes: string[] = [];
   const newIds = new Set<string>();
-  const before = new Map(
-    (previous?.components ?? []).map((component) => [component.id, component]),
-  );
+  // The first step starts from the canvas the player starts with: the task's provided components.
+  const start = previous?.components ?? context.challenge.task.provided ?? [];
+  const before = new Map<
+    string,
+    {
+      placement?: readonly string[];
+      roles?: readonly string[];
+      properties?: Record<string, unknown>;
+    }
+  >(start.map((component) => [component.id, component]));
   for (const component of next.components) {
     const type = registry.getType(component.type);
     const old = before.get(component.id);

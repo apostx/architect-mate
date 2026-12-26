@@ -35,6 +35,17 @@ const TEMPLATES: Partial<Record<EvidenceCode, string>> = {
   NOT_ACCESSIBLE: "Not directly accessible (combinations checked: {pairs}).",
 };
 
+/** Backup codes whose `source` is the component itself: its own backups. */
+const OWN_BACKUP_TEMPLATES: Partial<Record<EvidenceCode, string>> = {
+  BACKUP_SUFFICIENT: "{component} keeps backups as required.",
+  BACKUP_OFF: "{component} keeps no backups.",
+  POINT_IN_TIME_MISSING: "{component} keeps backups without point-in-time recovery.",
+  RETENTION_TOO_SHORT: "{component} keeps backups for {days} days, fewer than {required}.",
+  RETENTION_NOT_MODELED: "How long {component} keeps backups is not modeled.",
+  BACKUP_COPY_MISSING: "{component} keeps no copy of its backups outside its regions.",
+  BACKUP_COPY_UNKNOWN: "Whether {component} keeps its backups outside its regions is not known.",
+};
+
 /** Parameters that name a component type. */
 const TYPE_PARAMS = new Set(["type", "fromType", "toType"]);
 /** Parameters that hold a selector description, such as "role order-store". */
@@ -72,6 +83,12 @@ export function connectionLabel(context: MessageContext, id: string): string {
   const intent = context.solution.intents?.find((candidate) => candidate.id === id);
   if (!intent) return id;
   return `${componentLabel(context, intent.from)} → ${componentLabel(context, intent.to)}`;
+}
+
+/** "A", "A and B", "A, B and C". */
+export function listOf(items: readonly string[]): string {
+  if (items.length <= 1) return items.join("");
+  return `${items.slice(0, -1).join(", ")} and ${items.at(-1)}`;
 }
 
 /** Abbreviations that are spoken as words, not letter by letter: "a NAT gateway". */
@@ -166,6 +183,7 @@ function describeValue(
   }
   if (name === "role") return roleLabel(context, value);
   if (name === "property") return propertyTitle(context, value);
+  if (name === "control") return inSentence(context.registry.getControl(value)?.label ?? value);
   if (context.solution.components.some((component) => component.id === value)) {
     return componentLabel(context, value);
   }
@@ -191,7 +209,7 @@ function propertyTitle(context: MessageContext, name: string): string {
 export function inSentence(title: string): string {
   return title
     .split(" ")
-    .map((word) => (/^[A-Z][a-z]*$/.test(word) ? word.toLowerCase() : word))
+    .map((word) => (/^[A-Z][a-z]*(-[a-z]+)*$/.test(word) ? word.toLowerCase() : word))
     .join(" ");
 }
 
@@ -224,6 +242,14 @@ function templateFor(evidence: Evidence): string | undefined {
   if (evidence.code === "PROPERTY_ASSUMED" && evidence.params.value === "[]") {
     // The library writes the value as JSON; an empty list reads better as "none".
     return "{component} does not set {property}; by default it has none.";
+  }
+  if (
+    evidence.params.source !== undefined &&
+    evidence.params.source === evidence.params.component
+  ) {
+    // The component's own backups: "Orders table keeps no backups of Orders table" says it twice.
+    const own = OWN_BACKUP_TEMPLATES[evidence.code];
+    if (own) return own;
   }
   return TEMPLATES[evidence.code];
 }

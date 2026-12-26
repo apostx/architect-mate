@@ -23,6 +23,10 @@ export type ComponentNodeData = {
   spread: string | undefined;
   /** It can be stretched over neighbouring frames. */
   resizable: boolean;
+  /** The name of the key that encrypts it, when the player chose one (design.md §22). */
+  encryptionKey: string | undefined;
+  /** For a key: the components it encrypts, such as "Encrypts Orders table". */
+  encrypts: string | undefined;
 };
 
 export type ComponentNodeType = Node<ComponentNodeData, "component">;
@@ -80,6 +84,13 @@ export function ComponentNode({ data, selected }: NodeProps<ComponentNodeType>) 
           {data.spread}
         </span>
       )}
+      {data.encryptionKey !== undefined && (
+        <span className="key-badge" title={`Encrypted with ${data.encryptionKey}`}>
+          <Icon name="key" size={11} strokeWidth={2.4} />
+          {data.encryptionKey}
+        </span>
+      )}
+      {data.encrypts !== undefined && <span className="component-node-note">{data.encrypts}</span>}
       {data.roles.length > 0 && (
         <span className="component-node-roles">
           {data.roles.map((role) => (

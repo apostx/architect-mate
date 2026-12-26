@@ -42,6 +42,9 @@
   --tag-bg: #eceff3;
   --tag-fg: #4a5568;
   --strip-network: #7a5cc7;
+  --strip-security: #b0413e;
+  --cat-security-bg: #f6e9e8;
+  --cat-security-fg: #8f2f2c;
   --zone-0-bg: rgb(122 92 199 / 0.06);
   --zone-0-border: #a796de;
   --zone-0-title: #5b43a8;
@@ -99,6 +102,9 @@
     --tag-bg: #2e2e2b;
     --tag-fg: #cfcfca;
     --strip-network: #b9a6f2;
+    --strip-security: #ec8d87;
+    --cat-security-bg: #3d2423;
+    --cat-security-fg: #f3b1ac;
     --zone-0-bg: rgb(185 166 242 / 0.07);
     --zone-0-border: #6d5cab;
     --zone-0-title: #c9bbf7;
@@ -436,6 +442,32 @@ select {
   --strip: var(--strip-data);
 }
 
+.component-node.category-security {
+  --strip: var(--strip-security);
+}
+
+/* The key that encrypts a card, and on a key, what it encrypts (design.md §22). */
+.key-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  max-width: 100%;
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: var(--cat-security-bg);
+  color: var(--cat-security-fg);
+  font-size: 11px;
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.component-node-note {
+  font-size: 11.5px;
+  color: var(--fg);
+}
+
 .component-node.selected {
   border: 3px solid var(--accent);
   padding: 16px 10px 10px 16px;
@@ -574,6 +606,11 @@ select {
 .type-icon.category-data-store {
   background: var(--cat-data-bg);
   color: var(--cat-data-fg);
+}
+
+.type-icon.category-security {
+  background: var(--cat-security-bg);
+  color: var(--cat-security-fg);
 }
 
 .connection-label {
@@ -1805,6 +1842,14 @@ select {
 
 .palette-item-icon.category-network {
   color: var(--strip-network);
+}
+
+.palette-item-strip.category-security {
+  background: var(--strip-security);
+}
+
+.palette-item-icon.category-security {
+  color: var(--strip-security);
 }
 
 .palette-item-text {
