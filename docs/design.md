@@ -222,7 +222,7 @@ The product owner chose **variant A, "stretch a card across subnets"**, on 2026-
 
 The product owner chose **variant B, "a select and a key badge on the card"**, on 2026-12-26 from three designs on page 7 of the design canvas (§8); the others had only the select (A) and a dashed "encrypted with" line from the store to its key (C).
 
-**Implemented** in `src/ui/PropertyEditor.tsx`, `Inspector.tsx`, `ComponentNode.tsx`, `Canvas.tsx`, `icons.tsx`, `src/game/keys.ts` and `src/challenges/challenge.ts`:
+**Implemented** in `src/ui/PropertyEditor.tsx`, `Inspector.tsx`, `ComponentNode.tsx`, `Canvas.tsx`, `icons.tsx`, `src/game/references.ts` and `src/challenges/challenge.ts`:
 
 - **A property that refers to one component** (an `x-component-ref` string, such as a table's KMS key) is a select in the inspector: "None (default)" and the components it may refer to. The pack's help text says what unset means ("a key AWS manages"). Removing the component clears the reference, as for list items.
 - **The types it offers** come from the challenge: a palette entry's `references` names them per property (C7: only `aws.kms-key` for the table's `kmsKey`). Without `references`, every other component is offered. SolutionValidator accepts any store with read or write access levels as a key, so the challenge names the type ([solution-validator#86](https://github.com/apostx/solution-validator/issues/86)); the game does not decide which components are keys. With no component of those types, the select says to add one from the palette.
@@ -236,7 +236,27 @@ The product owner chose **variant B, "a select and a key badge on the card"**, o
 
 **Not built:** editing integers (a table's recovery period) and lists of references (an AWS Backup plan's resources), a key on the S3 bucket, and key rotation, which no requirement checks.
 
-## 23. Open questions
+## 23. Sign-in — Decided (2026-12-26)
+
+The product owner chose **variant A, "a select and a badge on the API card"**, on 2026-12-26 from two designs on page 8 of the design canvas (§8). The other, B, also showed a lock on every connection into an API with an authorizer.
+
+**Implemented** in `src/game/references.ts`, `src/ui/Canvas.tsx`, `ComponentNode.tsx` and `icons.tsx`. It reuses §22:
+
+- **The select:** an API's authorizer refers to one component, so the inspector shows the select of §22: "None (default)" and the components of the types the palette entry's `references` lists. C8 lists only Cognito user pools, although the pack also accepts a Lambda authorizer function. With no user pool on the canvas, the select says "Add a Cognito user pool from the palette first." The pack's help text says what unset means ("callers need not authenticate").
+- **On the canvas:**
+  - The card of a component whose pack `endpoint.authentication` trait binds a property (the API's `authorizer`) shows a badge with the user pool's name and a person icon. Its tooltip reads "Callers sign in with …".
+  - The user pool's card says what it signs in for ("Signs in callers of Orders API").
+  - Both only repeat the setting: no line is drawn, and nothing says that a requirement passed.
+  - A card can have both a key badge and a sign-in badge, and both notes.
+- **Cognito user pools** have the security colour and a person icon.
+- **No connection to the user pool is needed:** SolutionValidator checks the sign-in on the way through the API. A design that also connects Customers to the user pool works (`pass-customers-connect-to-user-pool`).
+- **Walkthrough changes** list new components before the changes to the others, so that a setting never names a component before it is added ("Customer accounts, a Cognito user pool" before "On Orders API, Authorizer: Customer accounts"). This changes the order in every challenge's walkthrough where a step adds a component and also changes another one.
+
+**C8, "Only signed-in customers see their orders"** ([challenges.md](challenges.md#c8-only-signed-in-customers-see-their-orders)), uses it.
+
+**Not built:** Lambda authorizers in the select, locks on connections (variant B), and what a user pool's accounts allow (MFA, sign-up), which no requirement checks.
+
+## 24. Open questions
 
 These come from the vision or from the work so far. None is decided; ask the product owner before building anything that depends on them.
 
@@ -245,4 +265,4 @@ These come from the vision or from the work so far. None is decided; ask the pro
 | Q5 | Is a sandbox (free design) mode wanted later? | Not a first-release requirement. |
 | Q8 | Should GitHub Pages serve every `main` push or only releases? | Currently every push to `main`. |
 
-Decided: Q1 (§11), Q2 (§12), Q3 (§14), Q4 (§13), Q6 (§15), Q7 (§16), Q9 (§17), Q10 (§18). The network editor's layout, the high availability editing and the encryption key select were chosen without an open question (§20, §21, §22).
+Decided: Q1 (§11), Q2 (§12), Q3 (§14), Q4 (§13), Q6 (§15), Q7 (§16), Q9 (§17), Q10 (§18). The network editor's layout, the high availability editing, the encryption key select and the sign-in badge were chosen without an open question (§20, §21, §22, §23).

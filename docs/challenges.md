@@ -1,6 +1,6 @@
 # Challenges
 
-> **Status:** 2026-12-26 · C1 to C5 and C7 are implemented, with guided walkthroughs, and checked with SolutionValidator 0.28.0. The others are candidates.
+> **Status:** 2026-12-26 · C1 to C5, C7 and C8 are implemented, with guided walkthroughs, and checked with SolutionValidator 0.28.0. The others are candidates.
 
 This document records the direction for challenge content ([design.md §9](design.md#9-challenge-content--decided-2026-11-12)), candidate challenges, and what SolutionValidator cannot check yet.
 
@@ -192,19 +192,51 @@ Verification ([fixtures](../test/fixtures/challenges/protect-the-orders-data/)):
 
 The walkthrough has five steps (the two stores with their roles; the API, the function, its permissions and the connections; the KMS key, the table's key and the function's grant; point-in-time recovery and deletion protection; versioning and TLS only), and five typical mistakes (no grant on the key, a decrypt-only grant, the key AWS manages, deletion protection without backups, a public bucket). The glossary has terms for customer-managed keys, point-in-time recovery, deletion protection, versioning and encryption in transit.
 
-### C8. Only signed-in customers see their orders (candidate)
+### C8. Only signed-in customers see their orders
 
-*The online shop adds an order history. Customers read their orders through the HTTPS API, a Lambda function reads the orders table, and only customers who signed in with their shop account may get an answer. The table must not be publicly accessible.*
+**Implemented in Iteration 9** ([`src/challenges/only-signed-in-customers-see-their-orders.json`](../src/challenges/only-signed-in-customers-see-their-orders.json)), verified against SolutionValidator 0.28.0 on 2026-12-26, with the sign-in badge of [design.md §23](design.md#23-sign-in--decided-2026-12-26). It is the seventh challenge in the list.
 
-- `reachable`: customers → the orders table (role), `via` a Lambda function, action `read`.
-- `authenticated`: from customers to the orders table: every chain passes an endpoint whose callers must sign in.
-- `not-reachable`: customers → the orders table.
+*The online shop from the serverless orders API adds an order history. Customers read their orders through the HTTPS API, and a Lambda function reads them from the orders table in DynamoDB. Only customers who signed in with their shop account may get an answer. Every request to the API must be logged, so that the shop can see who asked for what.*
 
-**Checked against 0.28.0 on 2026-12-26 (planned for iteration 9):** decidable. The API's `authorizer` is a reference to one component, so it would use the select from [design.md §22](design.md#22-encryption-keys--decided-2026-12-26), offering Cognito user pools.
+**Setup:**
+- **Palette:**
+  - API Gateway (routes, authorizer, access logging);
+  - Lambda function (permissions);
+  - DynamoDB table (no properties);
+  - Cognito user pool (no properties).
+- **The authorizer select** offers only Cognito user pools (`references`).
+- **Provided:** Customers (`core.internet`, locked).
+- **Role:** `order-store`.
+- **Analysis:** logical level, `pack-defaults`.
+- **Difficulty:** introductory.
 
-- Pass: the API with a Cognito user pool as its authorizer; also a Lambda authorizer function; also a design where customers also connect to the user pool.
-- Fail: no authorizer (`PATH_UNAUTHENTICATED`); a second API without an authorizer in front of the same function (`PATH_UNAUTHENTICATED`); an API that reads the table directly (`PATH_BYPASSES_VIA`).
-- The table as the authorizer is a `model-validity` error (`NETWORK_REFERENCE_INVALID`): the select would not offer it.
+| Requirement | SolutionValidator check |
+|---|---|
+| `read-orders` | `reachable` from Customers to the `order-store` role, `via` a Lambda function, action `read` |
+| `signed-in` | `authenticated` from Customers to the `order-store` role: something reaches it, and every chain that does passes an endpoint whose callers must sign in |
+| `log-requests` | `configured`, every `aws.api-gateway`, `access-logging` |
+
+The table's `not-reachable` check of the candidate was left out: a DynamoDB table is never directly accessible without a permission, so it could not fail. Access logging took its place.
+
+**Verification** ([fixtures](../test/fixtures/challenges/only-signed-in-customers-see-their-orders/)):
+- **Pass:**
+  - the reference (the API with the user pool as its authorizer and access logging on, and a function that may read the table);
+  - the reference with a connection from Customers to the user pool.
+- **Fail:**
+  - no authorizer (`signed-in`, `PATH_UNAUTHENTICATED`);
+  - a second API without an authorizer in front of the same function (`signed-in`, `PATH_UNAUTHENTICATED` with that chain);
+  - a function that may only write (`read-orders`; `signed-in` fails too, because nothing reaches the orders);
+  - the API reading the table directly (`read-orders`, `PATH_BYPASSES_VIA`);
+  - no access logging (`log-requests`);
+  - the defaults only (`signed-in` and `log-requests`).
+- **Incomplete:** the order store role unassigned.
+
+Every requirement and every connection is decidable. With no API at all, `log-requests` fails (`SELECTOR_EMPTY`) and `signed-in` fails (`PATH_MISSING`), checked on 2026-12-26.
+
+**Walkthrough:**
+- **Three steps:** the order path; the user pool as the API's authorizer; access logging.
+- **Three typical mistakes:** no authorizer, a second API without sign-in, a function that may only write.
+- **Glossary:** user pool, authorizer and access logging.
 
 ### C9. Absorb order spikes with a queue (candidate)
 
