@@ -167,6 +167,7 @@ const TYPE_ICONS: Record<string, IconName> = {
   "aws.sqs": "queue",
   "aws.sns": "topic",
   "aws.route53-record": "signpost",
+  "aws.secret": "lock",
 };
 
 const CATEGORY_ICONS: Record<string, IconName> = {

@@ -1,0 +1,119 @@
+{
+  "schemaVersion": 1,
+  "packs": ["core", "aws"],
+  "components": [
+    {
+      "id": "customers",
+      "type": "core.internet",
+      "label": "Customers",
+      "meta": {
+        "position": {
+          "x": 0,
+          "y": 160
+        }
+      }
+    },
+    {
+      "id": "checkout-api",
+      "type": "aws.api-gateway",
+      "label": "Checkout API",
+      "properties": {
+        "routes": [
+          {
+            "path": "/checkout",
+            "target": "check-out"
+          }
+        ]
+      },
+      "meta": {
+        "position": {
+          "x": 320,
+          "y": 160
+        }
+      }
+    },
+    {
+      "id": "check-out",
+      "type": "aws.lambda",
+      "label": "Check out",
+      "properties": {
+        "permissions": [
+          {
+            "resource": "payment-key",
+            "access": "read"
+          },
+          {
+            "resource": "shop-key",
+            "access": "encrypt-decrypt"
+          }
+        ]
+      },
+      "meta": {
+        "position": {
+          "x": 640,
+          "y": 160
+        }
+      }
+    },
+    {
+      "id": "payment-key",
+      "type": "aws.secret",
+      "label": "Payment key",
+      "roles": ["payment-key"],
+      "properties": {
+        "kmsKey": "shop-key",
+        "rotation": true
+      },
+      "meta": {
+        "position": {
+          "x": 960,
+          "y": 160
+        }
+      }
+    },
+    {
+      "id": "shop-key",
+      "type": "aws.kms-key",
+      "label": "Shop key",
+      "meta": {
+        "position": {
+          "x": 960,
+          "y": 420
+        }
+      }
+    }
+  ],
+  "intents": [
+    {
+      "id": "customers-to-checkout-api",
+      "from": "customers",
+      "to": "checkout-api",
+      "action": "invoke",
+      "port": "https"
+    },
+    {
+      "id": "checkout-api-to-check-out",
+      "from": "checkout-api",
+      "to": "check-out",
+      "action": "invoke"
+    },
+    {
+      "id": "check-out-to-payment-key",
+      "from": "check-out",
+      "to": "payment-key",
+      "action": "read"
+    }
+  ],
+  "meta": {
+    "note": "Encrypt and decrypt on the key, more than reading needs, also works.",
+    "expected": {
+      "status": "evaluated",
+      "verdict": "pass",
+      "requirements": {
+        "read-key": "pass",
+        "own-key": "pass",
+        "rotate-key": "pass"
+      }
+    }
+  }
+}

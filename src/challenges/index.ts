@@ -8,6 +8,7 @@ import { type GlossaryTerm, parseGlossary } from "./glossary";
 import glossaryFile from "./glossary.json";
 import highlyAvailableWebTier from "./highly-available-web-tier.json";
 import keepACopyOfTheOrdersInAnotherRegion from "./keep-a-copy-of-the-orders-in-another-region.json";
+import keepThePaymentKeyInASecret from "./keep-the-payment-key-in-a-secret.json";
 import onlySignedInCustomersSeeTheirOrders from "./only-signed-in-customers-see-their-orders.json";
 import privateAccessToObjectStorage from "./private-access-to-object-storage.json";
 import privateServersDownloadUpdates from "./private-servers-download-updates.json";
@@ -37,6 +38,7 @@ export const CHALLENGE_FILES: readonly unknown[] = [
   containersInTwoZones,
   keepACopyOfTheOrdersInAnotherRegion,
   surviveARegionOutage,
+  keepThePaymentKeyInASecret,
 ];
 
 /**

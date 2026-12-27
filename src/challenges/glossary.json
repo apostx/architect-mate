@@ -247,6 +247,16 @@
       "id": "failover-routing",
       "term": "Failover routing",
       "definition": "A Route 53 routing policy: the record answers with the first target while it is healthy and with the next one when its health check fails. The standby gets no traffic until then (active-passive)."
+    },
+    {
+      "id": "secret",
+      "term": "Secret",
+      "definition": "A value such as a password or an API key, kept in AWS Secrets Manager instead of in code or configuration. Only those whose role may read it get the value, and every read is logged."
+    },
+    {
+      "id": "secret-rotation",
+      "term": "Secret rotation",
+      "definition": "Replacing a secret's value on a schedule. Secrets Manager runs a rotation function that sets a new value at the provider and in the secret, so a leaked value stops working."
     }
   ]
 }
