@@ -1,6 +1,6 @@
 # Roadmap
 
-> **Status:** 2026-12-27 · **Current iteration: 12 (Fan out every order), implemented, in review**, the second of ten approved together
+> **Status:** 2026-12-27 · **Current iteration: 13 (Store contact messages without code), approved**, the third of ten approved together
 
 Only the current iteration is a commitment. Later iterations are proposals: their scope is confirmed with the product owner before each one starts. Decisions and open questions are in [design.md](design.md).
 
@@ -18,8 +18,8 @@ Only the current iteration is a commitment. Later iterations are proposals: thei
 | 9 | Sign in | 0.9.0 | Done (released 2026-12-26) |
 | 10 | Decouple with a queue | 0.10.0 | Done (released 2026-12-26) |
 | 11 | Stream events to a data lake | 0.11.0 | Done (released 2026-12-27) |
-| 12 | Fan out every order | 0.12.0 | Implemented, in review |
-| 13 | Undo mistakes on the orders data | 0.13.0 | Approved 2026-12-27 |
+| 12 | Fan out every order | 0.12.0 | Done (released 2026-12-27) |
+| 13 | Store contact messages without code | 0.13.0 | Approved 2026-12-27 |
 | 14 | Private access to object storage | 0.14.0 | Approved 2026-12-27 |
 | 15 | A database that survives a zone failure | 0.15.0 | Approved 2026-12-27 |
 | 16 | Containers in two zones | 0.16.0 | Approved 2026-12-27 |
@@ -180,13 +180,16 @@ Release (every iteration): its `feat` commits produce the next minor version; me
 
 1. **C10, "Stream events to a data lake"** ([challenges.md](challenges.md#c10-stream-events-to-a-data-lake)): a function puts the shop's click events into a Kinesis data stream, encrypted with the shop's key, and Data Firehose delivers them to an S3 bucket that the internet cannot reach. It uses `reachable` with `viaEvery`, `encrypted` with a customer-managed key and `not-reachable`, verified against 0.30.0, with eleven fixtures, a walkthrough of three steps and three typical mistakes, and three glossary terms. It needed no new editor controls: Kinesis and Firehose have the messaging look of [design.md §24](design.md#24-queues--decided-2026-12-26), and Firehose's receive from the stream has its chevrons. Done.
 
-## Iteration 12 — Fan out every order (approved 2026-12-27)
+## Iteration 12 — Fan out every order (done, 0.12.0)
 
 1. **C11, "Fan out every order"** ([challenges.md](challenges.md#c11-fan-out-every-order)): an SNS topic delivers every order both to the function that writes the orders table and to the one that records analytics. It uses `reachable` with `viaEvery` through the topic to both stores, verified against 0.30.0, with ten fixtures, a walkthrough of three steps and three typical mistakes, and three glossary terms. SQS stays out of its palette: one queue that both functions receive from would pass, although each order would reach only one of them ([solution-validator#99](https://github.com/apostx/solution-validator/issues/99), reported). Done.
 
-## Iteration 13 — Undo mistakes on the orders data (approved 2026-12-27)
+## Iteration 13 — Store contact messages without code (approved 2026-12-27)
 
-1. **C12, "Undo mistakes on the orders data"** ([challenges.md](challenges.md#c12-undo-mistakes-on-the-orders-data-candidate)): point-in-time recovery and deletion protection on the orders table, versioning on the invoices bucket (`recoverable` with `pointInTime`, `configured`). Every setting is a switch the inspector can edit. To be verified against the installed version.
+The planned challenge, "Undo mistakes on the orders data", was replaced when the iteration started: point-in-time recovery, deletion protection and versioning are already C7's requirements.
+
+1. **Upgrade to SolutionValidator 0.31.0**, in its own pull request. 0.31.0 adds VPN and Direct Connect connections to on-premises networks (`aws` pack 0.19.0), which no challenge uses yet. The game's tests pass unchanged, and the open issues [#98](https://github.com/apostx/solution-validator/issues/98) to [#101](https://github.com/apostx/solution-validator/issues/101) behave the same. Done.
+2. **C12, "Store contact messages without code"** ([challenges.md](challenges.md#c12-store-contact-messages-without-code-candidate)): an API Gateway route writes the contact messages to a DynamoDB table through a service integration, with no Lambda function (`uses` with `max: 0`), a customer-managed key and access logging. Every setting is one the inspector can edit.
 
 ## Iteration 14 — Private access to object storage (approved 2026-12-27)
 

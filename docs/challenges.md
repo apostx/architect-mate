@@ -1,6 +1,6 @@
 # Challenges
 
-> **Status:** 2026-12-26 · C1 to C5 and C7 to C11 are implemented, with guided walkthroughs, and checked with SolutionValidator 0.30.0. The others are candidates; iterations 13 to 20 of the [roadmap](roadmap.md) plan C12 to C17 and C6.
+> **Status:** 2026-12-27 · C1 to C5 and C7 to C11 are implemented, with guided walkthroughs, and checked with SolutionValidator 0.31.0. The others are candidates; iterations 13 to 20 of the [roadmap](roadmap.md) plan C12 to C17 and C6.
 
 This document records the direction for challenge content ([design.md §9](design.md#9-challenge-content--decided-2026-11-12)), candidate challenges, and what SolutionValidator cannot check yet.
 
@@ -11,7 +11,7 @@ This document records the direction for challenge content ([design.md §9](desig
 - Later challenges may resemble system design interview problems, where SolutionValidator can check them.
 - Every requirement of a challenge maps to a SolutionValidator requirement. A challenge must not promise a check the library cannot make.
 
-## What SolutionValidator can check (v0.30.0)
+## What SolutionValidator can check (v0.31.0)
 
 Requirement types:
 
@@ -28,7 +28,7 @@ Requirement types:
 | `configured` | Every matching component has the listed controls on: encryption in transit, versioning, access logging, deletion protection (since 0.26.0). |
 | `any-of` | Passes when any of its alternatives (other requirements) passes; each alternative's result is kept (since 0.28.0). No challenge uses it yet. |
 
-Selectors pick components by provided `id`, `type`, `category`, `trait` or a `role` the player assigns. The `aws` pack (0.18.0) has API Gateway (with direct integrations to DynamoDB and S3, and authorizers), Lambda, DynamoDB, S3, SQS, SNS, EventBridge, Kinesis, Data Firehose, CloudFront (with origin access control), Route 53 records, Application Load Balancer, EC2, Auto Scaling groups, ECS services, EKS clusters, RDS (with Multi-AZ), ElastiCache, DAX, EFS, KMS keys, Secrets Manager secrets, Cognito user pools, VPC, subnets, internet, NAT and egress-only gateways, route tables, security groups, network ACLs, gateway VPC endpoints, VPC peering connections and transit gateways (since 0.30.0). Regions and cross-region copies are modeled since 0.21.0, backups since 0.23.0, and since 0.24.0 the VPC's default security group and internet gateways that carry connections only for components with public addresses. Since 0.27.0, requirements that check each matching component also return each component's result (`items`); the game does not show them yet. Check the library's `docs/formats.md` at the installed release tag before writing a challenge ([CLAUDE.md](../CLAUDE.md#solutionvalidator-dependency)).
+Selectors pick components by provided `id`, `type`, `category`, `trait` or a `role` the player assigns. The `aws` pack (0.19.0) has API Gateway (with direct integrations to DynamoDB and S3, and authorizers), Lambda, DynamoDB, S3, SQS, SNS, EventBridge, Kinesis, Data Firehose, CloudFront (with origin access control), Route 53 records, Application Load Balancer, EC2, Auto Scaling groups, ECS services, EKS clusters, RDS (with Multi-AZ), ElastiCache, DAX, EFS, KMS keys, Secrets Manager secrets, Cognito user pools, VPC, subnets, internet, NAT and egress-only gateways, route tables, security groups, network ACLs, gateway VPC endpoints, VPC peering connections and transit gateways (since 0.30.0), and virtual private gateways, Site-to-Site VPN connections and Direct Connect connections to on-premises networks (since 0.31.0). Regions and cross-region copies are modeled since 0.21.0, backups since 0.23.0, and since 0.24.0 the VPC's default security group and internet gateways that carry connections only for components with public addresses. Since 0.27.0, requirements that check each matching component also return each component's result (`items`); the game does not show them yet. Check the library's `docs/formats.md` at the installed release tag before writing a challenge ([CLAUDE.md](../CLAUDE.md#solutionvalidator-dependency)).
 
 ## Candidates
 
@@ -387,15 +387,18 @@ Every requirement and every connection is decidable.
 - **Three typical mistakes:** the accepting function calls both functions, the topic has only one subscription, the accepting function also writes the table.
 - **Glossary:** publish-subscribe, subscription and fan-out.
 
-### C12. Undo mistakes on the orders data (candidate)
+### C12. Store contact messages without code (candidate)
 
-*A script deleted half of the orders table by mistake last month, and someone overwrote an invoice in the invoices bucket. The shop wants to restore the table to any second of the last weeks, to make sure that nobody can delete the table itself, and to keep every version of an invoice.*
+*The online shop adds a contact form, and has no one to look after code. The page sends the messages to an HTTPS API, and the API writes them to a DynamoDB table itself, through a service integration, encrypted with the shop's own key. Every request to the API must be logged.*
 
-- `recoverable` for the `order-store` role, with `pointInTime`.
-- `configured` for the `order-store` role, `deletion-protection`.
-- `configured` for the `invoice-store` role, `versioning`.
+- `reachable` from Visitors to the `message-store` role, `via` an API Gateway API, action `write`.
+- `uses` with `max: 0` for Lambda functions.
+- `encrypted` for the `message-store` role, with a customer-managed key.
+- `configured` for every API Gateway API, `access-logging`.
 
-To be verified. Every setting is a switch the inspector can edit.
+**Checked against 0.30.0 on 2026-12-27:** decidable. The reference passes. A function between the API and the table fails `uses`, a connection without a route fails `reachable`, a key AWS manages fails `encrypted`, and an API without access logging fails `configured`. The API's route needs no grant on the table's key, where a function does; reported as [solution-validator#104](https://github.com/apostx/solution-validator/issues/104), which does not change any result of the challenge.
+
+It replaces "Undo mistakes on the orders data", planned for iteration 13 on 2026-12-27: point-in-time recovery, deletion protection and versioning are already C7's requirements.
 
 ### C13. A database that survives a zone failure (candidate)
 
