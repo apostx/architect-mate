@@ -1,6 +1,6 @@
 # Challenges
 
-> **Status:** 2026-12-27 · C1 to C5 and C7 to C12 are implemented, with guided walkthroughs, and checked with SolutionValidator 0.31.0. The others are candidates; iterations 14 to 20 of the [roadmap](roadmap.md) plan C13 to C17 and C6.
+> **Status:** 2026-12-27 · C1 to C12 are implemented, with guided walkthroughs, and checked with SolutionValidator 0.31.0. The others are candidates; iterations 15 to 20 of the [roadmap](roadmap.md) plan C13 to C17.
 
 This document records the direction for challenge content ([design.md §9](design.md#9-challenge-content--decided-2026-11-12)), candidate challenges, and what SolutionValidator cannot check yet.
 
@@ -156,19 +156,45 @@ Verification ([fixtures](../test/fixtures/challenges/private-servers-download-up
 
 The walkthrough has two steps, because there are two requirements and every step must meet more of them (the servers in a private subnet with their security group; the public subnet, the internet gateway, the NAT gateway, both route tables and the connection), and four typical mistakes (the private route to the internet gateway, the NAT gateway in the private subnet, the public subnet without a route, the servers in the public subnet). The glossary has a NAT gateway term.
 
-### C6. Private access to object storage (candidate)
+### C6. Private access to object storage
 
-*A function in a VPC writes reports to an S3 bucket. Security requires that this traffic does not go through the internet.*
+**Implemented in Iteration 14** ([`src/challenges/private-access-to-object-storage.json`](../src/challenges/private-access-to-object-storage.json)), verified against SolutionValidator 0.31.0 on 2026-12-27, with the gateway endpoint controls of [design.md §25](design.md#25-gateway-endpoints--decided-2026-12-27). It is the twelfth challenge in the list, and advanced.
 
-- `reachable`: the function (role) → the reports bucket (role), action `write`, with a gateway VPC endpoint.
+*Every night, a Lambda function in the online shop's VPC builds sales reports and writes them to an S3 bucket. Nobody on the internet may reach the bucket, and security requires that the reports never cross the internet on their way to it: no NAT gateway, no internet gateway.*
 
-**Checked against 0.28.0 on 2026-12-26:** not checkable. A gateway endpoint and a NAT gateway both make the write pass, and `via: [{ "type": "aws.gateway-endpoint" }]` fails for both (`PATH_BYPASSES_VIA`), because `via` matches the components of the intent chain, not the gateways on a hop's route. The connection evidence tells the two apart (`PRIVATE_SERVICE_ROUTE` against `NAT_ROUTE`), but no requirement uses it. Reported as [solution-validator#88](https://github.com/apostx/solution-validator/issues/88); C6 waits for it.
+**Setup:**
+- **Palette:**
+  - VPC, subnet, gateway VPC endpoint (services; only S3 buckets are offered), internet gateway and NAT gateway;
+  - the route table (the Routes section);
+  - Lambda function (permissions) and S3 bucket (public access).
+- **Provided:** Internet (`core.internet`, locked).
+- **Roles:** `report-writer` and `report-store`.
+- **Analysis:** logical level, `pack-defaults`.
+- **Difficulty:** advanced.
 
-**Checked against 0.30.0 on 2026-12-26:** decidable with `reachable` and `private: true` (0.29.0). The reference passes (`PATH_PRIVATE`). These fail with `PATH_THROUGH_INTERNET`: a NAT gateway instead of the endpoint, and a function that is not attached to the VPC. These fail with `PATH_MISSING`: no endpoint, and an endpoint without a route to it.
+| Requirement | SolutionValidator check |
+|---|---|
+| `private-reports` | `not-reachable` from the internet to the `report-store` role |
+| `write-reports` | `reachable` from the `report-writer` role to the `report-store` role, action `write` |
+| `avoid-the-internet` | the same, with `private: true`: no hop of the chain goes through the internet |
 
-The editor cannot build it yet. It needs two new controls:
-- the endpoint's `services`, a list of references, which the inspector cannot edit;
-- a route whose destination is a service (the bucket), where the Routes section offers only `internet`.
+**Verification** ([fixtures](../test/fixtures/challenges/private-access-to-object-storage/)):
+- **Pass:** the reference: the function in the private subnet writes through the endpoint, by the subnet's route to the bucket.
+- **Fail:**
+  - a NAT gateway instead of the endpoint (`avoid-the-internet`, `PATH_THROUGH_INTERNET`);
+  - the function outside the VPC (`avoid-the-internet`, `PATH_THROUGH_INTERNET`);
+  - an endpoint without a route (`write-reports` and `avoid-the-internet`, `PATH_MISSING`);
+  - an endpoint that serves no bucket (`write-reports` and `avoid-the-internet`);
+  - no permission on the bucket (`write-reports` and `avoid-the-internet`);
+  - public access on the bucket (`private-reports`).
+- **Incomplete:** no report store yet.
+
+Every requirement and every connection is decidable. It became checkable with `private` in 0.29.0 ([solution-validator#88](https://github.com/apostx/solution-validator/issues/88)).
+
+**Walkthrough:**
+- **Two steps:** build the reports inside the VPC; reach S3 through a gateway endpoint.
+- **Three typical mistakes:** a NAT gateway instead of an endpoint, the function outside the VPC, an endpoint without a route.
+- **Glossary:** gateway VPC endpoint.
 
 ### C7. Protect the orders data
 

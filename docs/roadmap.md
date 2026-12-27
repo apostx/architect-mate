@@ -1,6 +1,6 @@
 # Roadmap
 
-> **Status:** 2026-12-27 · **Current iteration: 13 (Store contact messages without code), implemented, in review**, the third of ten approved together
+> **Status:** 2026-12-27 · **Current iteration: 14 (Private access to object storage), implemented, in review**, the fourth of ten approved together
 
 Only the current iteration is a commitment. Later iterations are proposals: their scope is confirmed with the product owner before each one starts. Decisions and open questions are in [design.md](design.md).
 
@@ -19,8 +19,8 @@ Only the current iteration is a commitment. Later iterations are proposals: thei
 | 10 | Decouple with a queue | 0.10.0 | Done (released 2026-12-26) |
 | 11 | Stream events to a data lake | 0.11.0 | Done (released 2026-12-27) |
 | 12 | Fan out every order | 0.12.0 | Done (released 2026-12-27) |
-| 13 | Store contact messages without code | 0.13.0 | Implemented, in review |
-| 14 | Private access to object storage | 0.14.0 | Approved 2026-12-27 |
+| 13 | Store contact messages without code | 0.13.0 | Done (released 2026-12-27) |
+| 14 | Private access to object storage | 0.14.0 | Implemented, in review |
 | 15 | A database that survives a zone failure | 0.15.0 | Approved 2026-12-27 |
 | 16 | Containers in two zones | 0.16.0 | Approved 2026-12-27 |
 | 17 | Results per component | 0.17.0 | Approved 2026-12-27 |
@@ -184,7 +184,7 @@ Release (every iteration): its `feat` commits produce the next minor version; me
 
 1. **C11, "Fan out every order"** ([challenges.md](challenges.md#c11-fan-out-every-order)): an SNS topic delivers every order both to the function that writes the orders table and to the one that records analytics. It uses `reachable` with `viaEvery` through the topic to both stores, verified against 0.30.0, with ten fixtures, a walkthrough of three steps and three typical mistakes, and three glossary terms. SQS stays out of its palette: one queue that both functions receive from would pass, although each order would reach only one of them ([solution-validator#99](https://github.com/apostx/solution-validator/issues/99), reported). Done.
 
-## Iteration 13 — Store contact messages without code (approved 2026-12-27)
+## Iteration 13 — Store contact messages without code (done, 0.13.0)
 
 The planned challenge, "Undo mistakes on the orders data", was replaced when the iteration started: point-in-time recovery, deletion protection and versioning are already C7's requirements.
 
@@ -193,8 +193,8 @@ The planned challenge, "Undo mistakes on the orders data", was replaced when the
 
 ## Iteration 14 — Private access to object storage (approved 2026-12-27)
 
-1. **Designs first** for two editor controls: the endpoint's services, a list of components, and a route to a service, where the Routes section offers only the internet now.
-2. **C6, "Private access to object storage"** ([challenges.md](challenges.md#c6-private-access-to-object-storage-candidate)): a function in a VPC writes reports to an S3 bucket through a gateway endpoint (`reachable` with `private`), verified against 0.30.0.
+1. **Designs first** for two editor controls: the endpoint's services, a list of components, and a route to a service, where the Routes section offered only the internet. The product owner chose variant A on 2026-12-27 ([design.md §25](design.md#25-gateway-endpoints--decided-2026-12-27)): a checklist of services on the endpoint, and the served buckets as destinations in the subnet's routes. Done.
+2. **C6, "Private access to object storage"** ([challenges.md](challenges.md#c6-private-access-to-object-storage)): a function in a VPC writes reports to an S3 bucket through a gateway endpoint (`reachable` with `private`). It is verified against 0.31.0, with eight fixtures, a walkthrough of two steps and three typical mistakes, and a glossary term. Done.
 
 ## Iteration 15 — A database that survives a zone failure (approved 2026-12-27)
 

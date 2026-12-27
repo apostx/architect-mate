@@ -275,7 +275,24 @@ The product owner chose **variant A, "the arrow as connected, with chevrons for 
 
 **Not built:** drawing a receive in the data's direction (variant B), and other connection points for such connections: the receive arrow meets the send arrow at the queue's left side.
 
-## 25. Open questions
+## 25. Gateway endpoints — Decided (2026-12-27)
+
+The product owner chose **variant A, "each setting where the model keeps it"**, on 2026-12-27 from two designs on page 10 of the design canvas (§8). The other, B, set everything on the endpoint: its services as chips, and a checklist of subnets whose route tables it wrote, which the subnets showed read-only.
+
+**Implemented** in `src/ui/PropertyEditor.tsx`, `Inspector.tsx`, `NetworkSections.tsx`, `GatewayNode.tsx` and `Canvas.tsx`, and in `src/game/network.ts`, `messages.ts` and `src/challenges/challenge.ts`:
+
+- **A list of references** (an array of `x-component-ref` strings, such as a gateway endpoint's `services`) is a checklist in the inspector: each component it may refer to, with its type ("Reports bucket · S3 bucket"). Unchecking the last one removes the property, so the pack default applies. A chosen component the challenge does not offer stays listed, so that it can be unchecked. With `maxItems`, the other boxes are disabled once the list is full.
+- **The types it offers** come from the palette entry's `references`, as for a single reference (§22); `references` now also accepts a list of references. C6 offers only S3 buckets.
+- **A gateway's services** (the pack's `gateway.services` trait) get a note under the checklist: each subnet that uses them needs a route to them.
+- **Routes to a service:** the Destination select of a zone's routes offers, besides the internet, each component that a gateway attached to the zone or to a zone it is in serves, under "Served by an endpoint". Choosing one sets the gateway to an endpoint that serves it, unless the route already uses one. The help text says when a bucket or table becomes a destination. Whether the route works is decided by SolutionValidator.
+- **On the canvas:** a gateway endpoint's card says what it serves ("serves Reports bucket") under where it is attached. The subnet's route chip shows the route ("Reports bucket → S3 endpoint"), as for other routes.
+- **Wording:** the evidence of a private chain says "No connection of the chain goes through the internet", for the library's "intent".
+
+**C6, "Private access to object storage"** ([challenges.md](challenges.md#c6-private-access-to-object-storage)), uses it.
+
+**Not built:** setting routes from the endpoint (variant B), interface endpoints, endpoint policies, and the prefix lists AWS uses for these routes: a route names the bucket, as the pack models it.
+
+## 26. Open questions
 
 These come from the vision or from the work so far. None is decided; ask the product owner before building anything that depends on them.
 
@@ -284,4 +301,4 @@ These come from the vision or from the work so far. None is decided; ask the pro
 | Q5 | Is a sandbox (free design) mode wanted later? | Not a first-release requirement. |
 | Q8 | Should GitHub Pages serve every `main` push or only releases? | Currently every push to `main`. |
 
-Decided: Q1 (§11), Q2 (§12), Q3 (§14), Q4 (§13), Q6 (§15), Q7 (§16), Q9 (§17), Q10 (§18). The network editor's layout, the high availability editing, the encryption key select, the sign-in badge and the receive chevrons were chosen without an open question (§20, §21, §22, §23, §24).
+Decided: Q1 (§11), Q2 (§12), Q3 (§14), Q4 (§13), Q6 (§15), Q7 (§16), Q9 (§17), Q10 (§18). The network editor's layout, the high availability editing, the encryption key select, the sign-in badge, the receive chevrons and the gateway endpoint controls were chosen without an open question (§20 to §25).
