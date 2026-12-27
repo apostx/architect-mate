@@ -1,6 +1,13 @@
 import type { Verdict } from "solution-validator";
 import type { Evaluation } from "../game/evaluate";
-import { connectionLabel, type MessageContext, renderEvidence, roleLabel } from "../game/messages";
+import {
+  componentLabel,
+  connectionLabel,
+  type MessageContext,
+  renderEvidence,
+  roleLabel,
+} from "../game/messages";
+import { componentResults, componentSummary } from "../game/results";
 import { Icon } from "./icons";
 import { VerdictBadge } from "./VerdictBadge";
 
@@ -13,6 +20,7 @@ interface ResultsDrawerProps {
   expanded: boolean;
   onToggle(): void;
   onSelectConnection(id: string): void;
+  onSelectComponent(id: string): void;
 }
 
 const OVERALL: Record<Verdict, { text: string; icon: "check" | "cross" | "question" }> = {
@@ -29,6 +37,7 @@ export function ResultsDrawer({
   expanded,
   onToggle,
   onSelectConnection,
+  onSelectComponent,
 }: ResultsDrawerProps) {
   const summary = summaryOf(evaluation);
   return (
@@ -63,6 +72,7 @@ export function ResultsDrawer({
               evaluation={evaluation}
               context={context}
               onSelectConnection={onSelectConnection}
+              onSelectComponent={onSelectComponent}
             />
           )}
         </div>
@@ -120,10 +130,12 @@ function EvaluatedDetails({
   evaluation,
   context,
   onSelectConnection,
+  onSelectComponent,
 }: {
   evaluation: Extract<Evaluation, { status: "evaluated" }>;
   context: MessageContext;
   onSelectConnection(id: string): void;
+  onSelectComponent(id: string): void;
 }) {
   const requirements = context.challenge.task.requirements;
   return (
@@ -135,17 +147,48 @@ function EvaluatedDetails({
             const requirement = requirements.find(
               (candidate) => candidate.id === result.requirement,
             );
+            const items = componentResults(result);
             return (
               <li key={result.requirement} className="result-row">
                 <VerdictBadge verdict={result.verdict} kind="requirement" />
                 <div>
                   <p className="result-text">{requirement?.description ?? result.requirement}</p>
-                  <ul className={`evidence-list${result.verdict === "pass" ? " muted" : ""}`}>
-                    {result.evidence.map((evidence, index) => (
-                      // biome-ignore lint/suspicious/noArrayIndexKey: evidence has no id
-                      <li key={index}>{renderEvidence(context, evidence, result.chain)}</li>
-                    ))}
-                  </ul>
+                  {items ? (
+                    <>
+                      <p className="component-summary">{componentSummary(items)}</p>
+                      <ul className="component-results">
+                        {items.map((item) => (
+                          <li key={item.component} className="component-result">
+                            <VerdictBadge verdict={item.verdict} kind="requirement" small />
+                            <div>
+                              <button
+                                type="button"
+                                className="link-button component-name"
+                                onClick={() => onSelectComponent(item.component)}
+                              >
+                                {componentLabel(context, item.component)}
+                              </button>
+                              <ul
+                                className={`evidence-list${item.verdict === "pass" ? " muted" : ""}`}
+                              >
+                                {item.evidence.map((evidence, index) => (
+                                  // biome-ignore lint/suspicious/noArrayIndexKey: evidence has no id
+                                  <li key={index}>{renderEvidence(context, evidence)}</li>
+                                ))}
+                              </ul>
+                            </div>
+                          </li>
+                        ))}
+                      </ul>
+                    </>
+                  ) : (
+                    <ul className={`evidence-list${result.verdict === "pass" ? " muted" : ""}`}>
+                      {result.evidence.map((evidence, index) => (
+                        // biome-ignore lint/suspicious/noArrayIndexKey: evidence has no id
+                        <li key={index}>{renderEvidence(context, evidence, result.chain)}</li>
+                      ))}
+                    </ul>
+                  )}
                 </div>
               </li>
             );

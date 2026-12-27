@@ -307,7 +307,23 @@ The product owner chose **variant A, "a number box with the unit"**, on 2026-12-
 
 **Not built:** decimal numbers (`number`), free text outside a list item, and lists of strings; the editor still says "this kind of setting cannot be edited yet" for them.
 
-## 27. Open questions
+## 27. Results per component — Decided (2026-12-27)
+
+The product owner chose **variant A, "the components as rows under the requirement"**, on 2026-12-27 from two designs on page 12 of the design canvas (§8). The other, B, marked the components on the canvas after a click on the requirement, with the rest of the diagram faded; it added a canvas state and kept the reasons in the drawer, away from the marks.
+
+**Implemented** in `src/ui/ResultsDrawer.tsx`, `VerdictBadge.tsx`, `ChallengeScreen.tsx` and `src/styles.css`, and in `src/game/results.ts`:
+
+- **Which requirements:** those that SolutionValidator checks for each matching component on its own (`redundant` without `together`, `failover`, `encrypted`, `recoverable` and `configured`). Their results carry `items` (since 0.27.0): one per matching component, sorted by id, with its own verdict and evidence.
+- **When two or more components match,** the requirement's text is followed by "1 of 2 components meet it." and one row per component: a smaller badge with the component's own verdict (Pass, Fail or Undecidable), its name and its evidence. Undecidable components are named apart ("1 of 3 components meet it; 1 is undecidable."), never counted as passing or failing.
+- **Clicking a component's name** selects it on the canvas and opens it in the inspector, as clicking a connection does.
+- **With one matching component, or none,** the requirement looks as before: its own evidence says everything, and a requirement that matches nothing keeps its `SELECTOR_EMPTY` evidence.
+- The requirement's own verdict and the count of requirements met are unchanged: they are SolutionValidator's.
+
+It works in every challenge without changes to their files, whenever a player gives a role to two components or adds two components of a selected type. C14 has a fixture for it: a second web application that runs in one zone.
+
+**Not built:** `any-of` groups (`members`) would use the same rows, one per alternative, but no challenge uses `any-of` yet. The walkthrough's "Checked by SolutionValidator" list shows only the requirements' verdicts, as before.
+
+## 28. Open questions
 
 These come from the vision or from the work so far. None is decided; ask the product owner before building anything that depends on them.
 
@@ -316,4 +332,4 @@ These come from the vision or from the work so far. None is decided; ask the pro
 | Q5 | Is a sandbox (free design) mode wanted later? | Not a first-release requirement. |
 | Q8 | Should GitHub Pages serve every `main` push or only releases? | Currently every push to `main`. |
 
-Decided: Q1 (§11), Q2 (§12), Q3 (§14), Q4 (§13), Q6 (§15), Q7 (§16), Q9 (§17), Q10 (§18). The network editor's layout, the high availability editing, the encryption key select, the sign-in badge, the receive chevrons, the gateway endpoint controls and the number box were chosen without an open question (§20 to §26).
+Decided: Q1 (§11), Q2 (§12), Q3 (§14), Q4 (§13), Q6 (§15), Q7 (§16), Q9 (§17), Q10 (§18). The network editor's layout, the high availability editing, the encryption key select, the sign-in badge, the receive chevrons, the gateway endpoint controls, the number box and the rows per component were chosen without an open question (§20 to §27).

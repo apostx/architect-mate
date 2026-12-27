@@ -546,6 +546,11 @@ function ChallengeWorkspace({ challenge, registry, glossary, onBack }: Challenge
               setSelection({ kind: "connection", id });
             }
           }}
+          onSelectComponent={(id) => {
+            if (solution.components.some((component) => component.id === id)) {
+              setSelection({ kind: "component", id });
+            }
+          }}
         />
       )}
     </div>

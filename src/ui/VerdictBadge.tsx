@@ -9,9 +9,16 @@ const TEXT = {
 export function VerdictBadge({
   verdict,
   kind,
+  small = false,
 }: {
   verdict: Verdict;
   kind: "requirement" | "connection";
+  /** The smaller badge of a component under its requirement. */
+  small?: boolean;
 }) {
-  return <span className={`verdict-badge verdict-${verdict}`}>{TEXT[kind][verdict]}</span>;
+  return (
+    <span className={`verdict-badge verdict-${verdict}${small ? " small" : ""}`}>
+      {TEXT[kind][verdict]}
+    </span>
+  );
 }

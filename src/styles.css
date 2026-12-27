@@ -1092,6 +1092,38 @@ select {
   font-weight: 600;
 }
 
+/* The components of a requirement that checks each of them (design.md §27) */
+
+.component-summary {
+  margin: 4px 0 0;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.component-results {
+  margin: 6px 0 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.component-result {
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+}
+
+.component-result .evidence-list {
+  margin-top: 2px;
+  list-style: circle;
+}
+
+.component-name {
+  font-weight: 600;
+}
+
 .verdict-badge {
   flex: none;
   min-width: 56px;
@@ -1102,6 +1134,12 @@ select {
   letter-spacing: 0.03em;
   padding: 2px 6px;
   border-radius: 4px;
+}
+
+.verdict-badge.small {
+  min-width: 44px;
+  font-size: 10px;
+  padding: 1px 5px;
 }
 
 .verdict-badge.verdict-pass {
