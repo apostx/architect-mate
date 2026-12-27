@@ -222,6 +222,16 @@
       "id": "fargate",
       "term": "Fargate",
       "definition": "A way to run ECS tasks without servers: AWS provides and patches the machines they run on, and the team manages only the containers."
+    },
+    {
+      "id": "region",
+      "term": "Region",
+      "definition": "A geographic area of AWS, such as eu-west-1 in Ireland, with several availability zones of its own. A region is the failure domain above the availability zones: what must survive the loss of a region needs a copy in another one."
+    },
+    {
+      "id": "global-table",
+      "term": "Global table",
+      "definition": "A DynamoDB table with replicas in other regions. DynamoDB copies every write to each replica, usually within a second, and every replica takes reads and writes."
     }
   ]
 }

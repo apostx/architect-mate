@@ -1,0 +1,719 @@
+{
+  "formatVersion": 1,
+  "difficulty": "intermediate",
+  "summary": "The orders table keeps a replica in a second region, so the orders survive the loss of a whole region, and point-in-time recovery undoes mistakes.",
+  "scenario": [
+    "The online shop keeps its orders in a DynamoDB table, written by a Lambda function behind a public HTTPS API, all in eu-west-1 (Ireland).",
+    "The board asks what happens if the whole region fails. The orders must survive the loss of a region, with a copy in a second region, and the shop must still be able to undo a mistake from the last week.",
+    "How would you design it?"
+  ],
+  "analysis": {
+    "assumptions": "pack-defaults"
+  },
+  "palette": [
+    {
+      "type": "aws.api-gateway",
+      "properties": ["routes"]
+    },
+    {
+      "type": "aws.lambda",
+      "properties": ["permissions"]
+    },
+    {
+      "type": "aws.dynamodb",
+      "properties": ["region", "replicaRegions", "pointInTimeRecovery"],
+      "regions": ["eu-west-1", "eu-central-1", "us-east-1"]
+    }
+  ],
+  "task": {
+    "schemaVersion": 1,
+    "id": "keep-a-copy-of-the-orders-in-another-region",
+    "title": "Keep a copy of the orders in another region",
+    "packs": ["core", "aws"],
+    "provided": [
+      {
+        "id": "customers",
+        "type": "core.internet",
+        "label": "Customers",
+        "locked": true,
+        "meta": {
+          "position": {
+            "x": 0,
+            "y": 160
+          }
+        }
+      }
+    ],
+    "roles": [
+      {
+        "id": "order-store",
+        "label": "Order store",
+        "description": "The table that keeps the orders."
+      }
+    ],
+    "requirements": [
+      {
+        "id": "place-orders",
+        "type": "reachable",
+        "description": "Customers can place orders: a chain of working connections leads from Customers through a Lambda function to the order store and ends with a write.",
+        "from": {
+          "id": "customers"
+        },
+        "to": {
+          "role": "order-store"
+        },
+        "via": [
+          {
+            "type": "aws.lambda"
+          }
+        ],
+        "action": "write"
+      },
+      {
+        "id": "orders-copy",
+        "type": "redundant",
+        "description": "The orders survive the loss of a whole region: the order store keeps a copy in a second region.",
+        "select": {
+          "role": "order-store"
+        },
+        "level": "region"
+      },
+      {
+        "id": "orders-restore",
+        "type": "recoverable",
+        "description": "The orders can be restored to any point in time within the last 7 days.",
+        "select": {
+          "role": "order-store"
+        },
+        "pointInTime": true,
+        "retentionDays": 7
+      }
+    ]
+  },
+  "walkthrough": {
+    "problems": [
+      {
+        "text": "Customers can place orders.",
+        "requirements": ["place-orders"],
+        "step": 1
+      },
+      {
+        "text": "The orders survive the loss of a whole region.",
+        "requirements": ["orders-copy"],
+        "step": 2
+      },
+      {
+        "text": "A mistake from the last week can be undone.",
+        "requirements": ["orders-restore"],
+        "step": 3
+      }
+    ],
+    "steps": [
+      {
+        "title": "Let customers place orders",
+        "explanation": [
+          "As in the serverless orders API: a public API Gateway API routes /orders to a Lambda function, whose execution role may write to the orders table.",
+          "The table runs in one region, eu-west-1 (Ireland), the region the challenge gives a new table. If that region fails, the orders are gone until it is back."
+        ],
+        "concepts": ["serverless", "execution-role", "region"],
+        "solution": {
+          "schemaVersion": 1,
+          "packs": ["core", "aws"],
+          "components": [
+            {
+              "id": "customers",
+              "type": "core.internet",
+              "label": "Customers",
+              "meta": {
+                "position": {
+                  "x": 0,
+                  "y": 160
+                }
+              }
+            },
+            {
+              "id": "orders-api",
+              "type": "aws.api-gateway",
+              "label": "Orders API",
+              "properties": {
+                "routes": [
+                  {
+                    "path": "/orders",
+                    "target": "place-order"
+                  }
+                ]
+              },
+              "meta": {
+                "position": {
+                  "x": 320,
+                  "y": 160
+                }
+              }
+            },
+            {
+              "id": "place-order",
+              "type": "aws.lambda",
+              "label": "Place order",
+              "properties": {
+                "permissions": [
+                  {
+                    "resource": "orders",
+                    "access": "write"
+                  }
+                ]
+              },
+              "meta": {
+                "position": {
+                  "x": 640,
+                  "y": 160
+                }
+              }
+            },
+            {
+              "id": "orders",
+              "type": "aws.dynamodb",
+              "label": "Orders table",
+              "roles": ["order-store"],
+              "properties": {
+                "region": "eu-west-1"
+              },
+              "meta": {
+                "position": {
+                  "x": 920,
+                  "y": 140
+                }
+              }
+            }
+          ],
+          "intents": [
+            {
+              "id": "customers-to-orders-api",
+              "from": "customers",
+              "to": "orders-api",
+              "action": "invoke",
+              "port": "https"
+            },
+            {
+              "id": "orders-api-to-place-order",
+              "from": "orders-api",
+              "to": "place-order",
+              "action": "invoke"
+            },
+            {
+              "id": "place-order-to-orders",
+              "from": "place-order",
+              "to": "orders",
+              "action": "write"
+            }
+          ]
+        }
+      },
+      {
+        "title": "Keep a replica in another region",
+        "explanation": [
+          "Make the table a global table: tick eu-central-1 (Frankfurt) under Replica regions. DynamoDB copies every write to the replica, usually within a second, and both copies take reads and writes.",
+          "A replica in the table's own region would be in the same failure domain, so it would not help."
+        ],
+        "concepts": ["region", "global-table"],
+        "solution": {
+          "schemaVersion": 1,
+          "packs": ["core", "aws"],
+          "components": [
+            {
+              "id": "customers",
+              "type": "core.internet",
+              "label": "Customers",
+              "meta": {
+                "position": {
+                  "x": 0,
+                  "y": 160
+                }
+              }
+            },
+            {
+              "id": "orders-api",
+              "type": "aws.api-gateway",
+              "label": "Orders API",
+              "properties": {
+                "routes": [
+                  {
+                    "path": "/orders",
+                    "target": "place-order"
+                  }
+                ]
+              },
+              "meta": {
+                "position": {
+                  "x": 320,
+                  "y": 160
+                }
+              }
+            },
+            {
+              "id": "place-order",
+              "type": "aws.lambda",
+              "label": "Place order",
+              "properties": {
+                "permissions": [
+                  {
+                    "resource": "orders",
+                    "access": "write"
+                  }
+                ]
+              },
+              "meta": {
+                "position": {
+                  "x": 640,
+                  "y": 160
+                }
+              }
+            },
+            {
+              "id": "orders",
+              "type": "aws.dynamodb",
+              "label": "Orders table",
+              "roles": ["order-store"],
+              "properties": {
+                "region": "eu-west-1",
+                "replicaRegions": ["eu-central-1"]
+              },
+              "meta": {
+                "position": {
+                  "x": 920,
+                  "y": 140
+                }
+              }
+            }
+          ],
+          "intents": [
+            {
+              "id": "customers-to-orders-api",
+              "from": "customers",
+              "to": "orders-api",
+              "action": "invoke",
+              "port": "https"
+            },
+            {
+              "id": "orders-api-to-place-order",
+              "from": "orders-api",
+              "to": "place-order",
+              "action": "invoke"
+            },
+            {
+              "id": "place-order-to-orders",
+              "from": "place-order",
+              "to": "orders",
+              "action": "write"
+            }
+          ]
+        }
+      },
+      {
+        "title": "Turn on point-in-time recovery",
+        "explanation": [
+          "A replica is not a backup: it copies every write, a mistaken delete too. Turn on point-in-time recovery, so that the shop can restore the table to any second of the last 35 days."
+        ],
+        "concepts": ["point-in-time-recovery"],
+        "solution": {
+          "schemaVersion": 1,
+          "packs": ["core", "aws"],
+          "components": [
+            {
+              "id": "customers",
+              "type": "core.internet",
+              "label": "Customers",
+              "meta": {
+                "position": {
+                  "x": 0,
+                  "y": 160
+                }
+              }
+            },
+            {
+              "id": "orders-api",
+              "type": "aws.api-gateway",
+              "label": "Orders API",
+              "properties": {
+                "routes": [
+                  {
+                    "path": "/orders",
+                    "target": "place-order"
+                  }
+                ]
+              },
+              "meta": {
+                "position": {
+                  "x": 320,
+                  "y": 160
+                }
+              }
+            },
+            {
+              "id": "place-order",
+              "type": "aws.lambda",
+              "label": "Place order",
+              "properties": {
+                "permissions": [
+                  {
+                    "resource": "orders",
+                    "access": "write"
+                  }
+                ]
+              },
+              "meta": {
+                "position": {
+                  "x": 640,
+                  "y": 160
+                }
+              }
+            },
+            {
+              "id": "orders",
+              "type": "aws.dynamodb",
+              "label": "Orders table",
+              "roles": ["order-store"],
+              "properties": {
+                "region": "eu-west-1",
+                "replicaRegions": ["eu-central-1"],
+                "pointInTimeRecovery": true
+              },
+              "meta": {
+                "position": {
+                  "x": 920,
+                  "y": 140
+                }
+              }
+            }
+          ],
+          "intents": [
+            {
+              "id": "customers-to-orders-api",
+              "from": "customers",
+              "to": "orders-api",
+              "action": "invoke",
+              "port": "https"
+            },
+            {
+              "id": "orders-api-to-place-order",
+              "from": "orders-api",
+              "to": "place-order",
+              "action": "invoke"
+            },
+            {
+              "id": "place-order-to-orders",
+              "from": "place-order",
+              "to": "orders",
+              "action": "write"
+            }
+          ]
+        }
+      }
+    ],
+    "mistakes": [
+      {
+        "title": "The replica in the table's own region",
+        "explanation": "The table runs in eu-west-1 and keeps its replica in eu-west-1 too, so one region failure takes both. Choose another region for the replica.",
+        "solution": {
+          "schemaVersion": 1,
+          "packs": ["core", "aws"],
+          "components": [
+            {
+              "id": "customers",
+              "type": "core.internet",
+              "label": "Customers",
+              "meta": {
+                "position": {
+                  "x": 0,
+                  "y": 160
+                }
+              }
+            },
+            {
+              "id": "orders-api",
+              "type": "aws.api-gateway",
+              "label": "Orders API",
+              "properties": {
+                "routes": [
+                  {
+                    "path": "/orders",
+                    "target": "place-order"
+                  }
+                ]
+              },
+              "meta": {
+                "position": {
+                  "x": 320,
+                  "y": 160
+                }
+              }
+            },
+            {
+              "id": "place-order",
+              "type": "aws.lambda",
+              "label": "Place order",
+              "properties": {
+                "permissions": [
+                  {
+                    "resource": "orders",
+                    "access": "write"
+                  }
+                ]
+              },
+              "meta": {
+                "position": {
+                  "x": 640,
+                  "y": 160
+                }
+              }
+            },
+            {
+              "id": "orders",
+              "type": "aws.dynamodb",
+              "label": "Orders table",
+              "roles": ["order-store"],
+              "properties": {
+                "region": "eu-west-1",
+                "replicaRegions": ["eu-west-1"],
+                "pointInTimeRecovery": true
+              },
+              "meta": {
+                "position": {
+                  "x": 920,
+                  "y": 140
+                }
+              }
+            }
+          ],
+          "intents": [
+            {
+              "id": "customers-to-orders-api",
+              "from": "customers",
+              "to": "orders-api",
+              "action": "invoke",
+              "port": "https"
+            },
+            {
+              "id": "orders-api-to-place-order",
+              "from": "orders-api",
+              "to": "place-order",
+              "action": "invoke"
+            },
+            {
+              "id": "place-order-to-orders",
+              "from": "place-order",
+              "to": "orders",
+              "action": "write"
+            }
+          ]
+        }
+      },
+      {
+        "title": "A second table instead of a replica",
+        "explanation": "The second table in eu-central-1 is a table of its own: nothing copies the orders into it. Remove it and tick eu-central-1 under the orders table's Replica regions, so that DynamoDB keeps the copy.",
+        "solution": {
+          "schemaVersion": 1,
+          "packs": ["core", "aws"],
+          "components": [
+            {
+              "id": "customers",
+              "type": "core.internet",
+              "label": "Customers",
+              "meta": {
+                "position": {
+                  "x": 0,
+                  "y": 160
+                }
+              }
+            },
+            {
+              "id": "orders-api",
+              "type": "aws.api-gateway",
+              "label": "Orders API",
+              "properties": {
+                "routes": [
+                  {
+                    "path": "/orders",
+                    "target": "place-order"
+                  }
+                ]
+              },
+              "meta": {
+                "position": {
+                  "x": 320,
+                  "y": 160
+                }
+              }
+            },
+            {
+              "id": "place-order",
+              "type": "aws.lambda",
+              "label": "Place order",
+              "properties": {
+                "permissions": [
+                  {
+                    "resource": "orders",
+                    "access": "write"
+                  }
+                ]
+              },
+              "meta": {
+                "position": {
+                  "x": 640,
+                  "y": 160
+                }
+              }
+            },
+            {
+              "id": "orders",
+              "type": "aws.dynamodb",
+              "label": "Orders table",
+              "roles": ["order-store"],
+              "properties": {
+                "region": "eu-west-1",
+                "pointInTimeRecovery": true
+              },
+              "meta": {
+                "position": {
+                  "x": 920,
+                  "y": 140
+                }
+              }
+            },
+            {
+              "id": "orders-copy",
+              "type": "aws.dynamodb",
+              "label": "Orders table copy",
+              "properties": {
+                "region": "eu-central-1",
+                "pointInTimeRecovery": true
+              },
+              "meta": {
+                "position": {
+                  "x": 920,
+                  "y": 400
+                }
+              }
+            }
+          ],
+          "intents": [
+            {
+              "id": "customers-to-orders-api",
+              "from": "customers",
+              "to": "orders-api",
+              "action": "invoke",
+              "port": "https"
+            },
+            {
+              "id": "orders-api-to-place-order",
+              "from": "orders-api",
+              "to": "place-order",
+              "action": "invoke"
+            },
+            {
+              "id": "place-order-to-orders",
+              "from": "place-order",
+              "to": "orders",
+              "action": "write"
+            }
+          ]
+        }
+      },
+      {
+        "title": "The replica as the only backup",
+        "explanation": "The replica in eu-central-1 survives a region failure, but it copies a mistaken delete within a second. Turn on point-in-time recovery to be able to undo it.",
+        "solution": {
+          "schemaVersion": 1,
+          "packs": ["core", "aws"],
+          "components": [
+            {
+              "id": "customers",
+              "type": "core.internet",
+              "label": "Customers",
+              "meta": {
+                "position": {
+                  "x": 0,
+                  "y": 160
+                }
+              }
+            },
+            {
+              "id": "orders-api",
+              "type": "aws.api-gateway",
+              "label": "Orders API",
+              "properties": {
+                "routes": [
+                  {
+                    "path": "/orders",
+                    "target": "place-order"
+                  }
+                ]
+              },
+              "meta": {
+                "position": {
+                  "x": 320,
+                  "y": 160
+                }
+              }
+            },
+            {
+              "id": "place-order",
+              "type": "aws.lambda",
+              "label": "Place order",
+              "properties": {
+                "permissions": [
+                  {
+                    "resource": "orders",
+                    "access": "write"
+                  }
+                ]
+              },
+              "meta": {
+                "position": {
+                  "x": 640,
+                  "y": 160
+                }
+              }
+            },
+            {
+              "id": "orders",
+              "type": "aws.dynamodb",
+              "label": "Orders table",
+              "roles": ["order-store"],
+              "properties": {
+                "region": "eu-west-1",
+                "replicaRegions": ["eu-central-1"]
+              },
+              "meta": {
+                "position": {
+                  "x": 920,
+                  "y": 140
+                }
+              }
+            }
+          ],
+          "intents": [
+            {
+              "id": "customers-to-orders-api",
+              "from": "customers",
+              "to": "orders-api",
+              "action": "invoke",
+              "port": "https"
+            },
+            {
+              "id": "orders-api-to-place-order",
+              "from": "orders-api",
+              "to": "place-order",
+              "action": "invoke"
+            },
+            {
+              "id": "place-order-to-orders",
+              "from": "place-order",
+              "to": "orders",
+              "action": "write"
+            }
+          ]
+        }
+      }
+    ]
+  }
+}
