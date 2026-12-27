@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.16.0](https://github.com/apostx/architect-mate/compare/v0.15.0...v0.16.0) (2026-12-27)
+
+
+### Features
+
+* add the challenge Containers in two zones (C14) ([9418c16](https://github.com/apostx/architect-mate/commit/9418c1666d70d05a008aabb64614a75ab7fc08e4))
+
 ## [0.15.0](https://github.com/apostx/architect-mate/compare/v0.14.0...v0.15.0) (2026-12-27)
 
 
