@@ -1,0 +1,1206 @@
+{
+  "formatVersion": 1,
+  "difficulty": "intermediate",
+  "summary": "The online shop publishes every order to an SNS topic, which delivers it both to the warehouse's orders table and to the analytics team's bucket.",
+  "scenario": [
+    "The online shop's warehouse and its analytics team both need every order. Today the function that accepts an order writes it to the orders table, and the analytics team copies the table by hand.",
+    "Publish each order once, to an SNS topic. The topic delivers it to a function that writes the orders table and to another one that writes it to the analytics bucket. Each store may get the orders only through the topic.",
+    "How would you design it?"
+  ],
+  "analysis": {
+    "assumptions": "pack-defaults"
+  },
+  "palette": [
+    {
+      "type": "aws.api-gateway",
+      "properties": ["routes"]
+    },
+    {
+      "type": "aws.lambda",
+      "properties": ["permissions"]
+    },
+    {
+      "type": "aws.sns",
+      "properties": ["subscriptions"]
+    },
+    {
+      "type": "aws.dynamodb",
+      "properties": []
+    },
+    {
+      "type": "aws.s3",
+      "properties": ["publicAccess"]
+    }
+  ],
+  "task": {
+    "schemaVersion": 1,
+    "id": "fan-out-every-order",
+    "title": "Fan out every order",
+    "packs": ["core", "aws"],
+    "provided": [
+      {
+        "id": "customers",
+        "type": "core.internet",
+        "label": "Customers",
+        "locked": true,
+        "meta": {
+          "position": {
+            "x": 0,
+            "y": 160
+          }
+        }
+      }
+    ],
+    "roles": [
+      {
+        "id": "order-topic",
+        "label": "Order topic",
+        "description": "The SNS topic that passes every order on."
+      },
+      {
+        "id": "order-store",
+        "label": "Order store",
+        "description": "The table the warehouse works from."
+      },
+      {
+        "id": "analytics-store",
+        "label": "Analytics store",
+        "description": "The bucket where the analytics team keeps the orders."
+      }
+    ],
+    "requirements": [
+      {
+        "id": "publish-orders",
+        "type": "reachable",
+        "description": "Orders are published: a chain of working connections leads from Customers through a Lambda function to the order topic and ends with a send.",
+        "from": {
+          "id": "customers"
+        },
+        "to": {
+          "role": "order-topic"
+        },
+        "via": [
+          {
+            "type": "aws.lambda"
+          }
+        ],
+        "action": "send"
+      },
+      {
+        "id": "use-a-topic",
+        "type": "uses",
+        "description": "The order topic is an SNS topic, which delivers each message to every subscription.",
+        "select": {
+          "role": "order-topic",
+          "type": "aws.sns"
+        },
+        "min": 1
+      },
+      {
+        "id": "store-orders",
+        "type": "reachable",
+        "description": "The warehouse gets the orders from the topic: a chain of working connections leads from Customers to the order store and ends with a write, and every such chain passes a Lambda function, the order topic and another Lambda function, in that order.",
+        "from": {
+          "id": "customers"
+        },
+        "to": {
+          "role": "order-store"
+        },
+        "via": [
+          {
+            "type": "aws.lambda"
+          },
+          {
+            "role": "order-topic"
+          },
+          {
+            "type": "aws.lambda"
+          }
+        ],
+        "viaEvery": true,
+        "action": "write"
+      },
+      {
+        "id": "record-orders",
+        "type": "reachable",
+        "description": "The analytics team gets the orders from the topic too: a chain of working connections leads from Customers to the analytics store and ends with a write, and every such chain passes a Lambda function, the order topic and another Lambda function, in that order.",
+        "from": {
+          "id": "customers"
+        },
+        "to": {
+          "role": "analytics-store"
+        },
+        "via": [
+          {
+            "type": "aws.lambda"
+          },
+          {
+            "role": "order-topic"
+          },
+          {
+            "type": "aws.lambda"
+          }
+        ],
+        "viaEvery": true,
+        "action": "write"
+      }
+    ]
+  },
+  "walkthrough": {
+    "problems": [
+      {
+        "text": "Each order is published once.",
+        "requirements": ["publish-orders"],
+        "step": 1
+      },
+      {
+        "text": "The order topic is an SNS topic.",
+        "requirements": ["use-a-topic"],
+        "step": 1
+      },
+      {
+        "text": "The warehouse gets the orders from the topic.",
+        "requirements": ["store-orders"],
+        "step": 2
+      },
+      {
+        "text": "The analytics team gets the same orders from the topic.",
+        "requirements": ["record-orders"],
+        "step": 3
+      }
+    ],
+    "steps": [
+      {
+        "title": "Publish each order to a topic",
+        "explanation": [
+          "As in the serverless orders API, a public API Gateway API routes /orders to a Lambda function. This function only accepts the order: it publishes it to an SNS topic, with a send permission on the topic.",
+          "Mark the topic as the order topic, the DynamoDB table as the order store and the S3 bucket as the analytics store. The topic has no subscriptions yet, so the orders go nowhere."
+        ],
+        "concepts": ["api-route", "publish-subscribe", "execution-role"],
+        "solution": {
+          "schemaVersion": 1,
+          "packs": ["core", "aws"],
+          "components": [
+            {
+              "id": "customers",
+              "type": "core.internet",
+              "label": "Customers",
+              "meta": {
+                "position": {
+                  "x": 0,
+                  "y": 160
+                }
+              }
+            },
+            {
+              "id": "orders-api",
+              "type": "aws.api-gateway",
+              "label": "Orders API",
+              "properties": {
+                "routes": [
+                  {
+                    "path": "/orders",
+                    "target": "accept-order"
+                  }
+                ]
+              },
+              "meta": {
+                "position": {
+                  "x": 320,
+                  "y": 160
+                }
+              }
+            },
+            {
+              "id": "accept-order",
+              "type": "aws.lambda",
+              "label": "Accept order",
+              "properties": {
+                "permissions": [
+                  {
+                    "resource": "order-topic",
+                    "access": "send"
+                  }
+                ]
+              },
+              "meta": {
+                "position": {
+                  "x": 640,
+                  "y": 160
+                }
+              }
+            },
+            {
+              "id": "order-topic",
+              "type": "aws.sns",
+              "label": "Order topic",
+              "roles": ["order-topic"],
+              "meta": {
+                "position": {
+                  "x": 960,
+                  "y": 160
+                }
+              }
+            },
+            {
+              "id": "orders",
+              "type": "aws.dynamodb",
+              "label": "Orders table",
+              "roles": ["order-store"],
+              "meta": {
+                "position": {
+                  "x": 1600,
+                  "y": 160
+                }
+              }
+            },
+            {
+              "id": "analytics",
+              "type": "aws.s3",
+              "label": "Analytics bucket",
+              "roles": ["analytics-store"],
+              "meta": {
+                "position": {
+                  "x": 1600,
+                  "y": 440
+                }
+              }
+            }
+          ],
+          "intents": [
+            {
+              "id": "customers-to-orders-api",
+              "from": "customers",
+              "to": "orders-api",
+              "action": "invoke",
+              "port": "https"
+            },
+            {
+              "id": "orders-api-to-accept-order",
+              "from": "orders-api",
+              "to": "accept-order",
+              "action": "invoke"
+            },
+            {
+              "id": "accept-order-to-order-topic",
+              "from": "accept-order",
+              "to": "order-topic",
+              "action": "send"
+            }
+          ]
+        }
+      },
+      {
+        "title": "Deliver the orders to the warehouse",
+        "explanation": [
+          "Subscribe a second Lambda function to the topic: add a subscription with it as the target, and draw the connection from the topic to the function with the action Invoke. The subscription also stands for the topic's permission to invoke it.",
+          "Fulfil order writes each order to the orders table, so its execution role needs write on the table."
+        ],
+        "concepts": ["subscription", "least-privilege"],
+        "solution": {
+          "schemaVersion": 1,
+          "packs": ["core", "aws"],
+          "components": [
+            {
+              "id": "customers",
+              "type": "core.internet",
+              "label": "Customers",
+              "meta": {
+                "position": {
+                  "x": 0,
+                  "y": 160
+                }
+              }
+            },
+            {
+              "id": "orders-api",
+              "type": "aws.api-gateway",
+              "label": "Orders API",
+              "properties": {
+                "routes": [
+                  {
+                    "path": "/orders",
+                    "target": "accept-order"
+                  }
+                ]
+              },
+              "meta": {
+                "position": {
+                  "x": 320,
+                  "y": 160
+                }
+              }
+            },
+            {
+              "id": "accept-order",
+              "type": "aws.lambda",
+              "label": "Accept order",
+              "properties": {
+                "permissions": [
+                  {
+                    "resource": "order-topic",
+                    "access": "send"
+                  }
+                ]
+              },
+              "meta": {
+                "position": {
+                  "x": 640,
+                  "y": 160
+                }
+              }
+            },
+            {
+              "id": "order-topic",
+              "type": "aws.sns",
+              "label": "Order topic",
+              "roles": ["order-topic"],
+              "properties": {
+                "subscriptions": [
+                  {
+                    "target": "fulfil-order"
+                  }
+                ]
+              },
+              "meta": {
+                "position": {
+                  "x": 960,
+                  "y": 160
+                }
+              }
+            },
+            {
+              "id": "fulfil-order",
+              "type": "aws.lambda",
+              "label": "Fulfil order",
+              "properties": {
+                "permissions": [
+                  {
+                    "resource": "orders",
+                    "access": "write"
+                  }
+                ]
+              },
+              "meta": {
+                "position": {
+                  "x": 1280,
+                  "y": 160
+                }
+              }
+            },
+            {
+              "id": "orders",
+              "type": "aws.dynamodb",
+              "label": "Orders table",
+              "roles": ["order-store"],
+              "meta": {
+                "position": {
+                  "x": 1600,
+                  "y": 160
+                }
+              }
+            },
+            {
+              "id": "analytics",
+              "type": "aws.s3",
+              "label": "Analytics bucket",
+              "roles": ["analytics-store"],
+              "meta": {
+                "position": {
+                  "x": 1600,
+                  "y": 440
+                }
+              }
+            }
+          ],
+          "intents": [
+            {
+              "id": "customers-to-orders-api",
+              "from": "customers",
+              "to": "orders-api",
+              "action": "invoke",
+              "port": "https"
+            },
+            {
+              "id": "orders-api-to-accept-order",
+              "from": "orders-api",
+              "to": "accept-order",
+              "action": "invoke"
+            },
+            {
+              "id": "accept-order-to-order-topic",
+              "from": "accept-order",
+              "to": "order-topic",
+              "action": "send"
+            },
+            {
+              "id": "order-topic-to-fulfil-order",
+              "from": "order-topic",
+              "to": "fulfil-order",
+              "action": "invoke"
+            },
+            {
+              "id": "fulfil-order-to-orders",
+              "from": "fulfil-order",
+              "to": "orders",
+              "action": "write"
+            }
+          ]
+        }
+      },
+      {
+        "title": "Deliver the same orders to analytics",
+        "explanation": [
+          "Subscribe a third function, Record order, which writes each order to the analytics bucket. The topic delivers every order to each of its subscriptions, so both teams get all of them.",
+          "Adding a third team later is one more subscription; Accept order does not change."
+        ],
+        "concepts": ["fan-out", "decoupling"],
+        "solution": {
+          "schemaVersion": 1,
+          "packs": ["core", "aws"],
+          "components": [
+            {
+              "id": "customers",
+              "type": "core.internet",
+              "label": "Customers",
+              "meta": {
+                "position": {
+                  "x": 0,
+                  "y": 160
+                }
+              }
+            },
+            {
+              "id": "orders-api",
+              "type": "aws.api-gateway",
+              "label": "Orders API",
+              "properties": {
+                "routes": [
+                  {
+                    "path": "/orders",
+                    "target": "accept-order"
+                  }
+                ]
+              },
+              "meta": {
+                "position": {
+                  "x": 320,
+                  "y": 160
+                }
+              }
+            },
+            {
+              "id": "accept-order",
+              "type": "aws.lambda",
+              "label": "Accept order",
+              "properties": {
+                "permissions": [
+                  {
+                    "resource": "order-topic",
+                    "access": "send"
+                  }
+                ]
+              },
+              "meta": {
+                "position": {
+                  "x": 640,
+                  "y": 160
+                }
+              }
+            },
+            {
+              "id": "order-topic",
+              "type": "aws.sns",
+              "label": "Order topic",
+              "roles": ["order-topic"],
+              "properties": {
+                "subscriptions": [
+                  {
+                    "target": "fulfil-order"
+                  },
+                  {
+                    "target": "record-order"
+                  }
+                ]
+              },
+              "meta": {
+                "position": {
+                  "x": 960,
+                  "y": 160
+                }
+              }
+            },
+            {
+              "id": "fulfil-order",
+              "type": "aws.lambda",
+              "label": "Fulfil order",
+              "properties": {
+                "permissions": [
+                  {
+                    "resource": "orders",
+                    "access": "write"
+                  }
+                ]
+              },
+              "meta": {
+                "position": {
+                  "x": 1280,
+                  "y": 160
+                }
+              }
+            },
+            {
+              "id": "record-order",
+              "type": "aws.lambda",
+              "label": "Record order",
+              "properties": {
+                "permissions": [
+                  {
+                    "resource": "analytics",
+                    "access": "write"
+                  }
+                ]
+              },
+              "meta": {
+                "position": {
+                  "x": 1280,
+                  "y": 440
+                }
+              }
+            },
+            {
+              "id": "orders",
+              "type": "aws.dynamodb",
+              "label": "Orders table",
+              "roles": ["order-store"],
+              "meta": {
+                "position": {
+                  "x": 1600,
+                  "y": 160
+                }
+              }
+            },
+            {
+              "id": "analytics",
+              "type": "aws.s3",
+              "label": "Analytics bucket",
+              "roles": ["analytics-store"],
+              "meta": {
+                "position": {
+                  "x": 1600,
+                  "y": 440
+                }
+              }
+            }
+          ],
+          "intents": [
+            {
+              "id": "customers-to-orders-api",
+              "from": "customers",
+              "to": "orders-api",
+              "action": "invoke",
+              "port": "https"
+            },
+            {
+              "id": "orders-api-to-accept-order",
+              "from": "orders-api",
+              "to": "accept-order",
+              "action": "invoke"
+            },
+            {
+              "id": "accept-order-to-order-topic",
+              "from": "accept-order",
+              "to": "order-topic",
+              "action": "send"
+            },
+            {
+              "id": "order-topic-to-fulfil-order",
+              "from": "order-topic",
+              "to": "fulfil-order",
+              "action": "invoke"
+            },
+            {
+              "id": "fulfil-order-to-orders",
+              "from": "fulfil-order",
+              "to": "orders",
+              "action": "write"
+            },
+            {
+              "id": "order-topic-to-record-order",
+              "from": "order-topic",
+              "to": "record-order",
+              "action": "invoke"
+            },
+            {
+              "id": "record-order-to-analytics",
+              "from": "record-order",
+              "to": "analytics",
+              "action": "write"
+            }
+          ]
+        }
+      }
+    ],
+    "mistakes": [
+      {
+        "title": "The accepting function calls both functions",
+        "explanation": "Accept order invokes Fulfil order and Record order itself. Both stores get the orders, but not through a topic: each new team means changing Accept order, and a slow or failing consumer holds it up. Publish the order to the topic once, and subscribe the consumers.",
+        "solution": {
+          "schemaVersion": 1,
+          "packs": ["core", "aws"],
+          "components": [
+            {
+              "id": "customers",
+              "type": "core.internet",
+              "label": "Customers",
+              "meta": {
+                "position": {
+                  "x": 0,
+                  "y": 160
+                }
+              }
+            },
+            {
+              "id": "orders-api",
+              "type": "aws.api-gateway",
+              "label": "Orders API",
+              "properties": {
+                "routes": [
+                  {
+                    "path": "/orders",
+                    "target": "accept-order"
+                  }
+                ]
+              },
+              "meta": {
+                "position": {
+                  "x": 320,
+                  "y": 160
+                }
+              }
+            },
+            {
+              "id": "accept-order",
+              "type": "aws.lambda",
+              "label": "Accept order",
+              "properties": {
+                "permissions": [
+                  {
+                    "resource": "fulfil-order",
+                    "access": "invoke"
+                  },
+                  {
+                    "resource": "record-order",
+                    "access": "invoke"
+                  }
+                ]
+              },
+              "meta": {
+                "position": {
+                  "x": 640,
+                  "y": 160
+                }
+              }
+            },
+            {
+              "id": "order-topic",
+              "type": "aws.sns",
+              "label": "Order topic",
+              "roles": ["order-topic"],
+              "meta": {
+                "position": {
+                  "x": 960,
+                  "y": 160
+                }
+              }
+            },
+            {
+              "id": "fulfil-order",
+              "type": "aws.lambda",
+              "label": "Fulfil order",
+              "properties": {
+                "permissions": [
+                  {
+                    "resource": "orders",
+                    "access": "write"
+                  }
+                ]
+              },
+              "meta": {
+                "position": {
+                  "x": 1280,
+                  "y": 160
+                }
+              }
+            },
+            {
+              "id": "record-order",
+              "type": "aws.lambda",
+              "label": "Record order",
+              "properties": {
+                "permissions": [
+                  {
+                    "resource": "analytics",
+                    "access": "write"
+                  }
+                ]
+              },
+              "meta": {
+                "position": {
+                  "x": 1280,
+                  "y": 440
+                }
+              }
+            },
+            {
+              "id": "orders",
+              "type": "aws.dynamodb",
+              "label": "Orders table",
+              "roles": ["order-store"],
+              "meta": {
+                "position": {
+                  "x": 1600,
+                  "y": 160
+                }
+              }
+            },
+            {
+              "id": "analytics",
+              "type": "aws.s3",
+              "label": "Analytics bucket",
+              "roles": ["analytics-store"],
+              "meta": {
+                "position": {
+                  "x": 1600,
+                  "y": 440
+                }
+              }
+            }
+          ],
+          "intents": [
+            {
+              "id": "customers-to-orders-api",
+              "from": "customers",
+              "to": "orders-api",
+              "action": "invoke",
+              "port": "https"
+            },
+            {
+              "id": "orders-api-to-accept-order",
+              "from": "orders-api",
+              "to": "accept-order",
+              "action": "invoke"
+            },
+            {
+              "id": "accept-order-to-fulfil-order",
+              "from": "accept-order",
+              "to": "fulfil-order",
+              "action": "invoke"
+            },
+            {
+              "id": "fulfil-order-to-orders",
+              "from": "fulfil-order",
+              "to": "orders",
+              "action": "write"
+            },
+            {
+              "id": "accept-order-to-record-order",
+              "from": "accept-order",
+              "to": "record-order",
+              "action": "invoke"
+            },
+            {
+              "id": "record-order-to-analytics",
+              "from": "record-order",
+              "to": "analytics",
+              "action": "write"
+            }
+          ]
+        }
+      },
+      {
+        "title": "The topic has only one subscription",
+        "explanation": "Record order writes to the analytics bucket and a connection from the topic is drawn, but the topic has no subscription for it, so the topic never invokes it. A connection says what is meant to happen; the subscription is the setting that makes the topic deliver.",
+        "solution": {
+          "schemaVersion": 1,
+          "packs": ["core", "aws"],
+          "components": [
+            {
+              "id": "customers",
+              "type": "core.internet",
+              "label": "Customers",
+              "meta": {
+                "position": {
+                  "x": 0,
+                  "y": 160
+                }
+              }
+            },
+            {
+              "id": "orders-api",
+              "type": "aws.api-gateway",
+              "label": "Orders API",
+              "properties": {
+                "routes": [
+                  {
+                    "path": "/orders",
+                    "target": "accept-order"
+                  }
+                ]
+              },
+              "meta": {
+                "position": {
+                  "x": 320,
+                  "y": 160
+                }
+              }
+            },
+            {
+              "id": "accept-order",
+              "type": "aws.lambda",
+              "label": "Accept order",
+              "properties": {
+                "permissions": [
+                  {
+                    "resource": "order-topic",
+                    "access": "send"
+                  }
+                ]
+              },
+              "meta": {
+                "position": {
+                  "x": 640,
+                  "y": 160
+                }
+              }
+            },
+            {
+              "id": "order-topic",
+              "type": "aws.sns",
+              "label": "Order topic",
+              "roles": ["order-topic"],
+              "properties": {
+                "subscriptions": [
+                  {
+                    "target": "fulfil-order"
+                  }
+                ]
+              },
+              "meta": {
+                "position": {
+                  "x": 960,
+                  "y": 160
+                }
+              }
+            },
+            {
+              "id": "fulfil-order",
+              "type": "aws.lambda",
+              "label": "Fulfil order",
+              "properties": {
+                "permissions": [
+                  {
+                    "resource": "orders",
+                    "access": "write"
+                  }
+                ]
+              },
+              "meta": {
+                "position": {
+                  "x": 1280,
+                  "y": 160
+                }
+              }
+            },
+            {
+              "id": "record-order",
+              "type": "aws.lambda",
+              "label": "Record order",
+              "properties": {
+                "permissions": [
+                  {
+                    "resource": "analytics",
+                    "access": "write"
+                  }
+                ]
+              },
+              "meta": {
+                "position": {
+                  "x": 1280,
+                  "y": 440
+                }
+              }
+            },
+            {
+              "id": "orders",
+              "type": "aws.dynamodb",
+              "label": "Orders table",
+              "roles": ["order-store"],
+              "meta": {
+                "position": {
+                  "x": 1600,
+                  "y": 160
+                }
+              }
+            },
+            {
+              "id": "analytics",
+              "type": "aws.s3",
+              "label": "Analytics bucket",
+              "roles": ["analytics-store"],
+              "meta": {
+                "position": {
+                  "x": 1600,
+                  "y": 440
+                }
+              }
+            }
+          ],
+          "intents": [
+            {
+              "id": "customers-to-orders-api",
+              "from": "customers",
+              "to": "orders-api",
+              "action": "invoke",
+              "port": "https"
+            },
+            {
+              "id": "orders-api-to-accept-order",
+              "from": "orders-api",
+              "to": "accept-order",
+              "action": "invoke"
+            },
+            {
+              "id": "accept-order-to-order-topic",
+              "from": "accept-order",
+              "to": "order-topic",
+              "action": "send"
+            },
+            {
+              "id": "order-topic-to-fulfil-order",
+              "from": "order-topic",
+              "to": "fulfil-order",
+              "action": "invoke"
+            },
+            {
+              "id": "fulfil-order-to-orders",
+              "from": "fulfil-order",
+              "to": "orders",
+              "action": "write"
+            },
+            {
+              "id": "order-topic-to-record-order",
+              "from": "order-topic",
+              "to": "record-order",
+              "action": "invoke"
+            },
+            {
+              "id": "record-order-to-analytics",
+              "from": "record-order",
+              "to": "analytics",
+              "action": "write"
+            }
+          ]
+        }
+      },
+      {
+        "title": "The accepting function also writes to the table",
+        "explanation": "Accept order publishes the order and also writes it to the orders table itself. The warehouse then gets orders that do not pass the topic: every way to the table must go through it.",
+        "solution": {
+          "schemaVersion": 1,
+          "packs": ["core", "aws"],
+          "components": [
+            {
+              "id": "customers",
+              "type": "core.internet",
+              "label": "Customers",
+              "meta": {
+                "position": {
+                  "x": 0,
+                  "y": 160
+                }
+              }
+            },
+            {
+              "id": "orders-api",
+              "type": "aws.api-gateway",
+              "label": "Orders API",
+              "properties": {
+                "routes": [
+                  {
+                    "path": "/orders",
+                    "target": "accept-order"
+                  }
+                ]
+              },
+              "meta": {
+                "position": {
+                  "x": 320,
+                  "y": 160
+                }
+              }
+            },
+            {
+              "id": "accept-order",
+              "type": "aws.lambda",
+              "label": "Accept order",
+              "properties": {
+                "permissions": [
+                  {
+                    "resource": "order-topic",
+                    "access": "send"
+                  },
+                  {
+                    "resource": "orders",
+                    "access": "write"
+                  }
+                ]
+              },
+              "meta": {
+                "position": {
+                  "x": 640,
+                  "y": 160
+                }
+              }
+            },
+            {
+              "id": "order-topic",
+              "type": "aws.sns",
+              "label": "Order topic",
+              "roles": ["order-topic"],
+              "properties": {
+                "subscriptions": [
+                  {
+                    "target": "fulfil-order"
+                  },
+                  {
+                    "target": "record-order"
+                  }
+                ]
+              },
+              "meta": {
+                "position": {
+                  "x": 960,
+                  "y": 160
+                }
+              }
+            },
+            {
+              "id": "fulfil-order",
+              "type": "aws.lambda",
+              "label": "Fulfil order",
+              "properties": {
+                "permissions": [
+                  {
+                    "resource": "orders",
+                    "access": "write"
+                  }
+                ]
+              },
+              "meta": {
+                "position": {
+                  "x": 1280,
+                  "y": 160
+                }
+              }
+            },
+            {
+              "id": "record-order",
+              "type": "aws.lambda",
+              "label": "Record order",
+              "properties": {
+                "permissions": [
+                  {
+                    "resource": "analytics",
+                    "access": "write"
+                  }
+                ]
+              },
+              "meta": {
+                "position": {
+                  "x": 1280,
+                  "y": 440
+                }
+              }
+            },
+            {
+              "id": "orders",
+              "type": "aws.dynamodb",
+              "label": "Orders table",
+              "roles": ["order-store"],
+              "meta": {
+                "position": {
+                  "x": 1600,
+                  "y": 160
+                }
+              }
+            },
+            {
+              "id": "analytics",
+              "type": "aws.s3",
+              "label": "Analytics bucket",
+              "roles": ["analytics-store"],
+              "meta": {
+                "position": {
+                  "x": 1600,
+                  "y": 440
+                }
+              }
+            }
+          ],
+          "intents": [
+            {
+              "id": "customers-to-orders-api",
+              "from": "customers",
+              "to": "orders-api",
+              "action": "invoke",
+              "port": "https"
+            },
+            {
+              "id": "orders-api-to-accept-order",
+              "from": "orders-api",
+              "to": "accept-order",
+              "action": "invoke"
+            },
+            {
+              "id": "accept-order-to-order-topic",
+              "from": "accept-order",
+              "to": "order-topic",
+              "action": "send"
+            },
+            {
+              "id": "order-topic-to-fulfil-order",
+              "from": "order-topic",
+              "to": "fulfil-order",
+              "action": "invoke"
+            },
+            {
+              "id": "fulfil-order-to-orders",
+              "from": "fulfil-order",
+              "to": "orders",
+              "action": "write"
+            },
+            {
+              "id": "order-topic-to-record-order",
+              "from": "order-topic",
+              "to": "record-order",
+              "action": "invoke"
+            },
+            {
+              "id": "record-order-to-analytics",
+              "from": "record-order",
+              "to": "analytics",
+              "action": "write"
+            },
+            {
+              "id": "accept-order-to-orders",
+              "from": "accept-order",
+              "to": "orders",
+              "action": "write"
+            }
+          ]
+        }
+      }
+    ]
+  }
+}

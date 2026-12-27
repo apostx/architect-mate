@@ -1,0 +1,197 @@
+{
+  "schemaVersion": 1,
+  "packs": ["core", "aws"],
+  "components": [
+    {
+      "id": "customers",
+      "type": "core.internet",
+      "label": "Customers",
+      "meta": {
+        "position": {
+          "x": 0,
+          "y": 160
+        }
+      }
+    },
+    {
+      "id": "orders-api",
+      "type": "aws.api-gateway",
+      "label": "Orders API",
+      "properties": {
+        "routes": [
+          {
+            "path": "/orders",
+            "target": "accept-order"
+          }
+        ]
+      },
+      "meta": {
+        "position": {
+          "x": 320,
+          "y": 160
+        }
+      }
+    },
+    {
+      "id": "accept-order",
+      "type": "aws.lambda",
+      "label": "Accept order",
+      "properties": {
+        "permissions": [
+          {
+            "resource": "order-topic",
+            "access": "send"
+          }
+        ]
+      },
+      "meta": {
+        "position": {
+          "x": 640,
+          "y": 160
+        }
+      }
+    },
+    {
+      "id": "order-topic",
+      "type": "aws.sns",
+      "label": "Order topic",
+      "roles": ["order-topic"],
+      "properties": {
+        "subscriptions": [
+          {
+            "target": "fulfil-order"
+          },
+          {
+            "target": "record-order"
+          }
+        ]
+      },
+      "meta": {
+        "position": {
+          "x": 960,
+          "y": 160
+        }
+      }
+    },
+    {
+      "id": "fulfil-order",
+      "type": "aws.lambda",
+      "label": "Fulfil order",
+      "properties": {
+        "permissions": [
+          {
+            "resource": "orders",
+            "access": "write"
+          }
+        ]
+      },
+      "meta": {
+        "position": {
+          "x": 1280,
+          "y": 160
+        }
+      }
+    },
+    {
+      "id": "record-order",
+      "type": "aws.lambda",
+      "label": "Record order",
+      "properties": {
+        "permissions": [
+          {
+            "resource": "analytics",
+            "access": "write"
+          }
+        ]
+      },
+      "meta": {
+        "position": {
+          "x": 1280,
+          "y": 440
+        }
+      }
+    },
+    {
+      "id": "orders",
+      "type": "aws.dynamodb",
+      "label": "Orders table",
+      "roles": ["order-store"],
+      "meta": {
+        "position": {
+          "x": 1600,
+          "y": 160
+        }
+      }
+    },
+    {
+      "id": "analytics",
+      "type": "aws.s3",
+      "label": "Analytics bucket",
+      "roles": ["analytics-store"],
+      "meta": {
+        "position": {
+          "x": 1600,
+          "y": 440
+        }
+      }
+    }
+  ],
+  "intents": [
+    {
+      "id": "customers-to-orders-api",
+      "from": "customers",
+      "to": "orders-api",
+      "action": "invoke",
+      "port": "https"
+    },
+    {
+      "id": "orders-api-to-accept-order",
+      "from": "orders-api",
+      "to": "accept-order",
+      "action": "invoke"
+    },
+    {
+      "id": "accept-order-to-order-topic",
+      "from": "accept-order",
+      "to": "order-topic",
+      "action": "send"
+    },
+    {
+      "id": "order-topic-to-fulfil-order",
+      "from": "order-topic",
+      "to": "fulfil-order",
+      "action": "invoke"
+    },
+    {
+      "id": "fulfil-order-to-orders",
+      "from": "fulfil-order",
+      "to": "orders",
+      "action": "write"
+    },
+    {
+      "id": "order-topic-to-record-order",
+      "from": "order-topic",
+      "to": "record-order",
+      "action": "invoke"
+    },
+    {
+      "id": "record-order-to-analytics",
+      "from": "record-order",
+      "to": "analytics",
+      "action": "write"
+    }
+  ],
+  "meta": {
+    "note": "The reference: Accept order publishes each order to the topic, and the topic delivers it to Fulfil order, which writes the table, and to Record order, which writes the analytics bucket.",
+    "expected": {
+      "status": "evaluated",
+      "verdict": "pass",
+      "requirements": {
+        "publish-orders": "pass",
+        "use-a-topic": "pass",
+        "store-orders": "pass",
+        "record-orders": "pass"
+      }
+    }
+  }
+}
