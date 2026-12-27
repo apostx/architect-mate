@@ -1,6 +1,6 @@
 # Challenges
 
-> **Status:** 2026-12-27 · C1 to C15 are implemented, with guided walkthroughs, and checked with SolutionValidator 0.42.0. The others are candidates; iterations 19 and 20 of the [roadmap](roadmap.md) plan C16 and C17.
+> **Status:** 2026-12-27 · C1 to C16 are implemented, with guided walkthroughs, and checked with SolutionValidator 0.42.0. The others are candidates; iteration 20 of the [roadmap](roadmap.md) plans C17.
 
 This document records the direction for challenge content ([design.md §9](design.md#9-challenge-content--decided-2026-11-12)), candidate challenges, and what SolutionValidator cannot check yet.
 
@@ -598,14 +598,59 @@ The evidence of a table in one region repeats itself ("… are in one region." a
 - **Three typical mistakes:** the replica in the table's own region, a second table instead of a replica, the replica as the only backup.
 - **Glossary:** region and global table.
 
-### C16. Survive a region outage (candidate)
+### C16. Survive a region outage
 
-*The shop's web tier runs in two regions. A Route 53 record sends visitors to the first one and fails over to the second when its health check fails.*
+**Implemented in Iteration 19** ([`src/challenges/survive-a-region-outage.json`](../src/challenges/survive-a-region-outage.json)), verified against SolutionValidator 0.42.0 on 2026-12-27. It is the sixteenth challenge in the list, and advanced. It brought checkboxes in list items and `references` for a list's items ([design.md §29](design.md#29-failover-records--decided-2026-12-27)).
 
-- `failover` with `level: "region"` for the Route 53 record, with health checks on its targets.
-- `reachable` from Visitors to the `app-tier` role through the record.
+*The online shop takes orders through an API Gateway API and a Lambda function that writes to a DynamoDB table, all in eu-west-1. Customers reach it at the shop's address, a Route 53 record. The shop must keep taking orders when a region fails: a standby in us-east-1, the orders copied there, and the address switching to the standby by itself.*
 
-To be verified. The health check is a switch inside a list item, which the inspector cannot edit yet.
+The candidate put the record in front of two web tiers behind load balancers. A load balancer's region comes from its VPC, so that would need a VPC and subnets in each region; the challenge uses two regional APIs instead, whose region is a setting ([design.md §28](design.md#28-regions--decided-2026-12-27)).
+
+**Setup:**
+- **Palette:**
+  - Route 53 record (targets, with a health check each, and failover routing); its targets can only be APIs;
+  - API Gateway (region, routes);
+  - Lambda function (region, permissions);
+  - DynamoDB table (region, replica regions).
+
+  API Gateway, Lambda function and DynamoDB table offer the regions eu-west-1, us-east-1 and eu-central-1.
+- **Provided:** Customers (`core.internet`, locked).
+- **Role:** `order-store`.
+- **Analysis:** logical level, `pack-defaults`.
+- **Difficulty:** advanced.
+
+| Requirement | SolutionValidator check |
+|---|---|
+| `place-orders` | `reachable` from Customers to the order store, `via` a Route 53 record and a Lambda function, `action: write` |
+| `survive-region` | `failover` for every Route 53 record, `level: "region"` |
+| `code-two-regions` | `redundant` for the Lambda functions, `level: "region"`, `together: true` |
+| `orders-copy` | `redundant` for the order store, `level: "region"` |
+
+**What the library cannot check yet:**
+- **Which function each API calls.** `failover` does not follow what a target depends on, and no requirement checks that a chain still works when a region fails ([solution-validator#134](https://github.com/apostx/solution-validator/issues/134), reported). A standby API that calls the function in eu-west-1, while an unused function runs in us-east-1, passes. The requirement says only what is checked: together, the functions run in two regions. The typical mistake, one function for both APIs, fails. The walkthrough says that each API should call the function in its own region, and that the game cannot check it yet.
+- **Which components a record can resolve to.** Any component passes as a target, a Lambda function or a table too ([solution-validator#133](https://github.com/apostx/solution-validator/issues/133), reported). The palette's `references` offers only APIs.
+
+**Verification** ([fixtures](../test/fixtures/challenges/survive-a-region-outage/)):
+- **Pass:**
+  - the reference: failover routing with health checks on both targets;
+  - health checks without failover routing (active-active);
+  - failover routing with a health check on the first target only;
+  - the standby in eu-central-1, with the table's replica there.
+- **Fail:**
+  - failover without health checks (`survive-region`);
+  - the standby API and function left in eu-west-1 (`survive-region`, `code-two-regions`);
+  - one function for both APIs (`code-two-regions`);
+  - the record with only the first API as its target (`survive-region`);
+  - only the standby API left in eu-west-1 (`survive-region`);
+  - no replica (`orders-copy`).
+- **Incomplete:** no order store yet.
+
+Every requirement and every connection is decidable: new APIs, functions and tables get the first region. The evidence of `together` reads "Together, Place order run in eu-west-1 only." for one function, with no "and" between several ([solution-validator#135](https://github.com/apostx/solution-validator/issues/135), reported); the verdict is right.
+
+**Walkthrough:**
+- **Four steps:** give the shop an address; copy the orders to us-east-1; build a standby in us-east-1; fail over on health checks.
+- **Three typical mistakes:** failover without health checks, the standby left in eu-west-1, one function for both APIs.
+- **Glossary:** DNS record, health check and failover routing.
 
 ### C17. Cache the product catalog (candidate)
 

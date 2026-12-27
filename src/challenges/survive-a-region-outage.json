@@ -1,0 +1,1312 @@
+{
+  "formatVersion": 1,
+  "difficulty": "advanced",
+  "summary": "A Route 53 record fails over to a standby API in a second region when its health check sees the first one fail, and the orders table keeps a replica there.",
+  "scenario": [
+    "The online shop takes orders through an API Gateway API and a Lambda function that writes to a DynamoDB table, all in eu-west-1 (Ireland). Customers reach it at the shop's address, a Route 53 record.",
+    "Last year an outage of a whole region stopped the shop for hours. The board wants the shop to keep taking orders when a region fails: a standby in us-east-1 (N. Virginia), the orders copied there, and the address switching to the standby by itself.",
+    "How would you design it?"
+  ],
+  "analysis": {
+    "assumptions": "pack-defaults"
+  },
+  "palette": [
+    {
+      "type": "aws.route53-record",
+      "properties": ["targets", "failover"],
+      "references": {
+        "targets": ["aws.api-gateway"]
+      }
+    },
+    {
+      "type": "aws.api-gateway",
+      "properties": ["region", "routes"],
+      "regions": ["eu-west-1", "us-east-1", "eu-central-1"]
+    },
+    {
+      "type": "aws.lambda",
+      "properties": ["region", "permissions"],
+      "regions": ["eu-west-1", "us-east-1", "eu-central-1"]
+    },
+    {
+      "type": "aws.dynamodb",
+      "properties": ["region", "replicaRegions"],
+      "regions": ["eu-west-1", "us-east-1", "eu-central-1"]
+    }
+  ],
+  "task": {
+    "schemaVersion": 1,
+    "id": "survive-a-region-outage",
+    "title": "Survive a region outage",
+    "packs": ["core", "aws"],
+    "provided": [
+      {
+        "id": "customers",
+        "type": "core.internet",
+        "label": "Customers",
+        "locked": true,
+        "meta": {
+          "position": {
+            "x": 0,
+            "y": 260
+          }
+        }
+      }
+    ],
+    "roles": [
+      {
+        "id": "order-store",
+        "label": "Order store",
+        "description": "The table that keeps the orders."
+      }
+    ],
+    "requirements": [
+      {
+        "id": "place-orders",
+        "type": "reachable",
+        "description": "Customers can place orders through the shop's address: a chain of working connections leads from Customers through a Route 53 record and a Lambda function to the order store and ends with a write.",
+        "from": {
+          "id": "customers"
+        },
+        "to": {
+          "role": "order-store"
+        },
+        "via": [
+          {
+            "type": "aws.route53-record"
+          },
+          {
+            "type": "aws.lambda"
+          }
+        ],
+        "action": "write"
+      },
+      {
+        "id": "survive-region",
+        "type": "failover",
+        "description": "If a whole region fails, the Route 53 record still sends customers to an API in another region: it has a target there, and it checks the health of every target it would otherwise keep sending them to.",
+        "select": {
+          "type": "aws.route53-record"
+        },
+        "level": "region"
+      },
+      {
+        "id": "code-two-regions",
+        "type": "redundant",
+        "description": "Together, the Lambda functions run in at least two regions, so a region failure leaves one of them.",
+        "select": {
+          "type": "aws.lambda"
+        },
+        "level": "region",
+        "together": true
+      },
+      {
+        "id": "orders-copy",
+        "type": "redundant",
+        "description": "The orders survive the loss of a whole region: the order store keeps a replica in a second region.",
+        "select": {
+          "role": "order-store"
+        },
+        "level": "region"
+      }
+    ]
+  },
+  "walkthrough": {
+    "problems": [
+      {
+        "text": "Customers place orders through the shop's address.",
+        "requirements": ["place-orders"],
+        "step": 1
+      },
+      {
+        "text": "The orders survive the loss of a region.",
+        "requirements": ["orders-copy"],
+        "step": 2
+      },
+      {
+        "text": "The order code runs in a second region.",
+        "requirements": ["code-two-regions"],
+        "step": 3
+      },
+      {
+        "text": "Customers are sent to a region that works.",
+        "requirements": ["survive-region"],
+        "step": 4
+      }
+    ],
+    "steps": [
+      {
+        "title": "Give the shop an address",
+        "explanation": [
+          "Build the serverless orders API in eu-west-1 (Ireland), the region the challenge gives new components: an API Gateway API routes /orders to a Lambda function, whose execution role may write to the orders table.",
+          "Put a Route 53 record in front of it, with the API as its target, and connect Customers to the record and the record to the API. Route 53 is a global service, so the record has no region of its own."
+        ],
+        "concepts": ["dns-record", "region"],
+        "solution": {
+          "schemaVersion": 1,
+          "packs": ["core", "aws"],
+          "components": [
+            {
+              "id": "customers",
+              "type": "core.internet",
+              "label": "Customers",
+              "meta": {
+                "position": {
+                  "x": 0,
+                  "y": 260
+                }
+              }
+            },
+            {
+              "id": "shop-address",
+              "type": "aws.route53-record",
+              "label": "Shop address",
+              "properties": {
+                "targets": [
+                  {
+                    "target": "orders-api"
+                  }
+                ]
+              },
+              "meta": {
+                "position": {
+                  "x": 300,
+                  "y": 260
+                }
+              }
+            },
+            {
+              "id": "orders-api",
+              "type": "aws.api-gateway",
+              "label": "Orders API",
+              "properties": {
+                "region": "eu-west-1",
+                "routes": [
+                  {
+                    "path": "/orders",
+                    "target": "place-order"
+                  }
+                ]
+              },
+              "meta": {
+                "position": {
+                  "x": 620,
+                  "y": 100
+                }
+              }
+            },
+            {
+              "id": "place-order",
+              "type": "aws.lambda",
+              "label": "Place order",
+              "properties": {
+                "region": "eu-west-1",
+                "permissions": [
+                  {
+                    "resource": "orders",
+                    "access": "write"
+                  }
+                ]
+              },
+              "meta": {
+                "position": {
+                  "x": 940,
+                  "y": 100
+                }
+              }
+            },
+            {
+              "id": "orders",
+              "type": "aws.dynamodb",
+              "label": "Orders table",
+              "roles": ["order-store"],
+              "properties": {
+                "region": "eu-west-1"
+              },
+              "meta": {
+                "position": {
+                  "x": 1260,
+                  "y": 260
+                }
+              }
+            }
+          ],
+          "intents": [
+            {
+              "id": "customers-to-shop-address",
+              "from": "customers",
+              "to": "shop-address",
+              "action": "invoke",
+              "port": "https"
+            },
+            {
+              "id": "shop-address-to-orders-api",
+              "from": "shop-address",
+              "to": "orders-api",
+              "action": "invoke",
+              "port": "https"
+            },
+            {
+              "id": "orders-api-to-place-order",
+              "from": "orders-api",
+              "to": "place-order",
+              "action": "invoke"
+            },
+            {
+              "id": "place-order-to-orders",
+              "from": "place-order",
+              "to": "orders",
+              "action": "write"
+            }
+          ]
+        }
+      },
+      {
+        "title": "Copy the orders to us-east-1",
+        "explanation": [
+          "Tick us-east-1 (N. Virginia) under the orders table's Replica regions. The table becomes a global table: DynamoDB copies every write to us-east-1, where a standby can read and write the orders."
+        ],
+        "concepts": ["global-table"],
+        "solution": {
+          "schemaVersion": 1,
+          "packs": ["core", "aws"],
+          "components": [
+            {
+              "id": "customers",
+              "type": "core.internet",
+              "label": "Customers",
+              "meta": {
+                "position": {
+                  "x": 0,
+                  "y": 260
+                }
+              }
+            },
+            {
+              "id": "shop-address",
+              "type": "aws.route53-record",
+              "label": "Shop address",
+              "properties": {
+                "targets": [
+                  {
+                    "target": "orders-api"
+                  }
+                ]
+              },
+              "meta": {
+                "position": {
+                  "x": 300,
+                  "y": 260
+                }
+              }
+            },
+            {
+              "id": "orders-api",
+              "type": "aws.api-gateway",
+              "label": "Orders API",
+              "properties": {
+                "region": "eu-west-1",
+                "routes": [
+                  {
+                    "path": "/orders",
+                    "target": "place-order"
+                  }
+                ]
+              },
+              "meta": {
+                "position": {
+                  "x": 620,
+                  "y": 100
+                }
+              }
+            },
+            {
+              "id": "place-order",
+              "type": "aws.lambda",
+              "label": "Place order",
+              "properties": {
+                "region": "eu-west-1",
+                "permissions": [
+                  {
+                    "resource": "orders",
+                    "access": "write"
+                  }
+                ]
+              },
+              "meta": {
+                "position": {
+                  "x": 940,
+                  "y": 100
+                }
+              }
+            },
+            {
+              "id": "orders",
+              "type": "aws.dynamodb",
+              "label": "Orders table",
+              "roles": ["order-store"],
+              "properties": {
+                "region": "eu-west-1",
+                "replicaRegions": ["us-east-1"]
+              },
+              "meta": {
+                "position": {
+                  "x": 1260,
+                  "y": 260
+                }
+              }
+            }
+          ],
+          "intents": [
+            {
+              "id": "customers-to-shop-address",
+              "from": "customers",
+              "to": "shop-address",
+              "action": "invoke",
+              "port": "https"
+            },
+            {
+              "id": "shop-address-to-orders-api",
+              "from": "shop-address",
+              "to": "orders-api",
+              "action": "invoke",
+              "port": "https"
+            },
+            {
+              "id": "orders-api-to-place-order",
+              "from": "orders-api",
+              "to": "place-order",
+              "action": "invoke"
+            },
+            {
+              "id": "place-order-to-orders",
+              "from": "place-order",
+              "to": "orders",
+              "action": "write"
+            }
+          ]
+        }
+      },
+      {
+        "title": "Build a standby in us-east-1",
+        "explanation": [
+          "Add a second API and a second function, and set both to us-east-1. The standby API routes /orders to the standby function, which may write to the orders table: in us-east-1 it writes to the table's replica there.",
+          "Each API calls the function in its own region: a standby that calls code in eu-west-1 fails with it. The game checks that the functions run in two regions; it cannot check yet which function each API calls.",
+          "Add the standby API as the record's second target, and connect the record to it."
+        ],
+        "concepts": ["region"],
+        "solution": {
+          "schemaVersion": 1,
+          "packs": ["core", "aws"],
+          "components": [
+            {
+              "id": "customers",
+              "type": "core.internet",
+              "label": "Customers",
+              "meta": {
+                "position": {
+                  "x": 0,
+                  "y": 260
+                }
+              }
+            },
+            {
+              "id": "shop-address",
+              "type": "aws.route53-record",
+              "label": "Shop address",
+              "properties": {
+                "targets": [
+                  {
+                    "target": "orders-api"
+                  },
+                  {
+                    "target": "standby-api"
+                  }
+                ]
+              },
+              "meta": {
+                "position": {
+                  "x": 300,
+                  "y": 260
+                }
+              }
+            },
+            {
+              "id": "orders-api",
+              "type": "aws.api-gateway",
+              "label": "Orders API",
+              "properties": {
+                "region": "eu-west-1",
+                "routes": [
+                  {
+                    "path": "/orders",
+                    "target": "place-order"
+                  }
+                ]
+              },
+              "meta": {
+                "position": {
+                  "x": 620,
+                  "y": 100
+                }
+              }
+            },
+            {
+              "id": "place-order",
+              "type": "aws.lambda",
+              "label": "Place order",
+              "properties": {
+                "region": "eu-west-1",
+                "permissions": [
+                  {
+                    "resource": "orders",
+                    "access": "write"
+                  }
+                ]
+              },
+              "meta": {
+                "position": {
+                  "x": 940,
+                  "y": 100
+                }
+              }
+            },
+            {
+              "id": "standby-api",
+              "type": "aws.api-gateway",
+              "label": "Standby API",
+              "properties": {
+                "region": "us-east-1",
+                "routes": [
+                  {
+                    "path": "/orders",
+                    "target": "standby-function"
+                  }
+                ]
+              },
+              "meta": {
+                "position": {
+                  "x": 620,
+                  "y": 420
+                }
+              }
+            },
+            {
+              "id": "standby-function",
+              "type": "aws.lambda",
+              "label": "Standby function",
+              "properties": {
+                "region": "us-east-1",
+                "permissions": [
+                  {
+                    "resource": "orders",
+                    "access": "write"
+                  }
+                ]
+              },
+              "meta": {
+                "position": {
+                  "x": 940,
+                  "y": 420
+                }
+              }
+            },
+            {
+              "id": "orders",
+              "type": "aws.dynamodb",
+              "label": "Orders table",
+              "roles": ["order-store"],
+              "properties": {
+                "region": "eu-west-1",
+                "replicaRegions": ["us-east-1"]
+              },
+              "meta": {
+                "position": {
+                  "x": 1260,
+                  "y": 260
+                }
+              }
+            }
+          ],
+          "intents": [
+            {
+              "id": "customers-to-shop-address",
+              "from": "customers",
+              "to": "shop-address",
+              "action": "invoke",
+              "port": "https"
+            },
+            {
+              "id": "shop-address-to-orders-api",
+              "from": "shop-address",
+              "to": "orders-api",
+              "action": "invoke",
+              "port": "https"
+            },
+            {
+              "id": "orders-api-to-place-order",
+              "from": "orders-api",
+              "to": "place-order",
+              "action": "invoke"
+            },
+            {
+              "id": "place-order-to-orders",
+              "from": "place-order",
+              "to": "orders",
+              "action": "write"
+            },
+            {
+              "id": "shop-address-to-standby-api",
+              "from": "shop-address",
+              "to": "standby-api",
+              "action": "invoke",
+              "port": "https"
+            },
+            {
+              "id": "standby-api-to-standby-function",
+              "from": "standby-api",
+              "to": "standby-function",
+              "action": "invoke"
+            },
+            {
+              "id": "standby-function-to-orders",
+              "from": "standby-function",
+              "to": "orders",
+              "action": "write"
+            }
+          ]
+        }
+      },
+      {
+        "title": "Fail over on health checks",
+        "explanation": [
+          "Without health checks, Route 53 keeps answering with the API in a failed region. Tick Health check on both targets, so that it stops answering with a target that fails.",
+          "Turn on Failover routing: the record sends customers to the first target while it is healthy, and to the standby in us-east-1 when its health check fails."
+        ],
+        "concepts": ["health-check", "failover-routing"],
+        "solution": {
+          "schemaVersion": 1,
+          "packs": ["core", "aws"],
+          "components": [
+            {
+              "id": "customers",
+              "type": "core.internet",
+              "label": "Customers",
+              "meta": {
+                "position": {
+                  "x": 0,
+                  "y": 260
+                }
+              }
+            },
+            {
+              "id": "shop-address",
+              "type": "aws.route53-record",
+              "label": "Shop address",
+              "properties": {
+                "targets": [
+                  {
+                    "target": "orders-api",
+                    "healthCheck": true
+                  },
+                  {
+                    "target": "standby-api",
+                    "healthCheck": true
+                  }
+                ],
+                "failover": true
+              },
+              "meta": {
+                "position": {
+                  "x": 300,
+                  "y": 260
+                }
+              }
+            },
+            {
+              "id": "orders-api",
+              "type": "aws.api-gateway",
+              "label": "Orders API",
+              "properties": {
+                "region": "eu-west-1",
+                "routes": [
+                  {
+                    "path": "/orders",
+                    "target": "place-order"
+                  }
+                ]
+              },
+              "meta": {
+                "position": {
+                  "x": 620,
+                  "y": 100
+                }
+              }
+            },
+            {
+              "id": "place-order",
+              "type": "aws.lambda",
+              "label": "Place order",
+              "properties": {
+                "region": "eu-west-1",
+                "permissions": [
+                  {
+                    "resource": "orders",
+                    "access": "write"
+                  }
+                ]
+              },
+              "meta": {
+                "position": {
+                  "x": 940,
+                  "y": 100
+                }
+              }
+            },
+            {
+              "id": "standby-api",
+              "type": "aws.api-gateway",
+              "label": "Standby API",
+              "properties": {
+                "region": "us-east-1",
+                "routes": [
+                  {
+                    "path": "/orders",
+                    "target": "standby-function"
+                  }
+                ]
+              },
+              "meta": {
+                "position": {
+                  "x": 620,
+                  "y": 420
+                }
+              }
+            },
+            {
+              "id": "standby-function",
+              "type": "aws.lambda",
+              "label": "Standby function",
+              "properties": {
+                "region": "us-east-1",
+                "permissions": [
+                  {
+                    "resource": "orders",
+                    "access": "write"
+                  }
+                ]
+              },
+              "meta": {
+                "position": {
+                  "x": 940,
+                  "y": 420
+                }
+              }
+            },
+            {
+              "id": "orders",
+              "type": "aws.dynamodb",
+              "label": "Orders table",
+              "roles": ["order-store"],
+              "properties": {
+                "region": "eu-west-1",
+                "replicaRegions": ["us-east-1"]
+              },
+              "meta": {
+                "position": {
+                  "x": 1260,
+                  "y": 260
+                }
+              }
+            }
+          ],
+          "intents": [
+            {
+              "id": "customers-to-shop-address",
+              "from": "customers",
+              "to": "shop-address",
+              "action": "invoke",
+              "port": "https"
+            },
+            {
+              "id": "shop-address-to-orders-api",
+              "from": "shop-address",
+              "to": "orders-api",
+              "action": "invoke",
+              "port": "https"
+            },
+            {
+              "id": "orders-api-to-place-order",
+              "from": "orders-api",
+              "to": "place-order",
+              "action": "invoke"
+            },
+            {
+              "id": "place-order-to-orders",
+              "from": "place-order",
+              "to": "orders",
+              "action": "write"
+            },
+            {
+              "id": "shop-address-to-standby-api",
+              "from": "shop-address",
+              "to": "standby-api",
+              "action": "invoke",
+              "port": "https"
+            },
+            {
+              "id": "standby-api-to-standby-function",
+              "from": "standby-api",
+              "to": "standby-function",
+              "action": "invoke"
+            },
+            {
+              "id": "standby-function-to-orders",
+              "from": "standby-function",
+              "to": "orders",
+              "action": "write"
+            }
+          ]
+        }
+      }
+    ],
+    "mistakes": [
+      {
+        "title": "Failover without health checks",
+        "explanation": "With failover routing but no health checks, Route 53 cannot tell that the API in eu-west-1 failed, and keeps sending customers there. Tick Health check on the targets.",
+        "solution": {
+          "schemaVersion": 1,
+          "packs": ["core", "aws"],
+          "components": [
+            {
+              "id": "customers",
+              "type": "core.internet",
+              "label": "Customers",
+              "meta": {
+                "position": {
+                  "x": 0,
+                  "y": 260
+                }
+              }
+            },
+            {
+              "id": "shop-address",
+              "type": "aws.route53-record",
+              "label": "Shop address",
+              "properties": {
+                "targets": [
+                  {
+                    "target": "orders-api"
+                  },
+                  {
+                    "target": "standby-api"
+                  }
+                ],
+                "failover": true
+              },
+              "meta": {
+                "position": {
+                  "x": 300,
+                  "y": 260
+                }
+              }
+            },
+            {
+              "id": "orders-api",
+              "type": "aws.api-gateway",
+              "label": "Orders API",
+              "properties": {
+                "region": "eu-west-1",
+                "routes": [
+                  {
+                    "path": "/orders",
+                    "target": "place-order"
+                  }
+                ]
+              },
+              "meta": {
+                "position": {
+                  "x": 620,
+                  "y": 100
+                }
+              }
+            },
+            {
+              "id": "place-order",
+              "type": "aws.lambda",
+              "label": "Place order",
+              "properties": {
+                "region": "eu-west-1",
+                "permissions": [
+                  {
+                    "resource": "orders",
+                    "access": "write"
+                  }
+                ]
+              },
+              "meta": {
+                "position": {
+                  "x": 940,
+                  "y": 100
+                }
+              }
+            },
+            {
+              "id": "standby-api",
+              "type": "aws.api-gateway",
+              "label": "Standby API",
+              "properties": {
+                "region": "us-east-1",
+                "routes": [
+                  {
+                    "path": "/orders",
+                    "target": "standby-function"
+                  }
+                ]
+              },
+              "meta": {
+                "position": {
+                  "x": 620,
+                  "y": 420
+                }
+              }
+            },
+            {
+              "id": "standby-function",
+              "type": "aws.lambda",
+              "label": "Standby function",
+              "properties": {
+                "region": "us-east-1",
+                "permissions": [
+                  {
+                    "resource": "orders",
+                    "access": "write"
+                  }
+                ]
+              },
+              "meta": {
+                "position": {
+                  "x": 940,
+                  "y": 420
+                }
+              }
+            },
+            {
+              "id": "orders",
+              "type": "aws.dynamodb",
+              "label": "Orders table",
+              "roles": ["order-store"],
+              "properties": {
+                "region": "eu-west-1",
+                "replicaRegions": ["us-east-1"]
+              },
+              "meta": {
+                "position": {
+                  "x": 1260,
+                  "y": 260
+                }
+              }
+            }
+          ],
+          "intents": [
+            {
+              "id": "customers-to-shop-address",
+              "from": "customers",
+              "to": "shop-address",
+              "action": "invoke",
+              "port": "https"
+            },
+            {
+              "id": "shop-address-to-orders-api",
+              "from": "shop-address",
+              "to": "orders-api",
+              "action": "invoke",
+              "port": "https"
+            },
+            {
+              "id": "orders-api-to-place-order",
+              "from": "orders-api",
+              "to": "place-order",
+              "action": "invoke"
+            },
+            {
+              "id": "place-order-to-orders",
+              "from": "place-order",
+              "to": "orders",
+              "action": "write"
+            },
+            {
+              "id": "shop-address-to-standby-api",
+              "from": "shop-address",
+              "to": "standby-api",
+              "action": "invoke",
+              "port": "https"
+            },
+            {
+              "id": "standby-api-to-standby-function",
+              "from": "standby-api",
+              "to": "standby-function",
+              "action": "invoke"
+            },
+            {
+              "id": "standby-function-to-orders",
+              "from": "standby-function",
+              "to": "orders",
+              "action": "write"
+            }
+          ]
+        }
+      },
+      {
+        "title": "The standby left in eu-west-1",
+        "explanation": "New components start in eu-west-1, the challenge's first region. With the standby API and function still there, one region failure takes both. Set them to us-east-1.",
+        "solution": {
+          "schemaVersion": 1,
+          "packs": ["core", "aws"],
+          "components": [
+            {
+              "id": "customers",
+              "type": "core.internet",
+              "label": "Customers",
+              "meta": {
+                "position": {
+                  "x": 0,
+                  "y": 260
+                }
+              }
+            },
+            {
+              "id": "shop-address",
+              "type": "aws.route53-record",
+              "label": "Shop address",
+              "properties": {
+                "targets": [
+                  {
+                    "target": "orders-api",
+                    "healthCheck": true
+                  },
+                  {
+                    "target": "standby-api",
+                    "healthCheck": true
+                  }
+                ],
+                "failover": true
+              },
+              "meta": {
+                "position": {
+                  "x": 300,
+                  "y": 260
+                }
+              }
+            },
+            {
+              "id": "orders-api",
+              "type": "aws.api-gateway",
+              "label": "Orders API",
+              "properties": {
+                "region": "eu-west-1",
+                "routes": [
+                  {
+                    "path": "/orders",
+                    "target": "place-order"
+                  }
+                ]
+              },
+              "meta": {
+                "position": {
+                  "x": 620,
+                  "y": 100
+                }
+              }
+            },
+            {
+              "id": "place-order",
+              "type": "aws.lambda",
+              "label": "Place order",
+              "properties": {
+                "region": "eu-west-1",
+                "permissions": [
+                  {
+                    "resource": "orders",
+                    "access": "write"
+                  }
+                ]
+              },
+              "meta": {
+                "position": {
+                  "x": 940,
+                  "y": 100
+                }
+              }
+            },
+            {
+              "id": "standby-api",
+              "type": "aws.api-gateway",
+              "label": "Standby API",
+              "properties": {
+                "region": "eu-west-1",
+                "routes": [
+                  {
+                    "path": "/orders",
+                    "target": "standby-function"
+                  }
+                ]
+              },
+              "meta": {
+                "position": {
+                  "x": 620,
+                  "y": 420
+                }
+              }
+            },
+            {
+              "id": "standby-function",
+              "type": "aws.lambda",
+              "label": "Standby function",
+              "properties": {
+                "region": "eu-west-1",
+                "permissions": [
+                  {
+                    "resource": "orders",
+                    "access": "write"
+                  }
+                ]
+              },
+              "meta": {
+                "position": {
+                  "x": 940,
+                  "y": 420
+                }
+              }
+            },
+            {
+              "id": "orders",
+              "type": "aws.dynamodb",
+              "label": "Orders table",
+              "roles": ["order-store"],
+              "properties": {
+                "region": "eu-west-1",
+                "replicaRegions": ["us-east-1"]
+              },
+              "meta": {
+                "position": {
+                  "x": 1260,
+                  "y": 260
+                }
+              }
+            }
+          ],
+          "intents": [
+            {
+              "id": "customers-to-shop-address",
+              "from": "customers",
+              "to": "shop-address",
+              "action": "invoke",
+              "port": "https"
+            },
+            {
+              "id": "shop-address-to-orders-api",
+              "from": "shop-address",
+              "to": "orders-api",
+              "action": "invoke",
+              "port": "https"
+            },
+            {
+              "id": "orders-api-to-place-order",
+              "from": "orders-api",
+              "to": "place-order",
+              "action": "invoke"
+            },
+            {
+              "id": "place-order-to-orders",
+              "from": "place-order",
+              "to": "orders",
+              "action": "write"
+            },
+            {
+              "id": "shop-address-to-standby-api",
+              "from": "shop-address",
+              "to": "standby-api",
+              "action": "invoke",
+              "port": "https"
+            },
+            {
+              "id": "standby-api-to-standby-function",
+              "from": "standby-api",
+              "to": "standby-function",
+              "action": "invoke"
+            },
+            {
+              "id": "standby-function-to-orders",
+              "from": "standby-function",
+              "to": "orders",
+              "action": "write"
+            }
+          ]
+        }
+      },
+      {
+        "title": "One function for both APIs",
+        "explanation": "The standby API calls the function in eu-west-1, so when that region fails, the standby has no code to run. Give the standby a function of its own in us-east-1.",
+        "solution": {
+          "schemaVersion": 1,
+          "packs": ["core", "aws"],
+          "components": [
+            {
+              "id": "customers",
+              "type": "core.internet",
+              "label": "Customers",
+              "meta": {
+                "position": {
+                  "x": 0,
+                  "y": 260
+                }
+              }
+            },
+            {
+              "id": "shop-address",
+              "type": "aws.route53-record",
+              "label": "Shop address",
+              "properties": {
+                "targets": [
+                  {
+                    "target": "orders-api",
+                    "healthCheck": true
+                  },
+                  {
+                    "target": "standby-api",
+                    "healthCheck": true
+                  }
+                ],
+                "failover": true
+              },
+              "meta": {
+                "position": {
+                  "x": 300,
+                  "y": 260
+                }
+              }
+            },
+            {
+              "id": "orders-api",
+              "type": "aws.api-gateway",
+              "label": "Orders API",
+              "properties": {
+                "region": "eu-west-1",
+                "routes": [
+                  {
+                    "path": "/orders",
+                    "target": "place-order"
+                  }
+                ]
+              },
+              "meta": {
+                "position": {
+                  "x": 620,
+                  "y": 100
+                }
+              }
+            },
+            {
+              "id": "place-order",
+              "type": "aws.lambda",
+              "label": "Place order",
+              "properties": {
+                "region": "eu-west-1",
+                "permissions": [
+                  {
+                    "resource": "orders",
+                    "access": "write"
+                  }
+                ]
+              },
+              "meta": {
+                "position": {
+                  "x": 940,
+                  "y": 100
+                }
+              }
+            },
+            {
+              "id": "standby-api",
+              "type": "aws.api-gateway",
+              "label": "Standby API",
+              "properties": {
+                "region": "us-east-1",
+                "routes": [
+                  {
+                    "path": "/orders",
+                    "target": "place-order"
+                  }
+                ]
+              },
+              "meta": {
+                "position": {
+                  "x": 620,
+                  "y": 420
+                }
+              }
+            },
+            {
+              "id": "orders",
+              "type": "aws.dynamodb",
+              "label": "Orders table",
+              "roles": ["order-store"],
+              "properties": {
+                "region": "eu-west-1",
+                "replicaRegions": ["us-east-1"]
+              },
+              "meta": {
+                "position": {
+                  "x": 1260,
+                  "y": 260
+                }
+              }
+            }
+          ],
+          "intents": [
+            {
+              "id": "customers-to-shop-address",
+              "from": "customers",
+              "to": "shop-address",
+              "action": "invoke",
+              "port": "https"
+            },
+            {
+              "id": "shop-address-to-orders-api",
+              "from": "shop-address",
+              "to": "orders-api",
+              "action": "invoke",
+              "port": "https"
+            },
+            {
+              "id": "orders-api-to-place-order",
+              "from": "orders-api",
+              "to": "place-order",
+              "action": "invoke"
+            },
+            {
+              "id": "place-order-to-orders",
+              "from": "place-order",
+              "to": "orders",
+              "action": "write"
+            },
+            {
+              "id": "shop-address-to-standby-api",
+              "from": "shop-address",
+              "to": "standby-api",
+              "action": "invoke",
+              "port": "https"
+            },
+            {
+              "id": "standby-api-to-place-order",
+              "from": "standby-api",
+              "to": "place-order",
+              "action": "invoke"
+            }
+          ]
+        }
+      }
+    ]
+  }
+}
