@@ -157,6 +157,21 @@
       "id": "decoupling",
       "term": "Decoupling",
       "definition": "Parts of a system no longer wait for each other: the accepting function is done once the order is in the queue, and the processing takes the orders at its own pace, so a spike fills the queue instead of overloading the table."
+    },
+    {
+      "id": "data-stream",
+      "term": "Data stream",
+      "definition": "An ordered log of records, such as a Kinesis data stream. It keeps the records for a while (24 hours by default), so that several readers can read them, each at its own pace."
+    },
+    {
+      "id": "delivery-stream",
+      "term": "Data Firehose stream",
+      "definition": "A managed delivery stream: it reads records from a source such as a Kinesis data stream, collects them into batches and writes them to a destination such as an S3 bucket, with no code to run."
+    },
+    {
+      "id": "data-lake",
+      "term": "Data lake",
+      "definition": "A central store, often an S3 bucket, that keeps raw data such as events in files, to be analysed later with other tools."
     }
   ]
 }

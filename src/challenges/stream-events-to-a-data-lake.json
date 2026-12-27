@@ -1,0 +1,1046 @@
+{
+  "formatVersion": 1,
+  "difficulty": "intermediate",
+  "summary": "The online shop collects its visitors' click events in a Kinesis data stream, encrypted with its own key, and Data Firehose delivers them to a private data lake.",
+  "scenario": [
+    "The online shop wants to learn how visitors use the site. Each page sends click events to an HTTPS API, and a Lambda function puts them into a Kinesis data stream, which must be encrypted with the shop's own key.",
+    "Data Firehose delivers the events from the stream to an S3 bucket, the data lake, where the analysts will query them later. The events may reach the bucket only this way, and nobody on the internet may reach the bucket.",
+    "How would you design it?"
+  ],
+  "analysis": {
+    "assumptions": "pack-defaults"
+  },
+  "palette": [
+    {
+      "type": "aws.api-gateway",
+      "properties": ["routes"]
+    },
+    {
+      "type": "aws.lambda",
+      "properties": ["permissions"]
+    },
+    {
+      "type": "aws.kinesis",
+      "properties": ["encrypted", "kmsKey"],
+      "references": {
+        "kmsKey": ["aws.kms-key"]
+      }
+    },
+    {
+      "type": "aws.firehose",
+      "properties": ["destinations", "permissions"]
+    },
+    {
+      "type": "aws.s3",
+      "properties": ["publicAccess"]
+    },
+    {
+      "type": "aws.kms-key",
+      "properties": []
+    }
+  ],
+  "task": {
+    "schemaVersion": 1,
+    "id": "stream-events-to-a-data-lake",
+    "title": "Stream events to a data lake",
+    "packs": ["core", "aws"],
+    "provided": [
+      {
+        "id": "visitors",
+        "type": "core.internet",
+        "label": "Visitors",
+        "locked": true,
+        "meta": {
+          "position": {
+            "x": 0,
+            "y": 160
+          }
+        }
+      }
+    ],
+    "roles": [
+      {
+        "id": "event-stream",
+        "label": "Event stream",
+        "description": "The Kinesis data stream that collects the click events."
+      },
+      {
+        "id": "data-lake",
+        "label": "Data lake",
+        "description": "The bucket where the events are kept for analysis."
+      }
+    ],
+    "requirements": [
+      {
+        "id": "collect-events",
+        "type": "reachable",
+        "description": "The click events are collected: a chain of working connections leads from Visitors through a Lambda function to the event stream and ends with a send.",
+        "from": {
+          "id": "visitors"
+        },
+        "to": {
+          "role": "event-stream"
+        },
+        "via": [
+          {
+            "type": "aws.lambda"
+          }
+        ],
+        "action": "send"
+      },
+      {
+        "id": "own-key",
+        "type": "encrypted",
+        "description": "The event stream is encrypted at rest with a customer-managed KMS key, the shop's own key.",
+        "select": {
+          "role": "event-stream"
+        },
+        "customerManagedKey": true
+      },
+      {
+        "id": "deliver-events",
+        "type": "reachable",
+        "description": "The events reach the data lake only from the stream, through Data Firehose: a chain of working connections leads from Visitors to the data lake and ends with a write, and every such chain passes the event stream and then a Data Firehose stream.",
+        "from": {
+          "id": "visitors"
+        },
+        "to": {
+          "role": "data-lake"
+        },
+        "via": [
+          {
+            "role": "event-stream"
+          },
+          {
+            "type": "aws.firehose"
+          }
+        ],
+        "viaEvery": true,
+        "action": "write"
+      },
+      {
+        "id": "private-lake",
+        "type": "not-reachable",
+        "description": "Nobody on the internet can reach the data lake directly.",
+        "from": {
+          "id": "visitors"
+        },
+        "to": {
+          "role": "data-lake"
+        }
+      }
+    ]
+  },
+  "walkthrough": {
+    "problems": [
+      {
+        "text": "The click events are collected in a stream.",
+        "requirements": ["collect-events"],
+        "step": 1
+      },
+      {
+        "text": "Nobody on the internet can reach the data lake.",
+        "requirements": ["private-lake"],
+        "step": 1
+      },
+      {
+        "text": "The stream is encrypted with the shop's own key.",
+        "requirements": ["own-key"],
+        "step": 2
+      },
+      {
+        "text": "Data Firehose delivers the events from the stream to the data lake.",
+        "requirements": ["deliver-events"],
+        "step": 3
+      }
+    ],
+    "steps": [
+      {
+        "title": "Collect the events in a stream",
+        "explanation": [
+          "A public API Gateway API routes /events to a Lambda function, which puts each click event into a Kinesis data stream. Its execution role needs a send permission on the stream.",
+          "Mark the stream as the event stream and an S3 bucket as the data lake. A new bucket blocks public access, so nobody on the internet can reach it."
+        ],
+        "concepts": ["api-route", "data-stream", "execution-role"],
+        "solution": {
+          "schemaVersion": 1,
+          "packs": ["core", "aws"],
+          "components": [
+            {
+              "id": "visitors",
+              "type": "core.internet",
+              "label": "Visitors",
+              "meta": {
+                "position": {
+                  "x": 0,
+                  "y": 160
+                }
+              }
+            },
+            {
+              "id": "events-api",
+              "type": "aws.api-gateway",
+              "label": "Events API",
+              "properties": {
+                "routes": [
+                  {
+                    "path": "/events",
+                    "target": "collect-events"
+                  }
+                ]
+              },
+              "meta": {
+                "position": {
+                  "x": 320,
+                  "y": 160
+                }
+              }
+            },
+            {
+              "id": "collect-events",
+              "type": "aws.lambda",
+              "label": "Collect events",
+              "properties": {
+                "permissions": [
+                  {
+                    "resource": "click-stream",
+                    "access": "send"
+                  }
+                ]
+              },
+              "meta": {
+                "position": {
+                  "x": 640,
+                  "y": 160
+                }
+              }
+            },
+            {
+              "id": "click-stream",
+              "type": "aws.kinesis",
+              "label": "Click stream",
+              "roles": ["event-stream"],
+              "meta": {
+                "position": {
+                  "x": 960,
+                  "y": 160
+                }
+              }
+            },
+            {
+              "id": "data-lake",
+              "type": "aws.s3",
+              "label": "Data lake",
+              "roles": ["data-lake"],
+              "meta": {
+                "position": {
+                  "x": 960,
+                  "y": 440
+                }
+              }
+            }
+          ],
+          "intents": [
+            {
+              "id": "visitors-to-events-api",
+              "from": "visitors",
+              "to": "events-api",
+              "action": "invoke",
+              "port": "https"
+            },
+            {
+              "id": "events-api-to-collect-events",
+              "from": "events-api",
+              "to": "collect-events",
+              "action": "invoke"
+            },
+            {
+              "id": "collect-events-to-click-stream",
+              "from": "collect-events",
+              "to": "click-stream",
+              "action": "send"
+            }
+          ]
+        }
+      },
+      {
+        "title": "Encrypt the stream with the shop's key",
+        "explanation": [
+          "Add a KMS key. On the stream, turn on Encrypted and choose the key: unset, the stream would use a key that AWS manages.",
+          "Whoever uses the stream's data needs a grant on the key too: Collect events gets encrypt-decrypt on Shop key, because it writes encrypted records."
+        ],
+        "concepts": ["customer-managed-key", "least-privilege"],
+        "solution": {
+          "schemaVersion": 1,
+          "packs": ["core", "aws"],
+          "components": [
+            {
+              "id": "visitors",
+              "type": "core.internet",
+              "label": "Visitors",
+              "meta": {
+                "position": {
+                  "x": 0,
+                  "y": 160
+                }
+              }
+            },
+            {
+              "id": "events-api",
+              "type": "aws.api-gateway",
+              "label": "Events API",
+              "properties": {
+                "routes": [
+                  {
+                    "path": "/events",
+                    "target": "collect-events"
+                  }
+                ]
+              },
+              "meta": {
+                "position": {
+                  "x": 320,
+                  "y": 160
+                }
+              }
+            },
+            {
+              "id": "collect-events",
+              "type": "aws.lambda",
+              "label": "Collect events",
+              "properties": {
+                "permissions": [
+                  {
+                    "resource": "click-stream",
+                    "access": "send"
+                  },
+                  {
+                    "resource": "shop-key",
+                    "access": "encrypt-decrypt"
+                  }
+                ]
+              },
+              "meta": {
+                "position": {
+                  "x": 640,
+                  "y": 160
+                }
+              }
+            },
+            {
+              "id": "click-stream",
+              "type": "aws.kinesis",
+              "label": "Click stream",
+              "roles": ["event-stream"],
+              "properties": {
+                "encrypted": true,
+                "kmsKey": "shop-key"
+              },
+              "meta": {
+                "position": {
+                  "x": 960,
+                  "y": 160
+                }
+              }
+            },
+            {
+              "id": "shop-key",
+              "type": "aws.kms-key",
+              "label": "Shop key",
+              "meta": {
+                "position": {
+                  "x": 1280,
+                  "y": 160
+                }
+              }
+            },
+            {
+              "id": "data-lake",
+              "type": "aws.s3",
+              "label": "Data lake",
+              "roles": ["data-lake"],
+              "meta": {
+                "position": {
+                  "x": 960,
+                  "y": 440
+                }
+              }
+            }
+          ],
+          "intents": [
+            {
+              "id": "visitors-to-events-api",
+              "from": "visitors",
+              "to": "events-api",
+              "action": "invoke",
+              "port": "https"
+            },
+            {
+              "id": "events-api-to-collect-events",
+              "from": "events-api",
+              "to": "collect-events",
+              "action": "invoke"
+            },
+            {
+              "id": "collect-events-to-click-stream",
+              "from": "collect-events",
+              "to": "click-stream",
+              "action": "send"
+            }
+          ]
+        }
+      },
+      {
+        "title": "Deliver the events with Firehose",
+        "explanation": [
+          "A Data Firehose stream reads the records from the data stream and writes them to the bucket in batches, with no code to run. Its permissions are receive on the stream and decrypt on the key, and its destination is the data lake, which also stands for its permission to write there.",
+          "Draw the connection from Deliver events to the stream with the action Receive: Firehose opens it, and the chevrons show that the events flow to Firehose. Then draw one from Deliver events to the data lake with the action Write."
+        ],
+        "concepts": ["delivery-stream", "data-lake"],
+        "solution": {
+          "schemaVersion": 1,
+          "packs": ["core", "aws"],
+          "components": [
+            {
+              "id": "visitors",
+              "type": "core.internet",
+              "label": "Visitors",
+              "meta": {
+                "position": {
+                  "x": 0,
+                  "y": 160
+                }
+              }
+            },
+            {
+              "id": "events-api",
+              "type": "aws.api-gateway",
+              "label": "Events API",
+              "properties": {
+                "routes": [
+                  {
+                    "path": "/events",
+                    "target": "collect-events"
+                  }
+                ]
+              },
+              "meta": {
+                "position": {
+                  "x": 320,
+                  "y": 160
+                }
+              }
+            },
+            {
+              "id": "collect-events",
+              "type": "aws.lambda",
+              "label": "Collect events",
+              "properties": {
+                "permissions": [
+                  {
+                    "resource": "click-stream",
+                    "access": "send"
+                  },
+                  {
+                    "resource": "shop-key",
+                    "access": "encrypt-decrypt"
+                  }
+                ]
+              },
+              "meta": {
+                "position": {
+                  "x": 640,
+                  "y": 160
+                }
+              }
+            },
+            {
+              "id": "click-stream",
+              "type": "aws.kinesis",
+              "label": "Click stream",
+              "roles": ["event-stream"],
+              "properties": {
+                "encrypted": true,
+                "kmsKey": "shop-key"
+              },
+              "meta": {
+                "position": {
+                  "x": 960,
+                  "y": 160
+                }
+              }
+            },
+            {
+              "id": "shop-key",
+              "type": "aws.kms-key",
+              "label": "Shop key",
+              "meta": {
+                "position": {
+                  "x": 1280,
+                  "y": 160
+                }
+              }
+            },
+            {
+              "id": "deliver-events",
+              "type": "aws.firehose",
+              "label": "Deliver events",
+              "properties": {
+                "destinations": [
+                  {
+                    "target": "data-lake"
+                  }
+                ],
+                "permissions": [
+                  {
+                    "resource": "click-stream",
+                    "access": "receive"
+                  },
+                  {
+                    "resource": "shop-key",
+                    "access": "decrypt"
+                  }
+                ]
+              },
+              "meta": {
+                "position": {
+                  "x": 640,
+                  "y": 440
+                }
+              }
+            },
+            {
+              "id": "data-lake",
+              "type": "aws.s3",
+              "label": "Data lake",
+              "roles": ["data-lake"],
+              "meta": {
+                "position": {
+                  "x": 960,
+                  "y": 440
+                }
+              }
+            }
+          ],
+          "intents": [
+            {
+              "id": "visitors-to-events-api",
+              "from": "visitors",
+              "to": "events-api",
+              "action": "invoke",
+              "port": "https"
+            },
+            {
+              "id": "events-api-to-collect-events",
+              "from": "events-api",
+              "to": "collect-events",
+              "action": "invoke"
+            },
+            {
+              "id": "collect-events-to-click-stream",
+              "from": "collect-events",
+              "to": "click-stream",
+              "action": "send"
+            },
+            {
+              "id": "deliver-events-to-click-stream",
+              "from": "deliver-events",
+              "to": "click-stream",
+              "action": "receive"
+            },
+            {
+              "id": "deliver-events-to-data-lake",
+              "from": "deliver-events",
+              "to": "data-lake",
+              "action": "write"
+            }
+          ]
+        }
+      }
+    ],
+    "mistakes": [
+      {
+        "title": "The function also writes the events to the bucket",
+        "explanation": "Collect events writes each event to the data lake itself as well as to the stream. The bucket then gets events that do not pass the stream and Firehose: every way to the data lake must go through them.",
+        "solution": {
+          "schemaVersion": 1,
+          "packs": ["core", "aws"],
+          "components": [
+            {
+              "id": "visitors",
+              "type": "core.internet",
+              "label": "Visitors",
+              "meta": {
+                "position": {
+                  "x": 0,
+                  "y": 160
+                }
+              }
+            },
+            {
+              "id": "events-api",
+              "type": "aws.api-gateway",
+              "label": "Events API",
+              "properties": {
+                "routes": [
+                  {
+                    "path": "/events",
+                    "target": "collect-events"
+                  }
+                ]
+              },
+              "meta": {
+                "position": {
+                  "x": 320,
+                  "y": 160
+                }
+              }
+            },
+            {
+              "id": "collect-events",
+              "type": "aws.lambda",
+              "label": "Collect events",
+              "properties": {
+                "permissions": [
+                  {
+                    "resource": "click-stream",
+                    "access": "send"
+                  },
+                  {
+                    "resource": "shop-key",
+                    "access": "encrypt-decrypt"
+                  },
+                  {
+                    "resource": "data-lake",
+                    "access": "write"
+                  }
+                ]
+              },
+              "meta": {
+                "position": {
+                  "x": 640,
+                  "y": 160
+                }
+              }
+            },
+            {
+              "id": "click-stream",
+              "type": "aws.kinesis",
+              "label": "Click stream",
+              "roles": ["event-stream"],
+              "properties": {
+                "encrypted": true,
+                "kmsKey": "shop-key"
+              },
+              "meta": {
+                "position": {
+                  "x": 960,
+                  "y": 160
+                }
+              }
+            },
+            {
+              "id": "shop-key",
+              "type": "aws.kms-key",
+              "label": "Shop key",
+              "meta": {
+                "position": {
+                  "x": 1280,
+                  "y": 160
+                }
+              }
+            },
+            {
+              "id": "deliver-events",
+              "type": "aws.firehose",
+              "label": "Deliver events",
+              "properties": {
+                "destinations": [
+                  {
+                    "target": "data-lake"
+                  }
+                ],
+                "permissions": [
+                  {
+                    "resource": "click-stream",
+                    "access": "receive"
+                  },
+                  {
+                    "resource": "shop-key",
+                    "access": "decrypt"
+                  }
+                ]
+              },
+              "meta": {
+                "position": {
+                  "x": 640,
+                  "y": 440
+                }
+              }
+            },
+            {
+              "id": "data-lake",
+              "type": "aws.s3",
+              "label": "Data lake",
+              "roles": ["data-lake"],
+              "meta": {
+                "position": {
+                  "x": 960,
+                  "y": 440
+                }
+              }
+            }
+          ],
+          "intents": [
+            {
+              "id": "visitors-to-events-api",
+              "from": "visitors",
+              "to": "events-api",
+              "action": "invoke",
+              "port": "https"
+            },
+            {
+              "id": "events-api-to-collect-events",
+              "from": "events-api",
+              "to": "collect-events",
+              "action": "invoke"
+            },
+            {
+              "id": "collect-events-to-click-stream",
+              "from": "collect-events",
+              "to": "click-stream",
+              "action": "send"
+            },
+            {
+              "id": "deliver-events-to-click-stream",
+              "from": "deliver-events",
+              "to": "click-stream",
+              "action": "receive"
+            },
+            {
+              "id": "deliver-events-to-data-lake",
+              "from": "deliver-events",
+              "to": "data-lake",
+              "action": "write"
+            },
+            {
+              "id": "collect-events-to-data-lake",
+              "from": "collect-events",
+              "to": "data-lake",
+              "action": "write"
+            }
+          ]
+        }
+      },
+      {
+        "title": "A key that AWS manages",
+        "explanation": "The stream is encrypted, but with a key that AWS manages, because no KMS key is chosen. The shop wants its own key, which it controls: choose a customer-managed key on the stream.",
+        "solution": {
+          "schemaVersion": 1,
+          "packs": ["core", "aws"],
+          "components": [
+            {
+              "id": "visitors",
+              "type": "core.internet",
+              "label": "Visitors",
+              "meta": {
+                "position": {
+                  "x": 0,
+                  "y": 160
+                }
+              }
+            },
+            {
+              "id": "events-api",
+              "type": "aws.api-gateway",
+              "label": "Events API",
+              "properties": {
+                "routes": [
+                  {
+                    "path": "/events",
+                    "target": "collect-events"
+                  }
+                ]
+              },
+              "meta": {
+                "position": {
+                  "x": 320,
+                  "y": 160
+                }
+              }
+            },
+            {
+              "id": "collect-events",
+              "type": "aws.lambda",
+              "label": "Collect events",
+              "properties": {
+                "permissions": [
+                  {
+                    "resource": "click-stream",
+                    "access": "send"
+                  }
+                ]
+              },
+              "meta": {
+                "position": {
+                  "x": 640,
+                  "y": 160
+                }
+              }
+            },
+            {
+              "id": "click-stream",
+              "type": "aws.kinesis",
+              "label": "Click stream",
+              "roles": ["event-stream"],
+              "properties": {
+                "encrypted": true
+              },
+              "meta": {
+                "position": {
+                  "x": 960,
+                  "y": 160
+                }
+              }
+            },
+            {
+              "id": "deliver-events",
+              "type": "aws.firehose",
+              "label": "Deliver events",
+              "properties": {
+                "destinations": [
+                  {
+                    "target": "data-lake"
+                  }
+                ],
+                "permissions": [
+                  {
+                    "resource": "click-stream",
+                    "access": "receive"
+                  }
+                ]
+              },
+              "meta": {
+                "position": {
+                  "x": 640,
+                  "y": 440
+                }
+              }
+            },
+            {
+              "id": "data-lake",
+              "type": "aws.s3",
+              "label": "Data lake",
+              "roles": ["data-lake"],
+              "meta": {
+                "position": {
+                  "x": 960,
+                  "y": 440
+                }
+              }
+            }
+          ],
+          "intents": [
+            {
+              "id": "visitors-to-events-api",
+              "from": "visitors",
+              "to": "events-api",
+              "action": "invoke",
+              "port": "https"
+            },
+            {
+              "id": "events-api-to-collect-events",
+              "from": "events-api",
+              "to": "collect-events",
+              "action": "invoke"
+            },
+            {
+              "id": "collect-events-to-click-stream",
+              "from": "collect-events",
+              "to": "click-stream",
+              "action": "send"
+            },
+            {
+              "id": "deliver-events-to-click-stream",
+              "from": "deliver-events",
+              "to": "click-stream",
+              "action": "receive"
+            },
+            {
+              "id": "deliver-events-to-data-lake",
+              "from": "deliver-events",
+              "to": "data-lake",
+              "action": "write"
+            }
+          ]
+        }
+      },
+      {
+        "title": "The data lake allows public access",
+        "explanation": "Public access is turned on for the bucket, so anyone on the internet can read the events. Firehose needs no public access to write there: keep public access blocked.",
+        "solution": {
+          "schemaVersion": 1,
+          "packs": ["core", "aws"],
+          "components": [
+            {
+              "id": "visitors",
+              "type": "core.internet",
+              "label": "Visitors",
+              "meta": {
+                "position": {
+                  "x": 0,
+                  "y": 160
+                }
+              }
+            },
+            {
+              "id": "events-api",
+              "type": "aws.api-gateway",
+              "label": "Events API",
+              "properties": {
+                "routes": [
+                  {
+                    "path": "/events",
+                    "target": "collect-events"
+                  }
+                ]
+              },
+              "meta": {
+                "position": {
+                  "x": 320,
+                  "y": 160
+                }
+              }
+            },
+            {
+              "id": "collect-events",
+              "type": "aws.lambda",
+              "label": "Collect events",
+              "properties": {
+                "permissions": [
+                  {
+                    "resource": "click-stream",
+                    "access": "send"
+                  },
+                  {
+                    "resource": "shop-key",
+                    "access": "encrypt-decrypt"
+                  }
+                ]
+              },
+              "meta": {
+                "position": {
+                  "x": 640,
+                  "y": 160
+                }
+              }
+            },
+            {
+              "id": "click-stream",
+              "type": "aws.kinesis",
+              "label": "Click stream",
+              "roles": ["event-stream"],
+              "properties": {
+                "encrypted": true,
+                "kmsKey": "shop-key"
+              },
+              "meta": {
+                "position": {
+                  "x": 960,
+                  "y": 160
+                }
+              }
+            },
+            {
+              "id": "shop-key",
+              "type": "aws.kms-key",
+              "label": "Shop key",
+              "meta": {
+                "position": {
+                  "x": 1280,
+                  "y": 160
+                }
+              }
+            },
+            {
+              "id": "deliver-events",
+              "type": "aws.firehose",
+              "label": "Deliver events",
+              "properties": {
+                "destinations": [
+                  {
+                    "target": "data-lake"
+                  }
+                ],
+                "permissions": [
+                  {
+                    "resource": "click-stream",
+                    "access": "receive"
+                  },
+                  {
+                    "resource": "shop-key",
+                    "access": "decrypt"
+                  }
+                ]
+              },
+              "meta": {
+                "position": {
+                  "x": 640,
+                  "y": 440
+                }
+              }
+            },
+            {
+              "id": "data-lake",
+              "type": "aws.s3",
+              "label": "Data lake",
+              "roles": ["data-lake"],
+              "properties": {
+                "publicAccess": true
+              },
+              "meta": {
+                "position": {
+                  "x": 960,
+                  "y": 440
+                }
+              }
+            }
+          ],
+          "intents": [
+            {
+              "id": "visitors-to-events-api",
+              "from": "visitors",
+              "to": "events-api",
+              "action": "invoke",
+              "port": "https"
+            },
+            {
+              "id": "events-api-to-collect-events",
+              "from": "events-api",
+              "to": "collect-events",
+              "action": "invoke"
+            },
+            {
+              "id": "collect-events-to-click-stream",
+              "from": "collect-events",
+              "to": "click-stream",
+              "action": "send"
+            },
+            {
+              "id": "deliver-events-to-click-stream",
+              "from": "deliver-events",
+              "to": "click-stream",
+              "action": "receive"
+            },
+            {
+              "id": "deliver-events-to-data-lake",
+              "from": "deliver-events",
+              "to": "data-lake",
+              "action": "write"
+            }
+          ]
+        }
+      }
+    ]
+  }
+}
