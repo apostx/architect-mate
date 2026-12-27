@@ -204,9 +204,11 @@ function describeValue(
  */
 function propertyTitle(context: MessageContext, name: string): string {
   for (const entry of context.challenge.palette) {
-    const title = context.registry.getType(entry.type)?.properties[name]?.title;
-    // The unit belongs to the value: "does not set backup retention", not "backup retention (days)".
-    if (title) return inSentence(withoutUnit(title));
+    const schema = context.registry.getType(entry.type)?.properties[name];
+    if (!schema?.title) continue;
+    // A number's unit belongs to its value: "does not set backup retention", not "… (days)".
+    const numeric = schema.type === "integer" || schema.type === "number";
+    return inSentence(numeric ? withoutUnit(schema.title) : schema.title);
   }
   return name;
 }
