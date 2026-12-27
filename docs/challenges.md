@@ -1,6 +1,6 @@
 # Challenges
 
-> **Status:** 2026-12-26 · C1 to C5 and C7 to C9 are implemented, with guided walkthroughs, and checked with SolutionValidator 0.30.0. The others are candidates.
+> **Status:** 2026-12-26 · C1 to C5 and C7 to C9 are implemented, with guided walkthroughs, and checked with SolutionValidator 0.30.0. The others are candidates; iterations 11 to 20 of the [roadmap](roadmap.md) plan C10 to C17 and C6.
 
 This document records the direction for challenge content ([design.md §9](design.md#9-challenge-content--decided-2026-11-12)), candidate challenges, and what SolutionValidator cannot check yet.
 
@@ -292,6 +292,88 @@ Every requirement and every connection is decidable.
 - **Two steps:** accept the orders into the queue, with the table marked as the order store; then process them from the queue.
 - **Three typical mistakes:** the queue calls the function, the accepting function also writes, a topic instead of a queue.
 - **Glossary:** message queue, event source mapping and decoupling.
+
+### C10. Stream events to a data lake (candidate)
+
+*The online shop wants to learn how visitors use the site. A function receives the click events through the HTTPS API and puts them into a Kinesis data stream, encrypted with the shop's own key. Data Firehose delivers the events from the stream to an S3 bucket, the data lake, which nobody on the internet may reach.*
+
+- `reachable` from Visitors to the `event-stream` role, `via` a Lambda function, action `send`.
+- `reachable` from Visitors to the `data-lake` role, `via` the `event-stream` role and a Data Firehose stream, with `viaEvery`, action `write`.
+- `encrypted` for the `event-stream` role, with a customer-managed key.
+- `not-reachable` from Visitors to the `data-lake` role.
+
+**Checked against 0.30.0 on 2026-12-27:** decidable. The reference passes. These fail: Firehose without a destination or without a receive permission on the stream (`PATH_MISSING`), the function also writing to the bucket (`PATH_BYPASSES_VIA`), the stream with a key AWS manages (`CUSTOMER_KEY_MISSING`), and a function without a grant on the key (`PATH_MISSING`). Every property is one the inspector can edit.
+
+### C11. Fan out every order (candidate)
+
+*The online shop's warehouse and its analytics team both need every order. The function that accepts an order publishes it to an SNS topic, and the topic delivers it to a function that writes the orders table and to one that records it in the analytics bucket.*
+
+- `reachable` from Customers to the `order-store` role, `via` a Lambda function, the `order-topic` role and a Lambda function, with `viaEvery`, action `write`; the same to the `analytics-store` role.
+- `uses` an `aws.sns` component with the `order-topic` role.
+
+**Checked against 0.30.0 on 2026-12-27:** decidable. The reference passes. A missing subscription fails (`PATH_MISSING`), and so does the accepting function writing the table itself (`PATH_BYPASSES_VIA`). One SQS queue that both functions receive from passes, although each order would reach only one of them; reported as [solution-validator#99](https://github.com/apostx/solution-validator/issues/99). SQS stays out of the palette, so that the mistake cannot be built. A subscription's filter is informational in the pack, so the challenge says nothing about filters.
+
+### C12. Undo mistakes on the orders data (candidate)
+
+*A script deleted half of the orders table by mistake last month, and someone overwrote an invoice in the invoices bucket. The shop wants to restore the table to any second of the last weeks, to make sure that nobody can delete the table itself, and to keep every version of an invoice.*
+
+- `recoverable` for the `order-store` role, with `pointInTime`.
+- `configured` for the `order-store` role, `deletion-protection`.
+- `configured` for the `invoice-store` role, `versioning`.
+
+To be verified. Every setting is a switch the inspector can edit.
+
+### C13. A database that survives a zone failure (candidate)
+
+*The three-tier web application's database must keep working when an availability zone fails, be encrypted with the shop's key, refuse connections without TLS, never be deleted by accident and keep a week of backups.*
+
+- `redundant` for the `database` role (RDS Multi-AZ in subnets of two zones).
+- `encrypted` with a customer-managed key, `configured` with `encryption-in-transit` and `deletion-protection`, `recoverable` with `retentionDays: 7`.
+- `reachable` from the app tier and `not-reachable` from the internet, as in C3.
+
+To be verified; the retention may need a number field in the inspector.
+
+### C14. Containers in two zones (candidate)
+
+*The shop moves its web application into containers. An ECS service on Fargate runs them behind a load balancer, in private subnets of two availability zones, and keeps working when one zone fails.*
+
+- `reachable` from Visitors to the `app-tier` role, `via` a load balancer; `not-reachable` from Visitors to the service directly.
+- `redundant` for the `app-tier` role.
+
+To be verified; the service should be placed like C4's Auto Scaling group.
+
+### C15. Keep a copy of the orders in another region (candidate)
+
+*The shop must be able to serve orders even if a whole AWS region fails: the orders table and the invoices bucket need copies in a second region.*
+
+- `redundant` with `level: "region"` for the `order-store` role (DynamoDB replica regions) and the `invoice-store` role (S3 replication to a bucket in another region).
+
+To be verified. It needs the region of a component and a list of regions in the inspector.
+
+### C16. Survive a region outage (candidate)
+
+*The shop's web tier runs in two regions. A Route 53 record sends visitors to the first one and fails over to the second when its health check fails.*
+
+- `failover` with `level: "region"` for the Route 53 record, with health checks on its targets.
+- `reachable` from Visitors to the `app-tier` role through the record.
+
+To be verified. The health check is a switch inside a list item, which the inspector cannot edit yet.
+
+### C17. Cache the product catalog (candidate)
+
+*The product pages read the same products again and again. A DAX cluster in two availability zones sits between the function and the catalog table, so that every read goes through the cache.*
+
+- `reachable` from Customers to the `catalog` role, `via` a Lambda function and the `cache` role, with `viaEvery`, action `read`.
+- `redundant` and `encrypted` for the `cache` role.
+
+**Checked against 0.30.0 on 2026-12-27:** blocked. A security group on a function in a VPC blocks the API's invocations ([solution-validator#98](https://github.com/apostx/solution-validator/issues/98)), and a DAX cluster has no port and cannot reach its table from private subnets ([#101](https://github.com/apostx/solution-validator/issues/101)). Both are reported.
+
+### C18. Keep the database password in a secret (candidate)
+
+*A function reads the database password from Secrets Manager. The secret is encrypted with the shop's key, only that function may read it, and the password is rotated automatically.*
+
+- `reachable` from the function to the `secret` role, action `read`; `encrypted` with a customer-managed key.
+- Rotation cannot be required: it is informational only in the pack ([solution-validator#100](https://github.com/apostx/solution-validator/issues/100), reported). The challenge waits for it.
 
 ## Gaps: topics SolutionValidator cannot check yet
 

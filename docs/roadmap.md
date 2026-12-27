@@ -1,6 +1,6 @@
 # Roadmap
 
-> **Status:** 2026-12-26 · **Current iteration: 10 (Decouple with a queue), implemented, in review**
+> **Status:** 2026-12-27 · **Current iteration: 11 (Stream events to a data lake), approved**, the first of ten approved together
 
 Only the current iteration is a commitment. Later iterations are proposals: their scope is confirmed with the product owner before each one starts. Decisions and open questions are in [design.md](design.md).
 
@@ -16,9 +16,26 @@ Only the current iteration is a commitment. Later iterations are proposals: thei
 | 7 | Private subnets that reach out | 0.7.0 | Done (released 2026-12-25) |
 | 8 | Protect the data | 0.8.0 | Done (released 2026-12-26) |
 | 9 | Sign in | 0.9.0 | Done (released 2026-12-26) |
-| 10 | Decouple with a queue | 0.10.0 | Implemented, in review |
+| 10 | Decouple with a queue | 0.10.0 | Done (released 2026-12-26) |
+| 11 | Stream events to a data lake | 0.11.0 | Approved 2026-12-27 |
+| 12 | Fan out every order | 0.12.0 | Approved 2026-12-27 |
+| 13 | Undo mistakes on the orders data | 0.13.0 | Approved 2026-12-27 |
+| 14 | Private access to object storage | 0.14.0 | Approved 2026-12-27 |
+| 15 | A database that survives a zone failure | 0.15.0 | Approved 2026-12-27 |
+| 16 | Containers in two zones | 0.16.0 | Approved 2026-12-27 |
+| 17 | Results per component | 0.17.0 | Approved 2026-12-27 |
+| 18 | Regions and copies in another region | 0.18.0 | Approved 2026-12-27 |
+| 19 | Survive a region outage | 0.19.0 | Approved 2026-12-27 |
+| 20 | Cache the product catalog | 0.20.0 | Approved 2026-12-27 |
 
 On 2026-12-24 the product owner approved iterations 2 to 5 together ("all of them can go"). The order is the developer AI's: the smallest and most independent first; the diagram style before the walkthrough and the networks, because both draw diagrams and network zones can reuse DomainMap's regions. Each iteration that changes the UI starts with designs for the product owner to choose from (design.md §8).
+
+On 2026-12-27 the product owner approved the next ten iterations that the developer AI proposed, together ("the next 10 proposed iterations can go"). The proposal is iterations 11 to 20 below. The rules for the batch:
+- The order is the developer AI's: content that the editor can already build first, then the iterations that need new editor controls or a new look, simple challenges before harder ones.
+- Each challenge is verified against the installed SolutionValidator at the start of its iteration: a reference passes, the typical mistakes fail, and nothing is `undecidable`. If a check turns out to be impossible, the gap is reported to SolutionValidator ([CLAUDE.md](../CLAUDE.md#reporting-to-solutionvalidator)) and the iteration takes the next candidate of [challenges.md](challenges.md) that can be checked; the change is recorded here.
+- An iteration that changes the UI starts with designs, and the product owner chooses one ([design.md §8](design.md#8-design-validation--decided-2026-11-12-procedure-proposed)).
+- A new SolutionValidator release is adopted in its own pull request within the current iteration ([CLAUDE.md](../CLAUDE.md#solutionvalidator-dependency)).
+- Each iteration ends with its release, as before.
 
 ## Iteration 0 — Foundations (done)
 
@@ -136,7 +153,7 @@ Out of scope: C9 and C6 (they wait for [solution-validator#87](https://github.co
 
 Release (every iteration): its `feat` commits produce the next minor version; merge the release pull request when the iteration is complete.
 
-## Iteration 10 — Decouple with a queue (approved 2026-12-26)
+## Iteration 10 — Decouple with a queue (done, 0.10.0)
 
 The product owner approved it on 2026-12-26 (option A of three). The others were:
 - C6, private access to object storage, which needs two new editor controls;
@@ -158,6 +175,51 @@ Out of scope:
 - per-component results and `any-of` in the UI.
 
 Release (every iteration): its `feat` commits produce the next minor version; merge the release pull request when the iteration is complete.
+
+## Iteration 11 — Stream events to a data lake (approved 2026-12-27)
+
+1. **C10, "Stream events to a data lake"** ([challenges.md](challenges.md#c10-stream-events-to-a-data-lake-candidate)): a function puts the shop's click events into a Kinesis data stream, encrypted with the shop's key, and Data Firehose delivers them to an S3 bucket that the internet cannot reach. It uses `reachable` with `viaEvery`, `encrypted` with a customer-managed key and `not-reachable`, all verified against 0.30.0. No new editor controls are expected: Kinesis and Firehose have the messaging look of [design.md §24](design.md#24-queues--decided-2026-12-26), and Firehose's receive from the stream has its chevrons.
+
+## Iteration 12 — Fan out every order (approved 2026-12-27)
+
+1. **C11, "Fan out every order"** ([challenges.md](challenges.md#c11-fan-out-every-order-candidate)): an SNS topic delivers every order both to the function that writes the orders table and to the one that records analytics. It uses `reachable` with `viaEvery` through the topic to both stores, verified against 0.30.0. SQS stays out of its palette: one queue that both functions receive from would pass, although each order would reach only one of them ([solution-validator#99](https://github.com/apostx/solution-validator/issues/99), reported).
+
+## Iteration 13 — Undo mistakes on the orders data (approved 2026-12-27)
+
+1. **C12, "Undo mistakes on the orders data"** ([challenges.md](challenges.md#c12-undo-mistakes-on-the-orders-data-candidate)): point-in-time recovery and deletion protection on the orders table, versioning on the invoices bucket (`recoverable` with `pointInTime`, `configured`). Every setting is a switch the inspector can edit. To be verified against the installed version.
+
+## Iteration 14 — Private access to object storage (approved 2026-12-27)
+
+1. **Designs first** for two editor controls: the endpoint's services, a list of components, and a route to a service, where the Routes section offers only the internet now.
+2. **C6, "Private access to object storage"** ([challenges.md](challenges.md#c6-private-access-to-object-storage-candidate)): a function in a VPC writes reports to an S3 bucket through a gateway endpoint (`reachable` with `private`), verified against 0.30.0.
+
+## Iteration 15 — A database that survives a zone failure (approved 2026-12-27)
+
+1. **C13, "A database that survives a zone failure"** ([challenges.md](challenges.md#c13-a-database-that-survives-a-zone-failure-candidate)): RDS with Multi-AZ in private subnets of two zones, encrypted with the shop's key, with deletion protection, TLS only and backups. It uses the network editor of C3 and C4. If the backup retention needs a number field, that field gets designs first.
+
+## Iteration 16 — Containers in two zones (approved 2026-12-27)
+
+1. **C14, "Containers in two zones"** ([challenges.md](challenges.md#c14-containers-in-two-zones-candidate)): an ECS service on Fargate behind a load balancer, in private subnets of two zones (`redundant`, `reachable`, `not-reachable`). To be verified against the installed version; it should reuse the placement of C4's Auto Scaling group.
+
+## Iteration 17 — Results per component (approved 2026-12-27)
+
+1. **Designs first** for showing which components meet a requirement that checks each matching component (`items` since SolutionValidator 0.27.0), for example which of three stores is not encrypted. The designs may also show `any-of` groups.
+2. Use it in the challenges where it helps; no new challenge is planned.
+
+## Iteration 18 — Regions and copies in another region (approved 2026-12-27)
+
+1. **Designs first** for regions: a component's region, a list of regions (DynamoDB replicas) and how the canvas shows components in different regions.
+2. **C15, "Keep a copy of the orders in another region"** ([challenges.md](challenges.md#c15-keep-a-copy-of-the-orders-in-another-region-candidate)): `redundant` with `level: "region"` for the orders table and bucket. To be verified against the installed version.
+
+## Iteration 19 — Survive a region outage (approved 2026-12-27)
+
+1. **C16, "Survive a region outage"** ([challenges.md](challenges.md#c16-survive-a-region-outage-candidate)): a Route 53 failover record with health checks in front of two web tiers in two regions (`failover` with `level: "region"`). The health check is a switch inside a list item, which the inspector cannot edit yet; if that needs more than a checkbox like the others, it gets designs first. To be verified against the installed version.
+
+## Iteration 20 — Cache the product catalog (approved 2026-12-27)
+
+1. **C17, "Cache the product catalog"** ([challenges.md](challenges.md#c17-cache-the-product-catalog-candidate)): a DAX cluster in two zones between the function and the catalog table, so every read passes the cache. It is blocked now: a security group on a function in a VPC blocks its invocations ([solution-validator#98](https://github.com/apostx/solution-validator/issues/98)), and a DAX cluster has no port and cannot reach its table ([#101](https://github.com/apostx/solution-validator/issues/101)), both reported. If they are still open when the iteration starts, it takes the next candidate that can be checked, for example C18, the database password in a secret, if [#100](https://github.com/apostx/solution-validator/issues/100) is resolved.
+
+Out of scope for the whole batch: new modes, scoring, accounts and persistence; providers other than AWS; Lambda authorizers in the sign-in select.
 
 ## Later (not scheduled; each item needs approval)
 
