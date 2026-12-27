@@ -1,6 +1,6 @@
 # Roadmap
 
-> **Status:** 2026-12-27 · **Current iteration: 16 (Containers in two zones), in review**, the sixth of ten approved together
+> **Status:** 2026-12-27 · **Current iteration: 17 (Results per component), in review**, the seventh of ten approved together
 
 Only the current iteration is a commitment. Later iterations are proposals: their scope is confirmed with the product owner before each one starts. Decisions and open questions are in [design.md](design.md).
 
@@ -22,8 +22,8 @@ Only the current iteration is a commitment. Later iterations are proposals: thei
 | 13 | Store contact messages without code | 0.13.0 | Done (released 2026-12-27) |
 | 14 | Private access to object storage | 0.14.0 | Done (released 2026-12-27) |
 | 15 | A database that survives a zone failure | 0.15.0 | Done (released 2026-12-27) |
-| 16 | Containers in two zones | 0.16.0 | In review (2026-12-27) |
-| 17 | Results per component | 0.17.0 | Approved 2026-12-27 |
+| 16 | Containers in two zones | 0.16.0 | Done (released 2026-12-27) |
+| 17 | Results per component | 0.17.0 | In review (2026-12-27) |
 | 18 | Regions and copies in another region | 0.18.0 | Approved 2026-12-27 |
 | 19 | Survive a region outage | 0.19.0 | Approved 2026-12-27 |
 | 20 | Cache the product catalog | 0.20.0 | Approved 2026-12-27 |
@@ -202,15 +202,15 @@ The planned challenge, "Undo mistakes on the orders data", was replaced when the
 2. **Designs first** for a number setting, the database's backup retention, which the inspector could not edit. The product owner chose variant A on 2026-12-27 ([design.md §26](design.md#26-number-settings--decided-2026-12-27)): a number box with its unit, range and default. They also decided that an on/off setting without a pack default, such as TLS only, starts off. Done.
 3. **C13, "A database that survives a zone failure"** ([challenges.md](challenges.md#c13-a-database-that-survives-a-zone-failure)): RDS with Multi-AZ in private subnets of two zones, encrypted, with deletion protection, TLS only and a week of backups (`redundant`, `encrypted`, `configured`, `recoverable`). It uses the network editor of C3 and C4. A key of the shop's own cannot be checked for RDS ([solution-validator#124](https://github.com/apostx/solution-validator/issues/124), reported), so C13 requires encryption at rest without one. It is verified against 0.39.0, with twelve fixtures, a walkthrough of three steps and three typical mistakes, and two glossary terms. Done.
 
-## Iteration 16 — Containers in two zones (in review)
+## Iteration 16 — Containers in two zones (done, 0.16.0)
 
 1. **Upgrade to SolutionValidator 0.42.0**, in its own pull request. 0.40.0 evaluates the security groups of one component together, 0.41.0 adds `everyMessage` to `reachable`, which resolves [#99](https://github.com/apostx/solution-validator/issues/99), and 0.42.0 adds a Google Cloud pack. The game's tests pass unchanged; [#101](https://github.com/apostx/solution-validator/issues/101) and [#124](https://github.com/apostx/solution-validator/issues/124) behave the same. Done.
 2. **C14, "Containers in two zones"** ([challenges.md](challenges.md#c14-containers-in-two-zones)): an ECS service on Fargate behind a load balancer, in private subnets of two zones (`redundant`, `reachable`, `not-reachable`). It reuses the placement of C4's Auto Scaling group and needed no new editor controls. The number of tasks stays out of the palette, because a service with one task in two zones passes `redundant` ([solution-validator#130](https://github.com/apostx/solution-validator/issues/130), reported). It is verified against 0.42.0, with twelve fixtures, a walkthrough of three steps and three typical mistakes, and two glossary terms. Done.
 
-## Iteration 17 — Results per component (approved 2026-12-27)
+## Iteration 17 — Results per component (in review)
 
-1. **Designs first** for showing which components meet a requirement that checks each matching component (`items` since SolutionValidator 0.27.0), for example which of three stores is not encrypted. The designs may also show `any-of` groups.
-2. Use it in the challenges where it helps; no new challenge is planned.
+1. **Designs first** for showing which components meet a requirement that checks each matching component (`items` since SolutionValidator 0.27.0), for example which of three stores is not encrypted. Two designs are on page 12 of the design canvas; the product owner chose A, the components as rows under the requirement, on 2026-12-27 ([design.md §27](design.md#27-results-per-component--decided-2026-12-27)). Done.
+2. **Use it in the challenges where it helps; no new challenge is planned.** The rows appear in every challenge whenever two or more components match, with no change to the challenge files. C14 has a new fixture for it, a second web application in one zone. `any-of` groups are left until a challenge uses them. Done.
 
 ## Iteration 18 — Regions and copies in another region (approved 2026-12-27)
 

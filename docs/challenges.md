@@ -541,7 +541,8 @@ The number of tasks (`desiredCount`) is left out of the palette: SolutionValidat
   - no security group for the service, so that the VPC's default one shuts the load balancer out (`use-app`);
   - a security group that lets in HTTPS while the load balancer forwards HTTP (`use-app`);
   - no target, and no connection from the load balancer to the service (`use-app`);
-  - no route to the internet gateway (`https-lb`, `use-app`).
+  - no route to the internet gateway (`https-lb`, `use-app`);
+  - a second web application, the search, in one zone while the shop's containers run in two (`ha-app`); the results list both services, each with its own verdict ([design.md §27](design.md#27-results-per-component--decided-2026-12-27)).
 - **Incomplete:** no web application yet.
 
 Every requirement and every connection is decidable.
