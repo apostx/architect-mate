@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.14.0](https://github.com/apostx/architect-mate/compare/v0.13.0...v0.14.0) (2026-12-27)
+
+
+### Features
+
+* add the Private access to object storage challenge (C6) ([0332c4e](https://github.com/apostx/architect-mate/commit/0332c4eeb4f9d28c8ec05a423bbdcfc719d2c148))
+* edit gateway endpoint services and routes to them ([1016d20](https://github.com/apostx/architect-mate/commit/1016d208f73da927b455fca705b76e011dc8df3e))
+
 ## [0.13.0](https://github.com/apostx/architect-mate/compare/v0.12.0...v0.13.0) (2026-12-27)
 
 
