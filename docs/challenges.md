@@ -1,6 +1,6 @@
 # Challenges
 
-> **Status:** 2026-12-26 · C1 to C5 and C7 to C10 are implemented, with guided walkthroughs, and checked with SolutionValidator 0.30.0. The others are candidates; iterations 12 to 20 of the [roadmap](roadmap.md) plan C11 to C17 and C6.
+> **Status:** 2026-12-26 · C1 to C5 and C7 to C11 are implemented, with guided walkthroughs, and checked with SolutionValidator 0.30.0. The others are candidates; iterations 13 to 20 of the [roadmap](roadmap.md) plan C12 to C17 and C6.
 
 This document records the direction for challenge content ([design.md §9](design.md#9-challenge-content--decided-2026-11-12)), candidate challenges, and what SolutionValidator cannot check yet.
 
@@ -339,14 +339,53 @@ Every requirement and every connection is decidable.
 - **Three typical mistakes:** the function also writes to the bucket, a key that AWS manages, a public data lake.
 - **Glossary:** data stream, Data Firehose stream and data lake.
 
-### C11. Fan out every order (candidate)
+### C11. Fan out every order
 
-*The online shop's warehouse and its analytics team both need every order. The function that accepts an order publishes it to an SNS topic, and the topic delivers it to a function that writes the orders table and to one that records it in the analytics bucket.*
+**Implemented in Iteration 12** ([`src/challenges/fan-out-every-order.json`](../src/challenges/fan-out-every-order.json)), verified against SolutionValidator 0.30.0 on 2026-12-27. It is the tenth challenge in the list. It needed no new editor controls.
 
-- `reachable` from Customers to the `order-store` role, `via` a Lambda function, the `order-topic` role and a Lambda function, with `viaEvery`, action `write`; the same to the `analytics-store` role.
-- `uses` an `aws.sns` component with the `order-topic` role.
+*The online shop's warehouse and its analytics team both need every order. Publish each order once, to an SNS topic. The topic delivers it to a function that writes the orders table and to another one that writes it to the analytics bucket. Each store may get the orders only through the topic.*
 
-**Checked against 0.30.0 on 2026-12-27:** decidable. The reference passes. A missing subscription fails (`PATH_MISSING`), and so does the accepting function writing the table itself (`PATH_BYPASSES_VIA`). One SQS queue that both functions receive from passes, although each order would reach only one of them; reported as [solution-validator#99](https://github.com/apostx/solution-validator/issues/99). SQS stays out of the palette, so that the mistake cannot be built. A subscription's filter is informational in the pack, so the challenge says nothing about filters.
+**Setup:**
+- **Palette:**
+  - API Gateway (routes);
+  - Lambda function (permissions);
+  - SNS topic (subscriptions);
+  - DynamoDB table (no properties);
+  - S3 bucket (public access).
+- **SQS is left out:** one queue that both functions receive from would pass, although each order would reach only one of them ([solution-validator#99](https://github.com/apostx/solution-validator/issues/99)).
+- **Provided:** Customers (`core.internet`, locked).
+- **Roles:** `order-topic`, `order-store`, `analytics-store`.
+- **Analysis:** logical level, `pack-defaults`.
+- **Difficulty:** intermediate.
+
+| Requirement | SolutionValidator check |
+|---|---|
+| `publish-orders` | `reachable` from Customers to the `order-topic` role, `via` a Lambda function, action `send` |
+| `use-a-topic` | `uses` at least one component that is an `aws.sns` and has the `order-topic` role |
+| `store-orders` | `reachable` from Customers to the `order-store` role, `via` a Lambda function, the `order-topic` role and a Lambda function, with `viaEvery`, action `write` |
+| `record-orders` | the same to the `analytics-store` role |
+
+`use-a-topic` keeps a Lambda function with the topic's role from passing. A subscription also stands for the topic's permission to invoke its target, and a subscription's filter is informational in the pack, so the challenge says nothing about filters.
+
+**Verification** ([fixtures](../test/fixtures/challenges/fan-out-every-order/)):
+- **Pass:**
+  - the reference: two subscribed functions, one for each store;
+  - one subscribed function that writes both stores. Every order still reaches both through the topic, so it meets the requirements.
+- **Fail:**
+  - the accepting function calls both functions instead of publishing (`publish-orders`; `store-orders` and `record-orders`, `PATH_BYPASSES_VIA`);
+  - a connection from the topic to Record order without a subscription (`record-orders`, `PATH_MISSING`);
+  - the accepting function also writes the table (`store-orders`, `PATH_BYPASSES_VIA`) or also invokes Record order (`record-orders`, `PATH_BYPASSES_VIA`);
+  - a subscription for the bucket itself, which a topic cannot write to (`record-orders`);
+  - no send permission on the topic (every requirement but `use-a-topic`);
+  - Record order without write on the bucket (`record-orders`).
+- **Incomplete:** no analytics store yet.
+
+Every requirement and every connection is decidable.
+
+**Walkthrough:**
+- **Three steps:** publish each order to the topic, with both stores marked; deliver the orders to the warehouse; deliver the same orders to analytics.
+- **Three typical mistakes:** the accepting function calls both functions, the topic has only one subscription, the accepting function also writes the table.
+- **Glossary:** publish-subscribe, subscription and fan-out.
 
 ### C12. Undo mistakes on the orders data (candidate)
 
