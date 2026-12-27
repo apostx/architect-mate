@@ -1,6 +1,6 @@
 # Roadmap
 
-> **Status:** 2026-12-27 · **Current iteration: 11 (Stream events to a data lake), approved**, the first of ten approved together
+> **Status:** 2026-12-27 · **Current iteration: 11 (Stream events to a data lake), implemented, in review**, the first of ten approved together
 
 Only the current iteration is a commitment. Later iterations are proposals: their scope is confirmed with the product owner before each one starts. Decisions and open questions are in [design.md](design.md).
 
@@ -17,7 +17,7 @@ Only the current iteration is a commitment. Later iterations are proposals: thei
 | 8 | Protect the data | 0.8.0 | Done (released 2026-12-26) |
 | 9 | Sign in | 0.9.0 | Done (released 2026-12-26) |
 | 10 | Decouple with a queue | 0.10.0 | Done (released 2026-12-26) |
-| 11 | Stream events to a data lake | 0.11.0 | Approved 2026-12-27 |
+| 11 | Stream events to a data lake | 0.11.0 | Implemented, in review |
 | 12 | Fan out every order | 0.12.0 | Approved 2026-12-27 |
 | 13 | Undo mistakes on the orders data | 0.13.0 | Approved 2026-12-27 |
 | 14 | Private access to object storage | 0.14.0 | Approved 2026-12-27 |
@@ -178,7 +178,7 @@ Release (every iteration): its `feat` commits produce the next minor version; me
 
 ## Iteration 11 — Stream events to a data lake (approved 2026-12-27)
 
-1. **C10, "Stream events to a data lake"** ([challenges.md](challenges.md#c10-stream-events-to-a-data-lake-candidate)): a function puts the shop's click events into a Kinesis data stream, encrypted with the shop's key, and Data Firehose delivers them to an S3 bucket that the internet cannot reach. It uses `reachable` with `viaEvery`, `encrypted` with a customer-managed key and `not-reachable`, all verified against 0.30.0. No new editor controls are expected: Kinesis and Firehose have the messaging look of [design.md §24](design.md#24-queues--decided-2026-12-26), and Firehose's receive from the stream has its chevrons.
+1. **C10, "Stream events to a data lake"** ([challenges.md](challenges.md#c10-stream-events-to-a-data-lake)): a function puts the shop's click events into a Kinesis data stream, encrypted with the shop's key, and Data Firehose delivers them to an S3 bucket that the internet cannot reach. It uses `reachable` with `viaEvery`, `encrypted` with a customer-managed key and `not-reachable`, verified against 0.30.0, with eleven fixtures, a walkthrough of three steps and three typical mistakes, and three glossary terms. It needed no new editor controls: Kinesis and Firehose have the messaging look of [design.md §24](design.md#24-queues--decided-2026-12-26), and Firehose's receive from the stream has its chevrons. Done.
 
 ## Iteration 12 — Fan out every order (approved 2026-12-27)
 

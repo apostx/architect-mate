@@ -1,6 +1,6 @@
 # Challenges
 
-> **Status:** 2026-12-26 · C1 to C5 and C7 to C9 are implemented, with guided walkthroughs, and checked with SolutionValidator 0.30.0. The others are candidates; iterations 11 to 20 of the [roadmap](roadmap.md) plan C10 to C17 and C6.
+> **Status:** 2026-12-26 · C1 to C5 and C7 to C10 are implemented, with guided walkthroughs, and checked with SolutionValidator 0.30.0. The others are candidates; iterations 12 to 20 of the [roadmap](roadmap.md) plan C11 to C17 and C6.
 
 This document records the direction for challenge content ([design.md §9](design.md#9-challenge-content--decided-2026-11-12)), candidate challenges, and what SolutionValidator cannot check yet.
 
@@ -293,16 +293,51 @@ Every requirement and every connection is decidable.
 - **Three typical mistakes:** the queue calls the function, the accepting function also writes, a topic instead of a queue.
 - **Glossary:** message queue, event source mapping and decoupling.
 
-### C10. Stream events to a data lake (candidate)
+### C10. Stream events to a data lake
 
-*The online shop wants to learn how visitors use the site. A function receives the click events through the HTTPS API and puts them into a Kinesis data stream, encrypted with the shop's own key. Data Firehose delivers the events from the stream to an S3 bucket, the data lake, which nobody on the internet may reach.*
+**Implemented in Iteration 11** ([`src/challenges/stream-events-to-a-data-lake.json`](../src/challenges/stream-events-to-a-data-lake.json)), verified against SolutionValidator 0.30.0 on 2026-12-27. It is the ninth challenge in the list. It needed no new editor controls: Kinesis and Firehose have the messaging look, and Firehose's receive from the stream has the chevrons of [design.md §24](design.md#24-queues--decided-2026-12-26).
 
-- `reachable` from Visitors to the `event-stream` role, `via` a Lambda function, action `send`.
-- `reachable` from Visitors to the `data-lake` role, `via` the `event-stream` role and a Data Firehose stream, with `viaEvery`, action `write`.
-- `encrypted` for the `event-stream` role, with a customer-managed key.
-- `not-reachable` from Visitors to the `data-lake` role.
+*The online shop wants to learn how visitors use the site. Each page sends click events to an HTTPS API, and a Lambda function puts them into a Kinesis data stream, which must be encrypted with the shop's own key. Data Firehose delivers the events from the stream to an S3 bucket, the data lake. The events may reach the bucket only this way, and nobody on the internet may reach the bucket.*
 
-**Checked against 0.30.0 on 2026-12-27:** decidable. The reference passes. These fail: Firehose without a destination or without a receive permission on the stream (`PATH_MISSING`), the function also writing to the bucket (`PATH_BYPASSES_VIA`), the stream with a key AWS manages (`CUSTOMER_KEY_MISSING`), and a function without a grant on the key (`PATH_MISSING`). Every property is one the inspector can edit.
+**Setup:**
+- **Palette:**
+  - API Gateway (routes);
+  - Lambda function (permissions);
+  - Kinesis data stream (encrypted, KMS key; the key select offers only KMS keys);
+  - Data Firehose stream (destinations, permissions);
+  - S3 bucket (public access);
+  - KMS key (no properties).
+- **Provided:** Visitors (`core.internet`, locked).
+- **Roles:** `event-stream`, `data-lake`.
+- **Analysis:** logical level, `pack-defaults`.
+- **Difficulty:** intermediate.
+
+| Requirement | SolutionValidator check |
+|---|---|
+| `collect-events` | `reachable` from Visitors to the `event-stream` role, `via` a Lambda function, action `send` |
+| `own-key` | `encrypted` for the `event-stream` role, with a customer-managed key |
+| `deliver-events` | `reachable` from Visitors to the `data-lake` role, `via` the `event-stream` role and a Data Firehose stream, with `viaEvery`, action `write` |
+| `private-lake` | `not-reachable` from Visitors to the `data-lake` role |
+
+A Firehose destination also stands for Firehose's permission to write there, so Firehose's own permissions are receive on the stream and decrypt on the key. Whoever uses the stream's data needs a grant on the key: without one, the function's send fails, and so does Firehose's receive.
+
+**Verification** ([fixtures](../test/fixtures/challenges/stream-events-to-a-data-lake/)):
+- **Pass:** the reference.
+- **Fail:**
+  - the function also writes the events to the bucket (`deliver-events`, `PATH_BYPASSES_VIA`);
+  - a second Lambda function instead of Firehose (`deliver-events`, `PATH_BYPASSES_VIA`);
+  - Firehose without a destination, without receive on the stream, or without a grant on the key (`deliver-events`, `PATH_MISSING`);
+  - the function without a grant on the key (`collect-events` and `deliver-events`);
+  - the stream encrypted with a key AWS manages (`own-key`, `CUSTOMER_KEY_MISSING`) or not encrypted (`own-key`);
+  - public access on the bucket (`private-lake`).
+- **Incomplete:** no data lake yet.
+
+Every requirement and every connection is decidable.
+
+**Walkthrough:**
+- **Three steps:** collect the events in the stream, with the bucket marked as the data lake; encrypt the stream with the shop's key; deliver the events with Firehose.
+- **Three typical mistakes:** the function also writes to the bucket, a key that AWS manages, a public data lake.
+- **Glossary:** data stream, Data Firehose stream and data lake.
 
 ### C11. Fan out every order (candidate)
 
