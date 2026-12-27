@@ -15,6 +15,7 @@ import {
   type Size,
   zonesFor,
 } from "../game/network";
+import { startRegion } from "../game/region";
 import { startSettingsOff } from "../game/settings";
 import {
   addComponent,
@@ -203,6 +204,8 @@ function ChallengeWorkspace({ challenge, registry, glossary, onBack }: Challenge
     next = assignFailureDomain(next, registry, challenge.palette, added.id);
     // So does an on/off setting without a pack default, such as TLS only (design.md §26).
     next = startSettingsOff(next, registry, challenge.palette, added.id);
+    // And a component with a region gets the challenge's first region (design.md §28).
+    next = startRegion(next, registry, challenge.palette, added.id);
     next = fitZones(next, registry, defaultBoxes(next, registry));
     setSolution(next);
     setSelection({ kind: "component", id: added.id });

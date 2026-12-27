@@ -2,6 +2,7 @@ import type { Component, IntentVerdict, Registry, Solution } from "solution-vali
 import type { Challenge } from "../challenges/challenge";
 import { componentLabel, type MessageContext, renderEvidence, withArticle } from "../game/messages";
 import { presentationOf } from "../game/network";
+import { regionChoices, regionOf, replicaRegionsProperty } from "../game/region";
 import {
   connectionOptions,
   flowsBack,
@@ -106,6 +107,19 @@ function ComponentInspector({
     type?.traits.gateway?.services?.property === name
       ? "Each subnet that uses them through it needs a route to them: select the subnet and add a route whose destination is one of them."
       : undefined;
+  /** Regions offered for its region and replica regions; its own region is marked (§28). */
+  const choicesFor = (name: string) => {
+    const offered = regionChoices(registry, entry, name);
+    if (!offered) return undefined;
+    const own =
+      replicaRegionsProperty(registry, component.type) === name
+        ? regionOf(registry, component)
+        : undefined;
+    return offered.map((value) => ({
+      value,
+      detail: value === own ? "its own region" : undefined,
+    }));
+  };
   const roles = challenge.task.roles ?? [];
   const presentation = presentationOf(registry, component.type);
   const section = { challenge, registry, solution, locked, component, onChange };
@@ -179,6 +193,7 @@ function ComponentInspector({
                 components={candidatesFor(name)}
                 emptyHint={emptyHintFor(name)}
                 note={noteFor(name)}
+                choices={choicesFor(name)}
                 onChange={(value) => onChange(setProperty(solution, id, name, value))}
               />
             );

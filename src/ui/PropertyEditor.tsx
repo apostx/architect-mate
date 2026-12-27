@@ -14,6 +14,13 @@ export interface ComponentOption {
   detail?: string | undefined;
 }
 
+/** A value a free-text property or a list of strings may take, such as a region. */
+export interface ChoiceOption {
+  value: string;
+  /** Shown next to it in a checklist, such as "its own region". */
+  detail?: string | undefined;
+}
+
 interface PropertyEditorProps {
   name: string;
   schema: PropertySchema;
@@ -24,6 +31,11 @@ interface PropertyEditorProps {
   emptyHint?: string | undefined;
   /** Shown under the pack's help, such as what else the setting needs. */
   note?: string | undefined;
+  /**
+   * The values the challenge offers for a free-text property (a select) or a list of strings (a
+   * checklist), such as regions (design.md §28). Without them, neither can be edited.
+   */
+  choices?: readonly ChoiceOption[] | undefined;
   /** `undefined` removes the value, so the pack default applies. */
   onChange(value: unknown): void;
 }
@@ -35,8 +47,8 @@ function defaultOf(schema: PropertySchema): unknown {
 /**
  * An editor generated from a property's schema in the pack. Only the kinds of properties the
  * challenges expose are supported: enumerations, booleans, whole numbers (design.md §26),
- * references to one component, lists of references (a checklist, design.md §25) and lists of
- * objects.
+ * references to one component, lists of references (a checklist, design.md §25), lists of
+ * objects, and free text or lists of strings with values the challenge offers (§28).
  */
 export function PropertyEditor({
   name,
@@ -45,6 +57,7 @@ export function PropertyEditor({
   components,
   emptyHint,
   note,
+  choices,
   onChange,
 }: PropertyEditorProps) {
   const title = schema.title ?? name;
@@ -69,6 +82,72 @@ export function PropertyEditor({
         </select>
         {help}
       </label>
+    );
+  }
+
+  if (schema.type === "string" && !schema["x-component-ref"] && choices) {
+    const current = typeof value === "string" ? value : "";
+    const known = choices.some((choice) => choice.value === current);
+    return (
+      <label className="field">
+        <span className="field-label">{title}</span>
+        <select
+          value={current}
+          onChange={(event) => onChange(event.target.value === "" ? undefined : event.target.value)}
+        >
+          {current === "" && <option value="">Not set</option>}
+          {!known && current !== "" && <option value={current}>{current}</option>}
+          {choices.map((choice) => (
+            <option key={choice.value} value={choice.value}>
+              {choice.value}
+            </option>
+          ))}
+        </select>
+        {help}
+        {noteText}
+      </label>
+    );
+  }
+
+  if (
+    schema.type === "array" &&
+    schema.items.type === "string" &&
+    !schema.items["x-component-ref"] &&
+    choices
+  ) {
+    const chosen = Array.isArray(value)
+      ? value.filter((item): item is string => typeof item === "string")
+      : [];
+    // A chosen value the challenge does not offer stays listed, so that it can be unchecked.
+    const options = [
+      ...choices,
+      ...chosen
+        .filter((item) => !choices.some((choice) => choice.value === item))
+        .map((item) => ({ value: item, detail: undefined })),
+    ];
+    const toggle = (item: string, checked: boolean) => {
+      const next = checked ? [...chosen, item] : chosen.filter((other) => other !== item);
+      onChange(next.length > 0 ? next : undefined);
+    };
+    return (
+      <fieldset className="field">
+        <legend className="field-label">{title}</legend>
+        {options.map((option) => (
+          <label key={option.value} className="checkbox">
+            <input
+              type="checkbox"
+              checked={chosen.includes(option.value)}
+              onChange={(event) => toggle(option.value, event.target.checked)}
+            />
+            <span>
+              {option.value}
+              {option.detail && <span className="field-help inline"> · {option.detail}</span>}
+            </span>
+          </label>
+        ))}
+        {help}
+        {noteText}
+      </fieldset>
     );
   }
 

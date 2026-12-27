@@ -216,7 +216,7 @@ The product owner chose **variant A, "stretch a card across subnets"**, on 2026-
 
 **C4, "Highly available web tier"** ([challenges.md](challenges.md#c4-highly-available-web-tier)), uses it: C3's requirements and `redundant` for the load balancer, the application servers and the database. A card left outside every subnet makes its `redundant` requirement `undecidable` (the library does not know where it runs); such a design also fails `use-app`, so the overall verdict is still decided, and the evidence says that the component is not placed.
 
-**Not built:** regions and cross-region copies, zones in vertical stacks (a card stretched downwards), and a sandbox for trying failures.
+**Not built:** zones in vertical stacks (a card stretched downwards) and a sandbox for trying failures. Regions and copies in another region came later (§28).
 
 ## 22. Encryption keys — Decided (2026-12-26)
 
@@ -305,7 +305,7 @@ The product owner chose **variant A, "a number box with the unit"**, on 2026-12-
 
 **C13, "A database that survives a zone failure"** ([challenges.md](challenges.md#c13-a-database-that-survives-a-zone-failure)), uses it.
 
-**Not built:** decimal numbers (`number`), free text outside a list item, and lists of strings; the editor still says "this kind of setting cannot be edited yet" for them.
+**Not built:** decimal numbers (`number`), and free text outside a list item and lists of strings other than regions (§28); the editor still says "this kind of setting cannot be edited yet" for them.
 
 ## 27. Results per component — Decided (2026-12-27)
 
@@ -323,7 +323,23 @@ It works in every challenge without changes to their files, whenever a player gi
 
 **Not built:** `any-of` groups (`members`) would use the same rows, one per alternative, but no challenge uses `any-of` yet. The walkthrough's "Checked by SolutionValidator" list shows only the requirements' verdicts, as before.
 
-## 28. Open questions
+## 28. Regions — Decided (2026-12-27)
+
+The product owner chose **variant A, "the region as a setting, shown on the card"**, on 2026-12-27 from two designs on page 13 of the design canvas (§8), for C15's orders table. The other, B, split the AWS area into a lane per region, with a card's lane as its region and a dashed ghost card for each replica; it needed more room and a new canvas logic, and every listed region would have had a lane, even an empty one.
+
+**Implemented** in `src/game/region.ts`, `src/challenges/challenge.ts`, `src/ui/PropertyEditor.tsx`, `Inspector.tsx`, `ComponentNode.tsx`, `Canvas.tsx`, `ChallengeScreen.tsx`, `icons.tsx` and `src/styles.css`:
+
+- **The challenge lists the regions.** A palette entry of a type whose pack's `redundancy` trait binds a region (`region`) may have `regions`, such as `["eu-west-1", "eu-central-1", "us-east-1"]`, like `failureDomains` for subnets (§21).
+- **The region is a select** in the inspector, with those regions. A component the player adds gets the first one, as a new subnet gets an availability zone, so that a design is never undecidable for want of a region.
+- **Replica regions** (the trait's `replicaRegions`, a list of strings) are a checklist of the same regions. The component's own region is marked "its own region" but stays offered: a replica there is a typical mistake, and SolutionValidator says why it fails.
+- **The card shows its region** (a pin) and, with a dashed border, each replica region ("Replica in eu-central-1"). The canvas layout does not change: every AWS component stays in the one AWS area (§18).
+- The properties come from the pack's trait, so the game knows no provider. Whether a component survives the loss of a region is SolutionValidator's verdict (`redundant` with `level: "region"`).
+
+**C15, "Keep a copy of the orders in another region"** ([challenges.md](challenges.md#c15-keep-a-copy-of-the-orders-in-another-region)), uses it.
+
+**Not built:** copies through other components (S3 replication's `replicateTo`, a read replica's `replicaOf`), which need no new control but no challenge uses yet: S3 replication counts both ways in 0.42.0, so a bucket that only receives replication passes ([solution-validator#131](https://github.com/apostx/solution-validator/issues/131)). Regions of components in zones (a VPC's region) and region lanes on the canvas (variant B) are not built either.
+
+## 29. Open questions
 
 These come from the vision or from the work so far. None is decided; ask the product owner before building anything that depends on them.
 
@@ -332,4 +348,4 @@ These come from the vision or from the work so far. None is decided; ask the pro
 | Q5 | Is a sandbox (free design) mode wanted later? | Not a first-release requirement. |
 | Q8 | Should GitHub Pages serve every `main` push or only releases? | Currently every push to `main`. |
 
-Decided: Q1 (§11), Q2 (§12), Q3 (§14), Q4 (§13), Q6 (§15), Q7 (§16), Q9 (§17), Q10 (§18). The network editor's layout, the high availability editing, the encryption key select, the sign-in badge, the receive chevrons, the gateway endpoint controls, the number box and the rows per component were chosen without an open question (§20 to §27).
+Decided: Q1 (§11), Q2 (§12), Q3 (§14), Q4 (§13), Q6 (§15), Q7 (§16), Q9 (§17), Q10 (§18). The network editor's layout, the high availability editing, the encryption key select, the sign-in badge, the receive chevrons, the gateway endpoint controls, the number box, the rows per component and the region setting were chosen without an open question (§20 to §28).
