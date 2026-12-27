@@ -29,6 +29,7 @@ const TEMPLATES: Partial<Record<EvidenceCode, string>> = {
   PATH_UNDECIDABLE: "A chain exists, {path}, but these connections are undecidable: {intents}.",
   PATH_MISSING: "No chain of working connections leads from {from} to {to}{purpose}.",
   PATH_BYPASSES_VIA: "Works, but not through {via}: {path}.",
+  PATH_PRIVATE: "No connection of the chain goes through the internet: {path}.",
   PORT_IMPLIED: "The connection {intent} states no port, and {to} can only be reached on {port}.",
   PORT_NOT_STATED:
     "The connection {intent} states no port, and its target can be reached on more than one, so it is not known whether it uses {port}.",

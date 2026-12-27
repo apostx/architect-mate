@@ -175,6 +175,46 @@ export function gatewayZones(registry: Registry, component: Component): string[]
 }
 
 /**
+ * The provider services a gateway reaches privately, from its type's `gateway.services` trait,
+ * such as the buckets a gateway VPC endpoint serves; empty for other gateways.
+ */
+export function gatewayServices(registry: Registry, component: Component): string[] {
+  return boundIds(component, registry.getType(component.type)?.traits.gateway?.services?.property);
+}
+
+/** A destination a zone's routes may name besides the internet: a service a gateway serves. */
+export interface ServedDestination {
+  readonly service: string;
+  /** The gateways attached to the zone's network that serve it, in the solution's order. */
+  readonly gateways: readonly string[];
+}
+
+/**
+ * The services the routes of a zone may send traffic to (design.md §25): those served by a
+ * gateway attached to the zone or to a zone it is in, such as the buckets of a VPC's gateway
+ * endpoint. Whether such a route works is decided by SolutionValidator.
+ */
+export function servedDestinations(
+  solution: Solution,
+  registry: Registry,
+  zone: string,
+): ServedDestination[] {
+  const network = new Set([zone, ...zoneChain(solution, registry, zone)]);
+  const known = new Set(solution.components.map((component) => component.id));
+  const served = new Map<string, string[]>();
+  for (const gateway of solution.components) {
+    if (!gatewayZones(registry, gateway).some((attached) => network.has(attached))) continue;
+    for (const service of gatewayServices(registry, gateway)) {
+      if (!known.has(service)) continue;
+      const gateways = served.get(service) ?? [];
+      if (!gateways.includes(gateway.id)) gateways.push(gateway.id);
+      served.set(service, gateways);
+    }
+  }
+  return [...served].map(([service, gateways]) => ({ service, gateways }));
+}
+
+/**
  * What moves with a zone: the components placed in it (at any depth) and the gateways attached
  * to it or to a zone in it.
  */
