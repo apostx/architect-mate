@@ -1,6 +1,6 @@
 # Challenges
 
-> **Status:** 2026-12-27 · C1 to C12 are implemented, with guided walkthroughs, and checked with SolutionValidator 0.31.0. The others are candidates; iterations 15 to 20 of the [roadmap](roadmap.md) plan C13 to C17.
+> **Status:** 2026-12-27 · C1 to C12 are implemented, with guided walkthroughs, and checked with SolutionValidator 0.39.0. The others are candidates; iterations 15 to 20 of the [roadmap](roadmap.md) plan C13 to C17.
 
 This document records the direction for challenge content ([design.md §9](design.md#9-challenge-content--decided-2026-11-12)), candidate challenges, and what SolutionValidator cannot check yet.
 
@@ -11,7 +11,7 @@ This document records the direction for challenge content ([design.md §9](desig
 - Later challenges may resemble system design interview problems, where SolutionValidator can check them.
 - Every requirement of a challenge maps to a SolutionValidator requirement. A challenge must not promise a check the library cannot make.
 
-## What SolutionValidator can check (v0.31.0)
+## What SolutionValidator can check (v0.39.0)
 
 Requirement types:
 
@@ -28,7 +28,7 @@ Requirement types:
 | `configured` | Every matching component has the listed controls on: encryption in transit, versioning, access logging, deletion protection (since 0.26.0). |
 | `any-of` | Passes when any of its alternatives (other requirements) passes; each alternative's result is kept (since 0.28.0). No challenge uses it yet. |
 
-Selectors pick components by provided `id`, `type`, `category`, `trait` or a `role` the player assigns. The `aws` pack (0.19.0) has API Gateway (with direct integrations to DynamoDB and S3, and authorizers), Lambda, DynamoDB, S3, SQS, SNS, EventBridge, Kinesis, Data Firehose, CloudFront (with origin access control), Route 53 records, Application Load Balancer, EC2, Auto Scaling groups, ECS services, EKS clusters, RDS (with Multi-AZ), ElastiCache, DAX, EFS, KMS keys, Secrets Manager secrets, Cognito user pools, VPC, subnets, internet, NAT and egress-only gateways, route tables, security groups, network ACLs, gateway VPC endpoints, VPC peering connections and transit gateways (since 0.30.0), and virtual private gateways, Site-to-Site VPN connections and Direct Connect connections to on-premises networks (since 0.31.0). Regions and cross-region copies are modeled since 0.21.0, backups since 0.23.0, and since 0.24.0 the VPC's default security group and internet gateways that carry connections only for components with public addresses. Since 0.27.0, requirements that check each matching component also return each component's result (`items`); the game does not show them yet. Check the library's `docs/formats.md` at the installed release tag before writing a challenge ([CLAUDE.md](../CLAUDE.md#solutionvalidator-dependency)).
+Selectors pick components by provided `id`, `type`, `category`, `trait` or a `role` the player assigns. The `aws` pack (0.22.0) has API Gateway (with direct integrations to DynamoDB and S3, and authorizers), Lambda, DynamoDB, S3, SQS, SNS, EventBridge, Kinesis, Data Firehose, CloudFront (with origin access control), Route 53 records, Application Load Balancer, EC2, Auto Scaling groups, ECS services, EKS clusters, RDS (with Multi-AZ), ElastiCache, DAX, EFS, KMS keys, Secrets Manager secrets, Cognito user pools, VPC, subnets, internet, NAT and egress-only gateways, route tables, security groups, network ACLs, gateway VPC endpoints, interface VPC endpoints (since 0.32.0), VPC peering connections and transit gateways (since 0.30.0), and virtual private gateways, Site-to-Site VPN connections and Direct Connect connections to on-premises networks (since 0.31.0). Regions and cross-region copies are modeled since 0.21.0, backups since 0.23.0, and since 0.24.0 the VPC's default security group and internet gateways that carry connections only for components with public addresses. Since 0.27.0, requirements that check each matching component also return each component's result (`items`); the game does not show them yet. Since 0.35.0, `configured` can also require a web application firewall (API Gateway, CloudFront, load balancers), a dead-letter queue (functions, queues) and rotation (KMS keys, secrets). Since 0.36.0, components that nothing connects to the solution get a warning (`COMPONENT_UNCONNECTED`). Check the library's `docs/formats.md` at the installed release tag before writing a challenge ([CLAUDE.md](../CLAUDE.md#solutionvalidator-dependency)).
 
 ## Candidates
 
@@ -460,13 +460,13 @@ It replaced "Undo mistakes on the orders data", planned for iteration 13 on 2026
 
 ### C13. A database that survives a zone failure (candidate)
 
-*The three-tier web application's database must keep working when an availability zone fails, be encrypted with the shop's key, refuse connections without TLS, never be deleted by accident and keep a week of backups.*
+*The three-tier web application's database must keep working when an availability zone fails, be encrypted, refuse connections without TLS, never be deleted by accident and keep a week of backups.*
 
 - `redundant` for the `database` role (RDS Multi-AZ in subnets of two zones).
-- `encrypted` with a customer-managed key, `configured` with `encryption-in-transit` and `deletion-protection`, `recoverable` with `retentionDays: 7`.
+- `encrypted` (storage encryption on), `configured` with `encryption-in-transit` and `deletion-protection`, `recoverable` with `retentionDays: 7`.
 - `reachable` from the app tier and `not-reachable` from the internet, as in C3.
 
-To be verified; the retention may need a number field in the inspector.
+**Checked against 0.39.0 on 2026-12-27:** a key of the shop's own cannot be checked: no component qualifies as the customer-managed key of an RDS database, so `encrypted` with `customerManagedKey` always fails ([solution-validator#124](https://github.com/apostx/solution-validator/issues/124), reported). C13 requires encryption at rest without one. TLS is `undecidable` while it is not set (`PROPERTY_UNSET`: it depends on the engine version), and the backup retention needs a number field in the inspector, which gets designs first.
 
 ### C14. Containers in two zones (candidate)
 
@@ -501,14 +501,14 @@ To be verified. The health check is a switch inside a list item, which the inspe
 - `reachable` from Customers to the `catalog` role, `via` a Lambda function and the `cache` role, with `viaEvery`, action `read`.
 - `redundant` and `encrypted` for the `cache` role.
 
-**Checked against 0.30.0 on 2026-12-27:** blocked. A security group on a function in a VPC blocks the API's invocations ([solution-validator#98](https://github.com/apostx/solution-validator/issues/98)), and a DAX cluster has no port and cannot reach its table from private subnets ([#101](https://github.com/apostx/solution-validator/issues/101)). Both are reported.
+**Checked against 0.30.0 on 2026-12-27:** blocked. A security group on a function in a VPC blocks the API's invocations ([solution-validator#98](https://github.com/apostx/solution-validator/issues/98)), and a DAX cluster has no port and cannot reach its table from private subnets ([#101](https://github.com/apostx/solution-validator/issues/101)). Both are reported. 0.31.1 fixed #98 and gave DAX its ports; the cluster still cannot reach its table from private subnets (0.39.0), and #101 stays open for that.
 
 ### C18. Keep the database password in a secret (candidate)
 
 *A function reads the database password from Secrets Manager. The secret is encrypted with the shop's key, only that function may read it, and the password is rotated automatically.*
 
 - `reachable` from the function to the `secret` role, action `read`; `encrypted` with a customer-managed key.
-- Rotation cannot be required: it is informational only in the pack ([solution-validator#100](https://github.com/apostx/solution-validator/issues/100), reported). The challenge waits for it.
+- Rotation could not be required: it was informational only in the pack ([solution-validator#100](https://github.com/apostx/solution-validator/issues/100), reported). Since 0.35.0, `configured` checks the `rotation` control of a secret; to be verified when a planned iteration takes the challenge.
 
 ## Gaps: topics SolutionValidator cannot check yet
 
