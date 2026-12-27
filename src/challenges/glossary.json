@@ -172,6 +172,21 @@
       "id": "data-lake",
       "term": "Data lake",
       "definition": "A central store, often an S3 bucket, that keeps raw data such as events in files, to be analysed later with other tools."
+    },
+    {
+      "id": "publish-subscribe",
+      "term": "Publish-subscribe",
+      "definition": "A producer publishes each message to a topic once, without knowing who receives it; the topic delivers it to every subscriber."
+    },
+    {
+      "id": "subscription",
+      "term": "Subscription",
+      "definition": "An SNS topic's delivery to one target, such as a Lambda function. The topic invokes the target with each message; the subscription also stands for the topic's permission to do so."
+    },
+    {
+      "id": "fan-out",
+      "term": "Fan-out",
+      "definition": "Delivering one message to several consumers, each of which gets its own copy, as an SNS topic does with several subscriptions. Adding a consumer is one more subscription; the producer does not change."
     }
   ]
 }
