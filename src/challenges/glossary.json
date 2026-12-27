@@ -202,6 +202,16 @@
       "id": "gateway-endpoint",
       "term": "Gateway VPC endpoint",
       "definition": "A gateway that connects a VPC to S3 or DynamoDB inside AWS's network. Subnets reach the services it serves by a route through it, without a NAT gateway or an internet gateway."
+    },
+    {
+      "id": "encryption-at-rest",
+      "term": "Encryption at rest",
+      "definition": "Stored data is encrypted: for an RDS database its storage, snapshots and backups. Someone who gets the disks or a snapshot cannot read the data without the key."
+    },
+    {
+      "id": "backup-retention",
+      "term": "Backup retention",
+      "definition": "How long automated backups are kept. Within that window, a database can be restored to any point in time; older mistakes cannot be undone."
     }
   ]
 }
