@@ -1,0 +1,120 @@
+{
+  "schemaVersion": 1,
+  "packs": ["core", "aws"],
+  "components": [
+    {
+      "id": "visitors",
+      "type": "core.internet",
+      "label": "Visitors",
+      "meta": {
+        "position": {
+          "x": 0,
+          "y": 160
+        }
+      }
+    },
+    {
+      "id": "contact-api",
+      "type": "aws.api-gateway",
+      "label": "Contact API",
+      "properties": {
+        "routes": [
+          {
+            "path": "/messages",
+            "target": "save-message"
+          }
+        ],
+        "accessLogging": true
+      },
+      "meta": {
+        "position": {
+          "x": 320,
+          "y": 160
+        }
+      }
+    },
+    {
+      "id": "save-message",
+      "type": "aws.lambda",
+      "label": "Save message",
+      "properties": {
+        "permissions": [
+          {
+            "resource": "messages",
+            "access": "write"
+          },
+          {
+            "resource": "shop-key",
+            "access": "encrypt-decrypt"
+          }
+        ]
+      },
+      "meta": {
+        "position": {
+          "x": 640,
+          "y": 160
+        }
+      }
+    },
+    {
+      "id": "messages",
+      "type": "aws.dynamodb",
+      "label": "Messages table",
+      "roles": ["message-store"],
+      "properties": {
+        "kmsKey": "shop-key"
+      },
+      "meta": {
+        "position": {
+          "x": 960,
+          "y": 160
+        }
+      }
+    },
+    {
+      "id": "shop-key",
+      "type": "aws.kms-key",
+      "label": "Shop key",
+      "meta": {
+        "position": {
+          "x": 960,
+          "y": 440
+        }
+      }
+    }
+  ],
+  "intents": [
+    {
+      "id": "visitors-to-contact-api",
+      "from": "visitors",
+      "to": "contact-api",
+      "action": "invoke",
+      "port": "https"
+    },
+    {
+      "id": "contact-api-to-save-message",
+      "from": "contact-api",
+      "to": "save-message",
+      "action": "invoke"
+    },
+    {
+      "id": "save-message-to-messages",
+      "from": "save-message",
+      "to": "messages",
+      "action": "write"
+    }
+  ],
+  "meta": {
+    "note": "Typical mistake: a function between the API and the table. A Lambda function saves each message, as in the serverless orders API. It works, but it is code to deploy and run that the API's own service integration makes unnecessary: route /messages to the table itself.",
+    "expected": {
+      "status": "evaluated",
+      "verdict": "fail",
+      "requirements": {
+        "save-messages": "pass",
+        "no-functions": "fail",
+        "own-key": "pass",
+        "log-requests": "pass"
+      }
+    }
+  }
+}

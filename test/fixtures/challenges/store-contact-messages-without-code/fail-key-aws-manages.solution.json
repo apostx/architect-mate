@@ -1,0 +1,77 @@
+{
+  "schemaVersion": 1,
+  "packs": ["core", "aws"],
+  "components": [
+    {
+      "id": "visitors",
+      "type": "core.internet",
+      "label": "Visitors",
+      "meta": {
+        "position": {
+          "x": 0,
+          "y": 160
+        }
+      }
+    },
+    {
+      "id": "contact-api",
+      "type": "aws.api-gateway",
+      "label": "Contact API",
+      "properties": {
+        "routes": [
+          {
+            "path": "/messages",
+            "target": "messages"
+          }
+        ],
+        "accessLogging": true
+      },
+      "meta": {
+        "position": {
+          "x": 320,
+          "y": 160
+        }
+      }
+    },
+    {
+      "id": "messages",
+      "type": "aws.dynamodb",
+      "label": "Messages table",
+      "roles": ["message-store"],
+      "meta": {
+        "position": {
+          "x": 640,
+          "y": 160
+        }
+      }
+    }
+  ],
+  "intents": [
+    {
+      "id": "visitors-to-contact-api",
+      "from": "visitors",
+      "to": "contact-api",
+      "action": "invoke",
+      "port": "https"
+    },
+    {
+      "id": "contact-api-to-messages",
+      "from": "contact-api",
+      "to": "messages",
+      "action": "write"
+    }
+  ],
+  "meta": {
+    "note": "Typical mistake: a key that AWS manages. The table has no KMS key chosen, so it is encrypted with a key that AWS manages. The shop wants its own key, which it controls: choose a customer-managed key on the table.",
+    "expected": {
+      "status": "evaluated",
+      "verdict": "fail",
+      "requirements": {
+        "save-messages": "pass",
+        "no-functions": "pass",
+        "own-key": "fail",
+        "log-requests": "pass"
+      }
+    }
+  }
+}

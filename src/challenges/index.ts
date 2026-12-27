@@ -10,6 +10,7 @@ import privateServersDownloadUpdates from "./private-servers-download-updates.js
 import protectTheOrdersData from "./protect-the-orders-data.json";
 import serverlessOrdersApi from "./serverless-orders-api.json";
 import staticWebsite from "./static-website.json";
+import storeContactMessagesWithoutCode from "./store-contact-messages-without-code.json";
 import streamEventsToADataLake from "./stream-events-to-a-data-lake.json";
 import threeTierWebApp from "./three-tier-web-app.json";
 
@@ -25,6 +26,7 @@ export const CHALLENGE_FILES: readonly unknown[] = [
   absorbOrderSpikesWithAQueue,
   streamEventsToADataLake,
   fanOutEveryOrder,
+  storeContactMessagesWithoutCode,
 ];
 
 /**

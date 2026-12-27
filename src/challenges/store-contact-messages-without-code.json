@@ -1,0 +1,630 @@
+{
+  "formatVersion": 1,
+  "difficulty": "introductory",
+  "summary": "The online shop's contact form saves its messages through an API straight into a DynamoDB table, with no code to run, encrypted with the shop's key and logged.",
+  "scenario": [
+    "The online shop adds a contact form. Each message the form sends must be saved, but the shop has no one to look after code: the design should have nothing to deploy, patch or scale.",
+    "The page sends the messages to an HTTPS API, and the API writes them to a DynamoDB table, encrypted with the shop's own key. Every request to the API must be logged.",
+    "How would you design it?"
+  ],
+  "analysis": {
+    "assumptions": "pack-defaults"
+  },
+  "palette": [
+    {
+      "type": "aws.api-gateway",
+      "properties": ["routes", "accessLogging"]
+    },
+    {
+      "type": "aws.lambda",
+      "properties": ["permissions"]
+    },
+    {
+      "type": "aws.dynamodb",
+      "properties": ["kmsKey"],
+      "references": {
+        "kmsKey": ["aws.kms-key"]
+      }
+    },
+    {
+      "type": "aws.kms-key",
+      "properties": []
+    }
+  ],
+  "task": {
+    "schemaVersion": 1,
+    "id": "store-contact-messages-without-code",
+    "title": "Store contact messages without code",
+    "packs": ["core", "aws"],
+    "provided": [
+      {
+        "id": "visitors",
+        "type": "core.internet",
+        "label": "Visitors",
+        "locked": true,
+        "meta": {
+          "position": {
+            "x": 0,
+            "y": 160
+          }
+        }
+      }
+    ],
+    "roles": [
+      {
+        "id": "message-store",
+        "label": "Message store",
+        "description": "The table that keeps the contact messages."
+      }
+    ],
+    "requirements": [
+      {
+        "id": "save-messages",
+        "type": "reachable",
+        "description": "Messages are saved through the API: a chain of working connections leads from Visitors through an API Gateway API to the message store and ends with a write.",
+        "from": {
+          "id": "visitors"
+        },
+        "to": {
+          "role": "message-store"
+        },
+        "via": [
+          {
+            "type": "aws.api-gateway"
+          }
+        ],
+        "action": "write"
+      },
+      {
+        "id": "no-functions",
+        "type": "uses",
+        "description": "There is no code to run: the design has no Lambda function.",
+        "select": {
+          "type": "aws.lambda"
+        },
+        "max": 0
+      },
+      {
+        "id": "own-key",
+        "type": "encrypted",
+        "description": "The message store is encrypted at rest with a customer-managed KMS key, the shop's own key.",
+        "select": {
+          "role": "message-store"
+        },
+        "customerManagedKey": true
+      },
+      {
+        "id": "log-requests",
+        "type": "configured",
+        "description": "Every API Gateway API writes access logs.",
+        "select": {
+          "type": "aws.api-gateway"
+        },
+        "controls": ["access-logging"]
+      }
+    ]
+  },
+  "walkthrough": {
+    "problems": [
+      {
+        "text": "Messages are saved through the API.",
+        "requirements": ["save-messages"],
+        "step": 1
+      },
+      {
+        "text": "There is no code to run.",
+        "requirements": ["no-functions"],
+        "step": 1
+      },
+      {
+        "text": "The messages are encrypted with the shop's own key.",
+        "requirements": ["own-key"],
+        "step": 2
+      },
+      {
+        "text": "Every request to the API is logged.",
+        "requirements": ["log-requests"],
+        "step": 3
+      }
+    ],
+    "steps": [
+      {
+        "title": "Write the messages straight to a table",
+        "explanation": [
+          "A public API Gateway API can call DynamoDB itself, through a service integration: route /messages to the table, and draw the connection from the API to the table with the action Write. The route also stands for the API's permission to write there.",
+          "Mark the table as the message store. No Lambda function is needed, so there is no code to deploy, patch or scale."
+        ],
+        "concepts": ["service-integration", "operational-overhead"],
+        "solution": {
+          "schemaVersion": 1,
+          "packs": ["core", "aws"],
+          "components": [
+            {
+              "id": "visitors",
+              "type": "core.internet",
+              "label": "Visitors",
+              "meta": {
+                "position": {
+                  "x": 0,
+                  "y": 160
+                }
+              }
+            },
+            {
+              "id": "contact-api",
+              "type": "aws.api-gateway",
+              "label": "Contact API",
+              "properties": {
+                "routes": [
+                  {
+                    "path": "/messages",
+                    "target": "messages"
+                  }
+                ]
+              },
+              "meta": {
+                "position": {
+                  "x": 320,
+                  "y": 160
+                }
+              }
+            },
+            {
+              "id": "messages",
+              "type": "aws.dynamodb",
+              "label": "Messages table",
+              "roles": ["message-store"],
+              "meta": {
+                "position": {
+                  "x": 640,
+                  "y": 160
+                }
+              }
+            }
+          ],
+          "intents": [
+            {
+              "id": "visitors-to-contact-api",
+              "from": "visitors",
+              "to": "contact-api",
+              "action": "invoke",
+              "port": "https"
+            },
+            {
+              "id": "contact-api-to-messages",
+              "from": "contact-api",
+              "to": "messages",
+              "action": "write"
+            }
+          ]
+        }
+      },
+      {
+        "title": "Encrypt the messages with the shop's key",
+        "explanation": [
+          "Add a KMS key and choose it as the table's KMS key. Unset, the table would use a key that AWS manages."
+        ],
+        "concepts": ["customer-managed-key"],
+        "solution": {
+          "schemaVersion": 1,
+          "packs": ["core", "aws"],
+          "components": [
+            {
+              "id": "visitors",
+              "type": "core.internet",
+              "label": "Visitors",
+              "meta": {
+                "position": {
+                  "x": 0,
+                  "y": 160
+                }
+              }
+            },
+            {
+              "id": "contact-api",
+              "type": "aws.api-gateway",
+              "label": "Contact API",
+              "properties": {
+                "routes": [
+                  {
+                    "path": "/messages",
+                    "target": "messages"
+                  }
+                ]
+              },
+              "meta": {
+                "position": {
+                  "x": 320,
+                  "y": 160
+                }
+              }
+            },
+            {
+              "id": "messages",
+              "type": "aws.dynamodb",
+              "label": "Messages table",
+              "roles": ["message-store"],
+              "properties": {
+                "kmsKey": "shop-key"
+              },
+              "meta": {
+                "position": {
+                  "x": 640,
+                  "y": 160
+                }
+              }
+            },
+            {
+              "id": "shop-key",
+              "type": "aws.kms-key",
+              "label": "Shop key",
+              "meta": {
+                "position": {
+                  "x": 640,
+                  "y": 440
+                }
+              }
+            }
+          ],
+          "intents": [
+            {
+              "id": "visitors-to-contact-api",
+              "from": "visitors",
+              "to": "contact-api",
+              "action": "invoke",
+              "port": "https"
+            },
+            {
+              "id": "contact-api-to-messages",
+              "from": "contact-api",
+              "to": "messages",
+              "action": "write"
+            }
+          ]
+        }
+      },
+      {
+        "title": "Log every request",
+        "explanation": [
+          "Turn on access logging on the API, so that the shop can see who sent what and when."
+        ],
+        "concepts": ["access-logging"],
+        "solution": {
+          "schemaVersion": 1,
+          "packs": ["core", "aws"],
+          "components": [
+            {
+              "id": "visitors",
+              "type": "core.internet",
+              "label": "Visitors",
+              "meta": {
+                "position": {
+                  "x": 0,
+                  "y": 160
+                }
+              }
+            },
+            {
+              "id": "contact-api",
+              "type": "aws.api-gateway",
+              "label": "Contact API",
+              "properties": {
+                "routes": [
+                  {
+                    "path": "/messages",
+                    "target": "messages"
+                  }
+                ],
+                "accessLogging": true
+              },
+              "meta": {
+                "position": {
+                  "x": 320,
+                  "y": 160
+                }
+              }
+            },
+            {
+              "id": "messages",
+              "type": "aws.dynamodb",
+              "label": "Messages table",
+              "roles": ["message-store"],
+              "properties": {
+                "kmsKey": "shop-key"
+              },
+              "meta": {
+                "position": {
+                  "x": 640,
+                  "y": 160
+                }
+              }
+            },
+            {
+              "id": "shop-key",
+              "type": "aws.kms-key",
+              "label": "Shop key",
+              "meta": {
+                "position": {
+                  "x": 640,
+                  "y": 440
+                }
+              }
+            }
+          ],
+          "intents": [
+            {
+              "id": "visitors-to-contact-api",
+              "from": "visitors",
+              "to": "contact-api",
+              "action": "invoke",
+              "port": "https"
+            },
+            {
+              "id": "contact-api-to-messages",
+              "from": "contact-api",
+              "to": "messages",
+              "action": "write"
+            }
+          ]
+        }
+      }
+    ],
+    "mistakes": [
+      {
+        "title": "A function between the API and the table",
+        "explanation": "A Lambda function saves each message, as in the serverless orders API. It works, but it is code to deploy and run that the API's own service integration makes unnecessary: route /messages to the table itself.",
+        "solution": {
+          "schemaVersion": 1,
+          "packs": ["core", "aws"],
+          "components": [
+            {
+              "id": "visitors",
+              "type": "core.internet",
+              "label": "Visitors",
+              "meta": {
+                "position": {
+                  "x": 0,
+                  "y": 160
+                }
+              }
+            },
+            {
+              "id": "contact-api",
+              "type": "aws.api-gateway",
+              "label": "Contact API",
+              "properties": {
+                "routes": [
+                  {
+                    "path": "/messages",
+                    "target": "save-message"
+                  }
+                ],
+                "accessLogging": true
+              },
+              "meta": {
+                "position": {
+                  "x": 320,
+                  "y": 160
+                }
+              }
+            },
+            {
+              "id": "save-message",
+              "type": "aws.lambda",
+              "label": "Save message",
+              "properties": {
+                "permissions": [
+                  {
+                    "resource": "messages",
+                    "access": "write"
+                  },
+                  {
+                    "resource": "shop-key",
+                    "access": "encrypt-decrypt"
+                  }
+                ]
+              },
+              "meta": {
+                "position": {
+                  "x": 640,
+                  "y": 160
+                }
+              }
+            },
+            {
+              "id": "messages",
+              "type": "aws.dynamodb",
+              "label": "Messages table",
+              "roles": ["message-store"],
+              "properties": {
+                "kmsKey": "shop-key"
+              },
+              "meta": {
+                "position": {
+                  "x": 960,
+                  "y": 160
+                }
+              }
+            },
+            {
+              "id": "shop-key",
+              "type": "aws.kms-key",
+              "label": "Shop key",
+              "meta": {
+                "position": {
+                  "x": 960,
+                  "y": 440
+                }
+              }
+            }
+          ],
+          "intents": [
+            {
+              "id": "visitors-to-contact-api",
+              "from": "visitors",
+              "to": "contact-api",
+              "action": "invoke",
+              "port": "https"
+            },
+            {
+              "id": "contact-api-to-save-message",
+              "from": "contact-api",
+              "to": "save-message",
+              "action": "invoke"
+            },
+            {
+              "id": "save-message-to-messages",
+              "from": "save-message",
+              "to": "messages",
+              "action": "write"
+            }
+          ]
+        }
+      },
+      {
+        "title": "A connection without a route",
+        "explanation": "A connection from the API to the table is drawn, but the API has no route to the table, so it never writes there. The connection says what is meant to happen; the route is the setting that makes the API do it.",
+        "solution": {
+          "schemaVersion": 1,
+          "packs": ["core", "aws"],
+          "components": [
+            {
+              "id": "visitors",
+              "type": "core.internet",
+              "label": "Visitors",
+              "meta": {
+                "position": {
+                  "x": 0,
+                  "y": 160
+                }
+              }
+            },
+            {
+              "id": "contact-api",
+              "type": "aws.api-gateway",
+              "label": "Contact API",
+              "properties": {
+                "accessLogging": true
+              },
+              "meta": {
+                "position": {
+                  "x": 320,
+                  "y": 160
+                }
+              }
+            },
+            {
+              "id": "messages",
+              "type": "aws.dynamodb",
+              "label": "Messages table",
+              "roles": ["message-store"],
+              "properties": {
+                "kmsKey": "shop-key"
+              },
+              "meta": {
+                "position": {
+                  "x": 640,
+                  "y": 160
+                }
+              }
+            },
+            {
+              "id": "shop-key",
+              "type": "aws.kms-key",
+              "label": "Shop key",
+              "meta": {
+                "position": {
+                  "x": 640,
+                  "y": 440
+                }
+              }
+            }
+          ],
+          "intents": [
+            {
+              "id": "visitors-to-contact-api",
+              "from": "visitors",
+              "to": "contact-api",
+              "action": "invoke",
+              "port": "https"
+            },
+            {
+              "id": "contact-api-to-messages",
+              "from": "contact-api",
+              "to": "messages",
+              "action": "write"
+            }
+          ]
+        }
+      },
+      {
+        "title": "A key that AWS manages",
+        "explanation": "The table has no KMS key chosen, so it is encrypted with a key that AWS manages. The shop wants its own key, which it controls: choose a customer-managed key on the table.",
+        "solution": {
+          "schemaVersion": 1,
+          "packs": ["core", "aws"],
+          "components": [
+            {
+              "id": "visitors",
+              "type": "core.internet",
+              "label": "Visitors",
+              "meta": {
+                "position": {
+                  "x": 0,
+                  "y": 160
+                }
+              }
+            },
+            {
+              "id": "contact-api",
+              "type": "aws.api-gateway",
+              "label": "Contact API",
+              "properties": {
+                "routes": [
+                  {
+                    "path": "/messages",
+                    "target": "messages"
+                  }
+                ],
+                "accessLogging": true
+              },
+              "meta": {
+                "position": {
+                  "x": 320,
+                  "y": 160
+                }
+              }
+            },
+            {
+              "id": "messages",
+              "type": "aws.dynamodb",
+              "label": "Messages table",
+              "roles": ["message-store"],
+              "meta": {
+                "position": {
+                  "x": 640,
+                  "y": 160
+                }
+              }
+            }
+          ],
+          "intents": [
+            {
+              "id": "visitors-to-contact-api",
+              "from": "visitors",
+              "to": "contact-api",
+              "action": "invoke",
+              "port": "https"
+            },
+            {
+              "id": "contact-api-to-messages",
+              "from": "contact-api",
+              "to": "messages",
+              "action": "write"
+            }
+          ]
+        }
+      }
+    ]
+  }
+}

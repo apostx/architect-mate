@@ -1,0 +1,64 @@
+{
+  "schemaVersion": 1,
+  "packs": ["core", "aws"],
+  "components": [
+    {
+      "id": "visitors",
+      "type": "core.internet",
+      "label": "Visitors",
+      "meta": {
+        "position": {
+          "x": 0,
+          "y": 160
+        }
+      }
+    },
+    {
+      "id": "messages",
+      "type": "aws.dynamodb",
+      "label": "Messages table",
+      "roles": ["message-store"],
+      "properties": {
+        "kmsKey": "shop-key"
+      },
+      "meta": {
+        "position": {
+          "x": 640,
+          "y": 160
+        }
+      }
+    },
+    {
+      "id": "shop-key",
+      "type": "aws.kms-key",
+      "label": "Shop key",
+      "meta": {
+        "position": {
+          "x": 640,
+          "y": 440
+        }
+      }
+    }
+  ],
+  "intents": [
+    {
+      "id": "visitors-to-messages",
+      "from": "visitors",
+      "to": "messages",
+      "action": "write"
+    }
+  ],
+  "meta": {
+    "note": "The page writes to the table directly, without the API. The internet has no permission on the table, so the connection does not work.",
+    "expected": {
+      "status": "evaluated",
+      "verdict": "fail",
+      "requirements": {
+        "save-messages": "fail",
+        "no-functions": "pass",
+        "own-key": "pass",
+        "log-requests": "fail"
+      }
+    }
+  }
+}
