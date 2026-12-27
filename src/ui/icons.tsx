@@ -142,6 +142,7 @@ const TYPE_ICONS: Record<string, IconName> = {
   "aws.network-acl": "shield",
   "aws.alb": "balancer",
   "aws.autoscaling-group": "servers",
+  "aws.ecs-service": "servers",
   "aws.rds": "database",
   "aws.kms-key": "key",
   "aws.cognito-user-pool": "user",

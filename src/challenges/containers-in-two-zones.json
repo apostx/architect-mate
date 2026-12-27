@@ -1,0 +1,1385 @@
+{
+  "formatVersion": 1,
+  "difficulty": "intermediate",
+  "summary": "An ECS service on Fargate runs the shop's containers behind a load balancer, in private subnets of two availability zones.",
+  "scenario": [
+    "The online shop's web application runs on servers that the team patches by hand. The team has packaged it into containers and wants AWS to run them, with no servers to manage: an ECS service on Fargate.",
+    "Customers use the shop over HTTPS through an application load balancer. The load balancer and the containers must keep working when one availability zone fails, and nobody on the internet may reach the containers without the load balancer.",
+    "How would you design it?"
+  ],
+  "analysis": {
+    "assumptions": "pack-defaults"
+  },
+  "palette": [
+    {
+      "type": "aws.vpc",
+      "properties": []
+    },
+    {
+      "type": "aws.subnet",
+      "properties": [],
+      "failureDomains": ["eu-west-1a", "eu-west-1b", "eu-west-1c"]
+    },
+    {
+      "type": "aws.internet-gateway",
+      "properties": []
+    },
+    {
+      "type": "aws.route-table",
+      "properties": []
+    },
+    {
+      "type": "aws.security-group",
+      "properties": []
+    },
+    {
+      "type": "aws.alb",
+      "properties": ["scheme", "targets"]
+    },
+    {
+      "type": "aws.ecs-service",
+      "properties": ["endpoint"]
+    }
+  ],
+  "task": {
+    "schemaVersion": 1,
+    "id": "containers-in-two-zones",
+    "title": "Containers in two zones",
+    "packs": ["core", "aws"],
+    "provided": [
+      {
+        "id": "visitors",
+        "type": "core.internet",
+        "label": "Visitors",
+        "locked": true,
+        "meta": {
+          "position": {
+            "x": 0,
+            "y": 330
+          }
+        }
+      }
+    ],
+    "roles": [
+      {
+        "id": "web-app",
+        "label": "Web application",
+        "description": "The containers that run the shop's web application."
+      }
+    ],
+    "requirements": [
+      {
+        "id": "https-lb",
+        "type": "reachable",
+        "description": "Visitors reach a load balancer over HTTPS: a working connection leads from Visitors to an application load balancer and uses HTTPS.",
+        "from": {
+          "id": "visitors"
+        },
+        "to": {
+          "type": "aws.alb"
+        },
+        "port": "https"
+      },
+      {
+        "id": "use-app",
+        "type": "reachable",
+        "description": "Requests reach the containers through the load balancer: a chain of working connections leads from Visitors through an application load balancer to the web application.",
+        "from": {
+          "id": "visitors"
+        },
+        "to": {
+          "role": "web-app"
+        },
+        "via": [
+          {
+            "type": "aws.alb"
+          }
+        ]
+      },
+      {
+        "id": "private-app",
+        "type": "not-reachable",
+        "description": "The containers are not directly accessible from the internet.",
+        "from": {
+          "id": "visitors"
+        },
+        "to": {
+          "role": "web-app"
+        }
+      },
+      {
+        "id": "ha-lb",
+        "type": "redundant",
+        "description": "The load balancer keeps working when one availability zone fails: it runs in subnets of two or more availability zones.",
+        "select": {
+          "type": "aws.alb"
+        }
+      },
+      {
+        "id": "ha-app",
+        "type": "redundant",
+        "description": "The containers keep working when one availability zone fails: the service runs in subnets of two or more availability zones.",
+        "select": {
+          "role": "web-app"
+        }
+      }
+    ]
+  },
+  "walkthrough": {
+    "problems": [
+      {
+        "text": "The containers run in two availability zones, out of reach of the internet.",
+        "requirements": ["ha-app", "private-app"],
+        "step": 1
+      },
+      {
+        "text": "Customers reach the shop over HTTPS, through a load balancer in two availability zones.",
+        "requirements": ["https-lb", "ha-lb"],
+        "step": 2
+      },
+      {
+        "text": "Requests flow from the load balancer to the containers.",
+        "requirements": ["use-app"],
+        "step": 3
+      }
+    ],
+    "steps": [
+      {
+        "title": "Run the containers in private subnets of two zones",
+        "explanation": [
+          "An ECS service runs a number of equivalent copies of the containers, called tasks. On Fargate, AWS runs them without servers for the team to manage or patch.",
+          "Create a VPC with two private subnets, one in each of two availability zones, and stretch the ECS service over both, so that ECS spreads its tasks over both zones. When one zone fails, the tasks in the other keep serving. The private subnets have no route to the internet, so nobody there can reach the containers."
+        ],
+        "concepts": ["container", "fargate", "availability-zone"],
+        "solution": {
+          "schemaVersion": 1,
+          "packs": ["core", "aws"],
+          "components": [
+            {
+              "id": "visitors",
+              "type": "core.internet",
+              "label": "Visitors",
+              "meta": {
+                "position": {
+                  "x": 0,
+                  "y": 330
+                }
+              }
+            },
+            {
+              "id": "shop-vpc",
+              "type": "aws.vpc",
+              "label": "Shop VPC",
+              "meta": {
+                "position": {
+                  "x": 300,
+                  "y": 40
+                },
+                "size": {
+                  "width": 1160,
+                  "height": 780
+                }
+              }
+            },
+            {
+              "id": "private-subnet-a",
+              "type": "aws.subnet",
+              "label": "Private subnet A",
+              "placement": ["shop-vpc"],
+              "properties": {
+                "availabilityZone": "eu-west-1a"
+              },
+              "meta": {
+                "position": {
+                  "x": 340,
+                  "y": 440
+                },
+                "size": {
+                  "width": 520,
+                  "height": 340
+                }
+              }
+            },
+            {
+              "id": "private-subnet-b",
+              "type": "aws.subnet",
+              "label": "Private subnet B",
+              "placement": ["shop-vpc"],
+              "properties": {
+                "availabilityZone": "eu-west-1b"
+              },
+              "meta": {
+                "position": {
+                  "x": 900,
+                  "y": 440
+                },
+                "size": {
+                  "width": 520,
+                  "height": 340
+                }
+              }
+            },
+            {
+              "id": "shop-containers",
+              "type": "aws.ecs-service",
+              "label": "Shop containers",
+              "roles": ["web-app"],
+              "placement": ["private-subnet-a", "private-subnet-b"],
+              "meta": {
+                "position": {
+                  "x": 500,
+                  "y": 540
+                },
+                "size": {
+                  "width": 760,
+                  "height": 150
+                }
+              }
+            }
+          ],
+          "intents": []
+        }
+      },
+      {
+        "title": "Let visitors in through a load balancer in both zones",
+        "explanation": [
+          "Add a public subnet in each of the two zones, attach an internet gateway to the VPC, and give both public subnets one route table with a route that sends internet traffic to the gateway.",
+          "Stretch the application load balancer over both public subnets, connect Visitors to it over HTTPS, and give it a security group that lets HTTPS in from the internet."
+        ],
+        "concepts": ["load-balancer", "internet-gateway", "route-table"],
+        "solution": {
+          "schemaVersion": 1,
+          "packs": ["core", "aws"],
+          "components": [
+            {
+              "id": "visitors",
+              "type": "core.internet",
+              "label": "Visitors",
+              "meta": {
+                "position": {
+                  "x": 0,
+                  "y": 330
+                }
+              }
+            },
+            {
+              "id": "shop-vpc",
+              "type": "aws.vpc",
+              "label": "Shop VPC",
+              "meta": {
+                "position": {
+                  "x": 300,
+                  "y": 40
+                },
+                "size": {
+                  "width": 1160,
+                  "height": 780
+                }
+              }
+            },
+            {
+              "id": "private-subnet-a",
+              "type": "aws.subnet",
+              "label": "Private subnet A",
+              "placement": ["shop-vpc"],
+              "properties": {
+                "availabilityZone": "eu-west-1a"
+              },
+              "meta": {
+                "position": {
+                  "x": 340,
+                  "y": 440
+                },
+                "size": {
+                  "width": 520,
+                  "height": 340
+                }
+              }
+            },
+            {
+              "id": "private-subnet-b",
+              "type": "aws.subnet",
+              "label": "Private subnet B",
+              "placement": ["shop-vpc"],
+              "properties": {
+                "availabilityZone": "eu-west-1b"
+              },
+              "meta": {
+                "position": {
+                  "x": 900,
+                  "y": 440
+                },
+                "size": {
+                  "width": 520,
+                  "height": 340
+                }
+              }
+            },
+            {
+              "id": "shop-containers",
+              "type": "aws.ecs-service",
+              "label": "Shop containers",
+              "roles": ["web-app"],
+              "placement": ["private-subnet-a", "private-subnet-b"],
+              "meta": {
+                "position": {
+                  "x": 500,
+                  "y": 540
+                },
+                "size": {
+                  "width": 760,
+                  "height": 150
+                }
+              }
+            },
+            {
+              "id": "public-subnet-a",
+              "type": "aws.subnet",
+              "label": "Public subnet A",
+              "placement": ["shop-vpc"],
+              "properties": {
+                "availabilityZone": "eu-west-1a"
+              },
+              "meta": {
+                "position": {
+                  "x": 340,
+                  "y": 100
+                },
+                "size": {
+                  "width": 520,
+                  "height": 300
+                }
+              }
+            },
+            {
+              "id": "public-subnet-b",
+              "type": "aws.subnet",
+              "label": "Public subnet B",
+              "placement": ["shop-vpc"],
+              "properties": {
+                "availabilityZone": "eu-west-1b"
+              },
+              "meta": {
+                "position": {
+                  "x": 900,
+                  "y": 100
+                },
+                "size": {
+                  "width": 520,
+                  "height": 300
+                }
+              }
+            },
+            {
+              "id": "internet-gateway",
+              "type": "aws.internet-gateway",
+              "label": "Internet gateway",
+              "properties": {
+                "attachedTo": ["shop-vpc"]
+              },
+              "meta": {
+                "position": {
+                  "x": 210,
+                  "y": 220
+                }
+              }
+            },
+            {
+              "id": "public-subnets-route-table",
+              "type": "aws.route-table",
+              "label": "Public subnets route table",
+              "properties": {
+                "routes": [
+                  {
+                    "destination": "internet",
+                    "gateway": "internet-gateway"
+                  }
+                ],
+                "associations": ["public-subnet-a", "public-subnet-b"]
+              }
+            },
+            {
+              "id": "shop-lb",
+              "type": "aws.alb",
+              "label": "Shop LB",
+              "placement": ["public-subnet-a", "public-subnet-b"],
+              "meta": {
+                "position": {
+                  "x": 500,
+                  "y": 190
+                },
+                "size": {
+                  "width": 760,
+                  "height": 150
+                }
+              }
+            },
+            {
+              "id": "shop-lb-security-group",
+              "type": "aws.security-group",
+              "label": "Shop LB security group",
+              "properties": {
+                "attachedTo": ["shop-lb"],
+                "rules": [
+                  {
+                    "direction": "inbound",
+                    "peer": "internet",
+                    "ports": ["https"]
+                  },
+                  {
+                    "direction": "outbound",
+                    "peer": "any"
+                  }
+                ]
+              }
+            }
+          ],
+          "intents": [
+            {
+              "id": "visitors-to-shop-lb",
+              "from": "visitors",
+              "to": "shop-lb",
+              "action": "invoke",
+              "port": "https"
+            }
+          ]
+        }
+      },
+      {
+        "title": "Forward to the containers, and let in only the load balancer",
+        "explanation": [
+          "Make the ECS service the load balancer's target and connect the load balancer to it over HTTP. The connection is checked from every zone each of them runs in: each combination must work.",
+          "Give the service a security group that lets in HTTP only from the load balancer's security group. Without one of its own, the service would get the VPC's default security group, which lets in only the components it is attached to."
+        ],
+        "concepts": ["security-group", "least-privilege"],
+        "solution": {
+          "schemaVersion": 1,
+          "packs": ["core", "aws"],
+          "components": [
+            {
+              "id": "visitors",
+              "type": "core.internet",
+              "label": "Visitors",
+              "meta": {
+                "position": {
+                  "x": 0,
+                  "y": 330
+                }
+              }
+            },
+            {
+              "id": "shop-vpc",
+              "type": "aws.vpc",
+              "label": "Shop VPC",
+              "meta": {
+                "position": {
+                  "x": 300,
+                  "y": 40
+                },
+                "size": {
+                  "width": 1160,
+                  "height": 780
+                }
+              }
+            },
+            {
+              "id": "private-subnet-a",
+              "type": "aws.subnet",
+              "label": "Private subnet A",
+              "placement": ["shop-vpc"],
+              "properties": {
+                "availabilityZone": "eu-west-1a"
+              },
+              "meta": {
+                "position": {
+                  "x": 340,
+                  "y": 440
+                },
+                "size": {
+                  "width": 520,
+                  "height": 340
+                }
+              }
+            },
+            {
+              "id": "private-subnet-b",
+              "type": "aws.subnet",
+              "label": "Private subnet B",
+              "placement": ["shop-vpc"],
+              "properties": {
+                "availabilityZone": "eu-west-1b"
+              },
+              "meta": {
+                "position": {
+                  "x": 900,
+                  "y": 440
+                },
+                "size": {
+                  "width": 520,
+                  "height": 340
+                }
+              }
+            },
+            {
+              "id": "shop-containers",
+              "type": "aws.ecs-service",
+              "label": "Shop containers",
+              "roles": ["web-app"],
+              "placement": ["private-subnet-a", "private-subnet-b"],
+              "meta": {
+                "position": {
+                  "x": 500,
+                  "y": 540
+                },
+                "size": {
+                  "width": 760,
+                  "height": 150
+                }
+              }
+            },
+            {
+              "id": "public-subnet-a",
+              "type": "aws.subnet",
+              "label": "Public subnet A",
+              "placement": ["shop-vpc"],
+              "properties": {
+                "availabilityZone": "eu-west-1a"
+              },
+              "meta": {
+                "position": {
+                  "x": 340,
+                  "y": 100
+                },
+                "size": {
+                  "width": 520,
+                  "height": 300
+                }
+              }
+            },
+            {
+              "id": "public-subnet-b",
+              "type": "aws.subnet",
+              "label": "Public subnet B",
+              "placement": ["shop-vpc"],
+              "properties": {
+                "availabilityZone": "eu-west-1b"
+              },
+              "meta": {
+                "position": {
+                  "x": 900,
+                  "y": 100
+                },
+                "size": {
+                  "width": 520,
+                  "height": 300
+                }
+              }
+            },
+            {
+              "id": "internet-gateway",
+              "type": "aws.internet-gateway",
+              "label": "Internet gateway",
+              "properties": {
+                "attachedTo": ["shop-vpc"]
+              },
+              "meta": {
+                "position": {
+                  "x": 210,
+                  "y": 220
+                }
+              }
+            },
+            {
+              "id": "public-subnets-route-table",
+              "type": "aws.route-table",
+              "label": "Public subnets route table",
+              "properties": {
+                "routes": [
+                  {
+                    "destination": "internet",
+                    "gateway": "internet-gateway"
+                  }
+                ],
+                "associations": ["public-subnet-a", "public-subnet-b"]
+              }
+            },
+            {
+              "id": "shop-lb",
+              "type": "aws.alb",
+              "label": "Shop LB",
+              "placement": ["public-subnet-a", "public-subnet-b"],
+              "properties": {
+                "targets": [
+                  {
+                    "path": "/*",
+                    "target": "shop-containers"
+                  }
+                ]
+              },
+              "meta": {
+                "position": {
+                  "x": 500,
+                  "y": 190
+                },
+                "size": {
+                  "width": 760,
+                  "height": 150
+                }
+              }
+            },
+            {
+              "id": "shop-lb-security-group",
+              "type": "aws.security-group",
+              "label": "Shop LB security group",
+              "properties": {
+                "attachedTo": ["shop-lb"],
+                "rules": [
+                  {
+                    "direction": "inbound",
+                    "peer": "internet",
+                    "ports": ["https"]
+                  },
+                  {
+                    "direction": "outbound",
+                    "peer": "any"
+                  }
+                ]
+              }
+            },
+            {
+              "id": "shop-containers-security-group",
+              "type": "aws.security-group",
+              "label": "Shop containers security group",
+              "properties": {
+                "attachedTo": ["shop-containers"],
+                "rules": [
+                  {
+                    "direction": "inbound",
+                    "peer": "shop-lb-security-group",
+                    "ports": ["http"]
+                  },
+                  {
+                    "direction": "outbound",
+                    "peer": "any"
+                  }
+                ]
+              }
+            }
+          ],
+          "intents": [
+            {
+              "id": "visitors-to-shop-lb",
+              "from": "visitors",
+              "to": "shop-lb",
+              "action": "invoke",
+              "port": "https"
+            },
+            {
+              "id": "shop-lb-to-shop-containers",
+              "from": "shop-lb",
+              "to": "shop-containers",
+              "action": "invoke",
+              "port": "http"
+            }
+          ]
+        }
+      }
+    ],
+    "mistakes": [
+      {
+        "title": "The service runs in one subnet",
+        "explanation": "ECS places the service's tasks only in the subnets it is placed in. In Private subnet A they all run in one zone, and fail with it. Stretch the service over a subnet in the second zone.",
+        "solution": {
+          "schemaVersion": 1,
+          "packs": ["core", "aws"],
+          "components": [
+            {
+              "id": "visitors",
+              "type": "core.internet",
+              "label": "Visitors",
+              "meta": {
+                "position": {
+                  "x": 0,
+                  "y": 330
+                }
+              }
+            },
+            {
+              "id": "shop-vpc",
+              "type": "aws.vpc",
+              "label": "Shop VPC",
+              "meta": {
+                "position": {
+                  "x": 300,
+                  "y": 40
+                },
+                "size": {
+                  "width": 1160,
+                  "height": 780
+                }
+              }
+            },
+            {
+              "id": "private-subnet-a",
+              "type": "aws.subnet",
+              "label": "Private subnet A",
+              "placement": ["shop-vpc"],
+              "properties": {
+                "availabilityZone": "eu-west-1a"
+              },
+              "meta": {
+                "position": {
+                  "x": 340,
+                  "y": 440
+                },
+                "size": {
+                  "width": 520,
+                  "height": 340
+                }
+              }
+            },
+            {
+              "id": "private-subnet-b",
+              "type": "aws.subnet",
+              "label": "Private subnet B",
+              "placement": ["shop-vpc"],
+              "properties": {
+                "availabilityZone": "eu-west-1b"
+              },
+              "meta": {
+                "position": {
+                  "x": 900,
+                  "y": 440
+                },
+                "size": {
+                  "width": 520,
+                  "height": 340
+                }
+              }
+            },
+            {
+              "id": "shop-containers",
+              "type": "aws.ecs-service",
+              "label": "Shop containers",
+              "roles": ["web-app"],
+              "placement": ["private-subnet-a"],
+              "meta": {
+                "position": {
+                  "x": 400,
+                  "y": 540
+                },
+                "size": {
+                  "width": 400,
+                  "height": 150
+                }
+              }
+            },
+            {
+              "id": "public-subnet-a",
+              "type": "aws.subnet",
+              "label": "Public subnet A",
+              "placement": ["shop-vpc"],
+              "properties": {
+                "availabilityZone": "eu-west-1a"
+              },
+              "meta": {
+                "position": {
+                  "x": 340,
+                  "y": 100
+                },
+                "size": {
+                  "width": 520,
+                  "height": 300
+                }
+              }
+            },
+            {
+              "id": "public-subnet-b",
+              "type": "aws.subnet",
+              "label": "Public subnet B",
+              "placement": ["shop-vpc"],
+              "properties": {
+                "availabilityZone": "eu-west-1b"
+              },
+              "meta": {
+                "position": {
+                  "x": 900,
+                  "y": 100
+                },
+                "size": {
+                  "width": 520,
+                  "height": 300
+                }
+              }
+            },
+            {
+              "id": "internet-gateway",
+              "type": "aws.internet-gateway",
+              "label": "Internet gateway",
+              "properties": {
+                "attachedTo": ["shop-vpc"]
+              },
+              "meta": {
+                "position": {
+                  "x": 210,
+                  "y": 220
+                }
+              }
+            },
+            {
+              "id": "public-subnets-route-table",
+              "type": "aws.route-table",
+              "label": "Public subnets route table",
+              "properties": {
+                "routes": [
+                  {
+                    "destination": "internet",
+                    "gateway": "internet-gateway"
+                  }
+                ],
+                "associations": ["public-subnet-a", "public-subnet-b"]
+              }
+            },
+            {
+              "id": "shop-lb",
+              "type": "aws.alb",
+              "label": "Shop LB",
+              "placement": ["public-subnet-a", "public-subnet-b"],
+              "properties": {
+                "targets": [
+                  {
+                    "path": "/*",
+                    "target": "shop-containers"
+                  }
+                ]
+              },
+              "meta": {
+                "position": {
+                  "x": 500,
+                  "y": 190
+                },
+                "size": {
+                  "width": 760,
+                  "height": 150
+                }
+              }
+            },
+            {
+              "id": "shop-lb-security-group",
+              "type": "aws.security-group",
+              "label": "Shop LB security group",
+              "properties": {
+                "attachedTo": ["shop-lb"],
+                "rules": [
+                  {
+                    "direction": "inbound",
+                    "peer": "internet",
+                    "ports": ["https"]
+                  },
+                  {
+                    "direction": "outbound",
+                    "peer": "any"
+                  }
+                ]
+              }
+            },
+            {
+              "id": "shop-containers-security-group",
+              "type": "aws.security-group",
+              "label": "Shop containers security group",
+              "properties": {
+                "attachedTo": ["shop-containers"],
+                "rules": [
+                  {
+                    "direction": "inbound",
+                    "peer": "shop-lb-security-group",
+                    "ports": ["http"]
+                  },
+                  {
+                    "direction": "outbound",
+                    "peer": "any"
+                  }
+                ]
+              }
+            }
+          ],
+          "intents": [
+            {
+              "id": "visitors-to-shop-lb",
+              "from": "visitors",
+              "to": "shop-lb",
+              "action": "invoke",
+              "port": "https"
+            },
+            {
+              "id": "shop-lb-to-shop-containers",
+              "from": "shop-lb",
+              "to": "shop-containers",
+              "action": "invoke",
+              "port": "http"
+            }
+          ]
+        }
+      },
+      {
+        "title": "Containers with public addresses in the public subnets",
+        "explanation": "The tasks run in the public subnets with public addresses, and their security group also lets HTTPS in from the internet, so visitors reach them without the load balancer. Run them in the private subnets, and let in only the load balancer's security group.",
+        "solution": {
+          "schemaVersion": 1,
+          "packs": ["core", "aws"],
+          "components": [
+            {
+              "id": "visitors",
+              "type": "core.internet",
+              "label": "Visitors",
+              "meta": {
+                "position": {
+                  "x": 0,
+                  "y": 330
+                }
+              }
+            },
+            {
+              "id": "shop-vpc",
+              "type": "aws.vpc",
+              "label": "Shop VPC",
+              "meta": {
+                "position": {
+                  "x": 300,
+                  "y": 40
+                },
+                "size": {
+                  "width": 1160,
+                  "height": 1000
+                }
+              }
+            },
+            {
+              "id": "private-subnet-a",
+              "type": "aws.subnet",
+              "label": "Private subnet A",
+              "placement": ["shop-vpc"],
+              "properties": {
+                "availabilityZone": "eu-west-1a"
+              },
+              "meta": {
+                "position": {
+                  "x": 340,
+                  "y": 660
+                },
+                "size": {
+                  "width": 520,
+                  "height": 340
+                }
+              }
+            },
+            {
+              "id": "private-subnet-b",
+              "type": "aws.subnet",
+              "label": "Private subnet B",
+              "placement": ["shop-vpc"],
+              "properties": {
+                "availabilityZone": "eu-west-1b"
+              },
+              "meta": {
+                "position": {
+                  "x": 900,
+                  "y": 660
+                },
+                "size": {
+                  "width": 520,
+                  "height": 340
+                }
+              }
+            },
+            {
+              "id": "shop-containers",
+              "type": "aws.ecs-service",
+              "label": "Shop containers",
+              "roles": ["web-app"],
+              "placement": ["public-subnet-a", "public-subnet-b"],
+              "properties": {
+                "endpoint": "public"
+              },
+              "meta": {
+                "position": {
+                  "x": 500,
+                  "y": 410
+                },
+                "size": {
+                  "width": 760,
+                  "height": 150
+                }
+              }
+            },
+            {
+              "id": "public-subnet-a",
+              "type": "aws.subnet",
+              "label": "Public subnet A",
+              "placement": ["shop-vpc"],
+              "properties": {
+                "availabilityZone": "eu-west-1a"
+              },
+              "meta": {
+                "position": {
+                  "x": 340,
+                  "y": 100
+                },
+                "size": {
+                  "width": 520,
+                  "height": 520
+                }
+              }
+            },
+            {
+              "id": "public-subnet-b",
+              "type": "aws.subnet",
+              "label": "Public subnet B",
+              "placement": ["shop-vpc"],
+              "properties": {
+                "availabilityZone": "eu-west-1b"
+              },
+              "meta": {
+                "position": {
+                  "x": 900,
+                  "y": 100
+                },
+                "size": {
+                  "width": 520,
+                  "height": 520
+                }
+              }
+            },
+            {
+              "id": "internet-gateway",
+              "type": "aws.internet-gateway",
+              "label": "Internet gateway",
+              "properties": {
+                "attachedTo": ["shop-vpc"]
+              },
+              "meta": {
+                "position": {
+                  "x": 210,
+                  "y": 220
+                }
+              }
+            },
+            {
+              "id": "public-subnets-route-table",
+              "type": "aws.route-table",
+              "label": "Public subnets route table",
+              "properties": {
+                "routes": [
+                  {
+                    "destination": "internet",
+                    "gateway": "internet-gateway"
+                  }
+                ],
+                "associations": ["public-subnet-a", "public-subnet-b"]
+              }
+            },
+            {
+              "id": "shop-lb",
+              "type": "aws.alb",
+              "label": "Shop LB",
+              "placement": ["public-subnet-a", "public-subnet-b"],
+              "properties": {
+                "targets": [
+                  {
+                    "path": "/*",
+                    "target": "shop-containers"
+                  }
+                ]
+              },
+              "meta": {
+                "position": {
+                  "x": 500,
+                  "y": 190
+                },
+                "size": {
+                  "width": 760,
+                  "height": 150
+                }
+              }
+            },
+            {
+              "id": "shop-lb-security-group",
+              "type": "aws.security-group",
+              "label": "Shop LB security group",
+              "properties": {
+                "attachedTo": ["shop-lb"],
+                "rules": [
+                  {
+                    "direction": "inbound",
+                    "peer": "internet",
+                    "ports": ["https"]
+                  },
+                  {
+                    "direction": "outbound",
+                    "peer": "any"
+                  }
+                ]
+              }
+            },
+            {
+              "id": "shop-containers-security-group",
+              "type": "aws.security-group",
+              "label": "Shop containers security group",
+              "properties": {
+                "attachedTo": ["shop-containers"],
+                "rules": [
+                  {
+                    "direction": "inbound",
+                    "peer": "shop-lb-security-group",
+                    "ports": ["http"]
+                  },
+                  {
+                    "direction": "inbound",
+                    "peer": "internet",
+                    "ports": ["https"]
+                  },
+                  {
+                    "direction": "outbound",
+                    "peer": "any"
+                  }
+                ]
+              }
+            }
+          ],
+          "intents": [
+            {
+              "id": "visitors-to-shop-lb",
+              "from": "visitors",
+              "to": "shop-lb",
+              "action": "invoke",
+              "port": "https"
+            },
+            {
+              "id": "shop-lb-to-shop-containers",
+              "from": "shop-lb",
+              "to": "shop-containers",
+              "action": "invoke",
+              "port": "http"
+            }
+          ]
+        }
+      },
+      {
+        "title": "The service has no security group",
+        "explanation": "Without a security group of its own, the service gets the VPC's default security group, which lets in only the components it is attached to. The load balancer cannot reach the containers: give the service a security group that lets in HTTP from the load balancer's security group.",
+        "solution": {
+          "schemaVersion": 1,
+          "packs": ["core", "aws"],
+          "components": [
+            {
+              "id": "visitors",
+              "type": "core.internet",
+              "label": "Visitors",
+              "meta": {
+                "position": {
+                  "x": 0,
+                  "y": 330
+                }
+              }
+            },
+            {
+              "id": "shop-vpc",
+              "type": "aws.vpc",
+              "label": "Shop VPC",
+              "meta": {
+                "position": {
+                  "x": 300,
+                  "y": 40
+                },
+                "size": {
+                  "width": 1160,
+                  "height": 780
+                }
+              }
+            },
+            {
+              "id": "private-subnet-a",
+              "type": "aws.subnet",
+              "label": "Private subnet A",
+              "placement": ["shop-vpc"],
+              "properties": {
+                "availabilityZone": "eu-west-1a"
+              },
+              "meta": {
+                "position": {
+                  "x": 340,
+                  "y": 440
+                },
+                "size": {
+                  "width": 520,
+                  "height": 340
+                }
+              }
+            },
+            {
+              "id": "private-subnet-b",
+              "type": "aws.subnet",
+              "label": "Private subnet B",
+              "placement": ["shop-vpc"],
+              "properties": {
+                "availabilityZone": "eu-west-1b"
+              },
+              "meta": {
+                "position": {
+                  "x": 900,
+                  "y": 440
+                },
+                "size": {
+                  "width": 520,
+                  "height": 340
+                }
+              }
+            },
+            {
+              "id": "shop-containers",
+              "type": "aws.ecs-service",
+              "label": "Shop containers",
+              "roles": ["web-app"],
+              "placement": ["private-subnet-a", "private-subnet-b"],
+              "meta": {
+                "position": {
+                  "x": 500,
+                  "y": 540
+                },
+                "size": {
+                  "width": 760,
+                  "height": 150
+                }
+              }
+            },
+            {
+              "id": "public-subnet-a",
+              "type": "aws.subnet",
+              "label": "Public subnet A",
+              "placement": ["shop-vpc"],
+              "properties": {
+                "availabilityZone": "eu-west-1a"
+              },
+              "meta": {
+                "position": {
+                  "x": 340,
+                  "y": 100
+                },
+                "size": {
+                  "width": 520,
+                  "height": 300
+                }
+              }
+            },
+            {
+              "id": "public-subnet-b",
+              "type": "aws.subnet",
+              "label": "Public subnet B",
+              "placement": ["shop-vpc"],
+              "properties": {
+                "availabilityZone": "eu-west-1b"
+              },
+              "meta": {
+                "position": {
+                  "x": 900,
+                  "y": 100
+                },
+                "size": {
+                  "width": 520,
+                  "height": 300
+                }
+              }
+            },
+            {
+              "id": "internet-gateway",
+              "type": "aws.internet-gateway",
+              "label": "Internet gateway",
+              "properties": {
+                "attachedTo": ["shop-vpc"]
+              },
+              "meta": {
+                "position": {
+                  "x": 210,
+                  "y": 220
+                }
+              }
+            },
+            {
+              "id": "public-subnets-route-table",
+              "type": "aws.route-table",
+              "label": "Public subnets route table",
+              "properties": {
+                "routes": [
+                  {
+                    "destination": "internet",
+                    "gateway": "internet-gateway"
+                  }
+                ],
+                "associations": ["public-subnet-a", "public-subnet-b"]
+              }
+            },
+            {
+              "id": "shop-lb",
+              "type": "aws.alb",
+              "label": "Shop LB",
+              "placement": ["public-subnet-a", "public-subnet-b"],
+              "properties": {
+                "targets": [
+                  {
+                    "path": "/*",
+                    "target": "shop-containers"
+                  }
+                ]
+              },
+              "meta": {
+                "position": {
+                  "x": 500,
+                  "y": 190
+                },
+                "size": {
+                  "width": 760,
+                  "height": 150
+                }
+              }
+            },
+            {
+              "id": "shop-lb-security-group",
+              "type": "aws.security-group",
+              "label": "Shop LB security group",
+              "properties": {
+                "attachedTo": ["shop-lb"],
+                "rules": [
+                  {
+                    "direction": "inbound",
+                    "peer": "internet",
+                    "ports": ["https"]
+                  },
+                  {
+                    "direction": "outbound",
+                    "peer": "any"
+                  }
+                ]
+              }
+            }
+          ],
+          "intents": [
+            {
+              "id": "visitors-to-shop-lb",
+              "from": "visitors",
+              "to": "shop-lb",
+              "action": "invoke",
+              "port": "https"
+            },
+            {
+              "id": "shop-lb-to-shop-containers",
+              "from": "shop-lb",
+              "to": "shop-containers",
+              "action": "invoke",
+              "port": "http"
+            }
+          ]
+        }
+      }
+    ]
+  }
+}

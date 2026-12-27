@@ -2,6 +2,7 @@ import type { Registry } from "solution-validator";
 import aDatabaseThatSurvivesAZoneFailure from "./a-database-that-survives-a-zone-failure.json";
 import absorbOrderSpikesWithAQueue from "./absorb-order-spikes-with-a-queue.json";
 import { type Challenge, parseChallenge } from "./challenge";
+import containersInTwoZones from "./containers-in-two-zones.json";
 import fanOutEveryOrder from "./fan-out-every-order.json";
 import { type GlossaryTerm, parseGlossary } from "./glossary";
 import glossaryFile from "./glossary.json";
@@ -31,6 +32,7 @@ export const CHALLENGE_FILES: readonly unknown[] = [
   storeContactMessagesWithoutCode,
   privateAccessToObjectStorage,
   aDatabaseThatSurvivesAZoneFailure,
+  containersInTwoZones,
 ];
 
 /**
