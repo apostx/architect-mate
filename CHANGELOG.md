@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.19.0](https://github.com/apostx/architect-mate/compare/v0.18.0...v0.19.0) (2026-12-27)
+
+
+### Features
+
+* add the challenge Survive a region outage (C16) ([65cf741](https://github.com/apostx/architect-mate/commit/65cf741c7cf8161d77162a7c08d593b8d0f2b975))
+* edit on/off fields of list items and limit their references ([2f8f19a](https://github.com/apostx/architect-mate/commit/2f8f19a59dca4e710295d72785e4e0a88e630536))
+
 ## [0.18.0](https://github.com/apostx/architect-mate/compare/v0.17.0...v0.18.0) (2026-12-27)
 
 
