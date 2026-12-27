@@ -151,7 +151,17 @@ function parsePalette(value: unknown, registry: Registry, errors: string[]): Pal
   });
 }
 
-/** A palette entry's `references`: for editable single references, the types to offer. */
+/** Whether a property refers to one component, or is a list of references to components. */
+function refersToComponents(schema: ComponentType["properties"][string] | undefined): boolean {
+  if (schema?.type === "string") return schema["x-component-ref"] === true;
+  return (
+    schema?.type === "array" &&
+    schema.items.type === "string" &&
+    schema.items["x-component-ref"] === true
+  );
+}
+
+/** A palette entry's `references`: for editable references and lists of them, the types to offer. */
 function parseReferences(
   value: unknown,
   type: ComponentType,
@@ -167,8 +177,7 @@ function parseReferences(
   }
   const references: Record<string, string[]> = {};
   for (const [name, types] of Object.entries(value)) {
-    const schema = type.properties[name];
-    if (!properties.includes(name) || schema?.type !== "string" || !schema["x-component-ref"]) {
+    if (!properties.includes(name) || !refersToComponents(type.properties[name])) {
       errors.push(
         `${path}.references.${name} must name an editable property that refers to a component.`,
       );

@@ -24,6 +24,7 @@ import {
   filtersOf,
   fitZones,
   GATEWAY_SIZE,
+  gatewayServices,
   gatewayZones,
   isDrawn,
   membersOf,
@@ -288,6 +289,9 @@ export function Canvas({
         const attached = gatewayZones(registry, component);
         const connects = type?.traits.gateway?.connects !== undefined;
         const zone = connects ? attached[0] : zoneChain(solution, registry, component.id)[0];
+        const services = gatewayServices(registry, component).filter((service) =>
+          solution.components.some((candidate) => candidate.id === service),
+        );
         gateways.push({
           id: component.id,
           type: "gateway",
@@ -306,6 +310,7 @@ export function Canvas({
               : connects
                 ? "not attached"
                 : "not in a zone",
+            ...(services.length > 0 ? { serves: `serves ${listOf(services.map(label))}` } : {}),
             isNew: isNew(component.id),
           },
         });

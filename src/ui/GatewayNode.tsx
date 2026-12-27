@@ -7,6 +7,8 @@ export type GatewayNodeData = {
   typeLabel: string;
   /** Where it is: "attached to Orders VPC", "in Public subnet" or "not attached". */
   where: string;
+  /** What it reaches privately, for a gateway endpoint: "serves Reports bucket" (design.md §25). */
+  serves?: string;
   isNew: boolean;
 };
 
@@ -29,6 +31,7 @@ export function GatewayNode({ data, selected }: NodeProps<GatewayNodeType>) {
       <span className="gateway-node-text">
         <span className="gateway-node-label">{data.label}</span>
         <span className="gateway-node-where">{data.where}</span>
+        {data.serves && <span className="gateway-node-where">{data.serves}</span>}
       </span>
     </div>
   );

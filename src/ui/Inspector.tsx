@@ -85,6 +85,7 @@ function ComponentInspector({
   const optionOf = (candidate: Component) => ({
     id: candidate.id,
     label: candidate.label ?? candidate.id,
+    detail: registry.getType(candidate.type)?.label,
   });
   const others = ranked.map(optionOf);
   /** The components a property may refer to: the types the challenge names, or every other one. */
@@ -100,6 +101,11 @@ function ComponentInspector({
     const labels = types.map((type) => withArticle(registry.getType(type)?.label ?? type));
     return `Add ${labels.join(" or ")} from the palette first.`;
   };
+  /** What a gateway's services need besides being chosen: a route to them (design.md §25). */
+  const noteFor = (name: string) =>
+    type?.traits.gateway?.services?.property === name
+      ? "Each subnet that uses them through it needs a route to them: select the subnet and add a route whose destination is one of them."
+      : undefined;
   const roles = challenge.task.roles ?? [];
   const presentation = presentationOf(registry, component.type);
   const section = { challenge, registry, solution, locked, component, onChange };
@@ -172,6 +178,7 @@ function ComponentInspector({
                 value={component.properties?.[name]}
                 components={candidatesFor(name)}
                 emptyHint={emptyHintFor(name)}
+                note={noteFor(name)}
                 onChange={(value) => onChange(setProperty(solution, id, name, value))}
               />
             );

@@ -23,6 +23,8 @@ import {
   routesOf,
   ruleSchema,
   rulesOf,
+  type ServedDestination,
+  servedDestinations,
   setFailureDomain,
   setRules,
   setZoneRoutes,
@@ -193,6 +195,11 @@ export function RoutesSection(props: SectionProps) {
   const gateways = solution.components.filter(
     (candidate) => presentationOf(registry, candidate.type) === "gateway",
   );
+  const served = servedDestinations(solution, registry, component.id);
+  // Gateways that serve buckets or tables are in the palette: say how to route to them.
+  const offersServices = challenge.palette.some(
+    (entry) => registry.getType(entry.type)?.traits.gateway?.services !== undefined,
+  );
   const routerDefinition = registry.getType(routerType);
   const routesSchema =
     routerDefinition?.properties[routerDefinition.traits.router?.routes.property ?? ""];
@@ -224,6 +231,7 @@ export function RoutesSection(props: SectionProps) {
               route={route}
               solution={solution}
               gateways={gateways}
+              served={served}
               label={label}
               onChange={(next) => update(routes.map((old, i) => (i === index ? next : old)))}
               onRemove={() => update(routes.filter((_, i) => i !== index))}
@@ -255,7 +263,17 @@ export function RoutesSection(props: SectionProps) {
       {gateways.length === 0 ? (
         <p className="field-help">Add a gateway first: a route sends traffic through one.</p>
       ) : (
-        routesSchema?.description && <p className="field-help">{routesSchema.description}</p>
+        (routesSchema?.description || offersServices) && (
+          <p className="field-help">
+            {[
+              routesSchema?.description,
+              offersServices &&
+                "A bucket or table is a destination once an endpoint attached to the network serves it.",
+            ]
+              .filter(Boolean)
+              .join(" ")}
+          </p>
+        )
       )}
     </fieldset>
   );
@@ -265,6 +283,7 @@ function RouteRow({
   route,
   solution,
   gateways,
+  served,
   label,
   onChange,
   onRemove,
@@ -272,29 +291,45 @@ function RouteRow({
   route: Route;
   solution: Solution;
   gateways: readonly Component[];
+  served: readonly ServedDestination[];
   label(id: string): string;
   onChange(route: Route): void;
   onRemove(): void;
 }) {
-  const destinations = ["internet"];
-  if (!destinations.includes(route.destination)) destinations.push(route.destination);
+  const known =
+    route.destination === "internet" || served.some((s) => s.service === route.destination);
   const knownGateway = gateways.some((gateway) => gateway.id === route.gateway);
+  /** A new destination; a service gets a gateway that serves it, unless the route has one. */
+  const choose = (destination: string) => {
+    const serving = served.find((candidate) => candidate.service === destination)?.gateways;
+    const gateway =
+      serving && !serving.includes(route.gateway) ? (serving[0] ?? route.gateway) : route.gateway;
+    onChange({ ...route, destination, gateway });
+  };
   return (
     <>
       <select
         aria-label="Destination"
         value={route.destination}
-        onChange={(event) => onChange({ ...route, destination: event.target.value })}
+        onChange={(event) => choose(event.target.value)}
       >
-        {destinations.map((destination) => (
-          <option key={destination} value={destination}>
-            {destination === "internet"
-              ? "Internet"
-              : solution.components.some((c) => c.id === destination)
-                ? label(destination)
-                : destination}
+        <option value="internet">Internet</option>
+        {served.length > 0 && (
+          <optgroup label="Served by an endpoint">
+            {served.map(({ service }) => (
+              <option key={service} value={service}>
+                {label(service)}
+              </option>
+            ))}
+          </optgroup>
+        )}
+        {!known && (
+          <option value={route.destination}>
+            {solution.components.some((c) => c.id === route.destination)
+              ? label(route.destination)
+              : route.destination}
           </option>
-        ))}
+        )}
       </select>
       <select
         aria-label="Gateway"
