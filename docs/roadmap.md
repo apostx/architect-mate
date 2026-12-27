@@ -1,6 +1,6 @@
 # Roadmap
 
-> **Status:** 2026-12-27 · **Current iteration: 13 (Store contact messages without code), approved**, the third of ten approved together
+> **Status:** 2026-12-27 · **Current iteration: 13 (Store contact messages without code), implemented, in review**, the third of ten approved together
 
 Only the current iteration is a commitment. Later iterations are proposals: their scope is confirmed with the product owner before each one starts. Decisions and open questions are in [design.md](design.md).
 
@@ -19,7 +19,7 @@ Only the current iteration is a commitment. Later iterations are proposals: thei
 | 10 | Decouple with a queue | 0.10.0 | Done (released 2026-12-26) |
 | 11 | Stream events to a data lake | 0.11.0 | Done (released 2026-12-27) |
 | 12 | Fan out every order | 0.12.0 | Done (released 2026-12-27) |
-| 13 | Store contact messages without code | 0.13.0 | Approved 2026-12-27 |
+| 13 | Store contact messages without code | 0.13.0 | Implemented, in review |
 | 14 | Private access to object storage | 0.14.0 | Approved 2026-12-27 |
 | 15 | A database that survives a zone failure | 0.15.0 | Approved 2026-12-27 |
 | 16 | Containers in two zones | 0.16.0 | Approved 2026-12-27 |
@@ -189,7 +189,7 @@ Release (every iteration): its `feat` commits produce the next minor version; me
 The planned challenge, "Undo mistakes on the orders data", was replaced when the iteration started: point-in-time recovery, deletion protection and versioning are already C7's requirements.
 
 1. **Upgrade to SolutionValidator 0.31.0**, in its own pull request. 0.31.0 adds VPN and Direct Connect connections to on-premises networks (`aws` pack 0.19.0), which no challenge uses yet. The game's tests pass unchanged, and the open issues [#98](https://github.com/apostx/solution-validator/issues/98) to [#101](https://github.com/apostx/solution-validator/issues/101) behave the same. Done.
-2. **C12, "Store contact messages without code"** ([challenges.md](challenges.md#c12-store-contact-messages-without-code-candidate)): an API Gateway route writes the contact messages to a DynamoDB table through a service integration, with no Lambda function (`uses` with `max: 0`), a customer-managed key and access logging. Every setting is one the inspector can edit.
+2. **C12, "Store contact messages without code"** ([challenges.md](challenges.md#c12-store-contact-messages-without-code)): an API Gateway route writes the contact messages to a DynamoDB table through a service integration, with no Lambda function (`uses` with `max: 0`), a customer-managed key and access logging. It is verified against 0.31.0, with seven fixtures, a walkthrough of three steps and three typical mistakes, and two glossary terms, and needed no new editor controls. Done.
 
 ## Iteration 14 — Private access to object storage (approved 2026-12-27)
 
