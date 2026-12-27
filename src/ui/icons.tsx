@@ -127,6 +127,12 @@ const PATHS: Record<string, ReactNode> = {
       <circle cx="12" cy="10" r="2.2" />
     </>
   ),
+  signpost: (
+    <>
+      <path d="M12 3v18M9 21h6" />
+      <path d="M12 5h6l2.5 2.5L18 10h-6zM12 12H6l-2.5 2.5L6 17h6" />
+    </>
+  ),
   copy: (
     <>
       <rect x="8" y="8" width="12" height="12" rx="2" />
@@ -160,6 +166,7 @@ const TYPE_ICONS: Record<string, IconName> = {
   "aws.cognito-user-pool": "user",
   "aws.sqs": "queue",
   "aws.sns": "topic",
+  "aws.route53-record": "signpost",
 };
 
 const CATEGORY_ICONS: Record<string, IconName> = {

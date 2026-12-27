@@ -339,7 +339,21 @@ The product owner chose **variant A, "the region as a setting, shown on the card
 
 **Not built:** copies through other components (S3 replication's `replicateTo`, a read replica's `replicaOf`), which need no new control but no challenge uses yet: S3 replication counts both ways in 0.42.0, so a bucket that only receives replication passes ([solution-validator#131](https://github.com/apostx/solution-validator/issues/131)). Regions of components in zones (a VPC's region) and region lanes on the canvas (variant B) are not built either.
 
-## 29. Open questions
+## 29. Failover records — Decided (2026-12-27)
+
+C16 needs a Route 53 record's targets, a list of items, each with a reference and an on/off health check. The roadmap planned designs only if the health check needed more than a checkbox like the others; it did not, so this was built without designs:
+
+- **An on/off field of a list item is a checkbox** in the item, next to its other fields ("Health check"). Off removes the field, because an item without it means off, as the pack documents.
+- **`references` covers lists of items** that have a field referring to a component, such as `{"targets": ["aws.api-gateway"]}`: the item's select offers only those types. Before an API exists, "Add target" is disabled with "Add an API Gateway from the palette first." SolutionValidator accepts any component as a record's target ([solution-validator#133](https://github.com/apostx/solution-validator/issues/133)), so the challenge names the type, as it does for keys (§22).
+- **The record's card** has a signpost icon. It shows no targets or routing, like an API's card shows no routes. Route 53 is global, so the card has no region.
+
+Implemented in `src/ui/PropertyEditor.tsx`, `src/challenges/challenge.ts` and `src/ui/icons.tsx`.
+
+**C16, "Survive a region outage"** ([challenges.md](challenges.md#c16-survive-a-region-outage)), uses it. The candidate's two web tiers behind load balancers became two regional APIs: a load balancer's region comes from its VPC, which would need a VPC and subnets in each region, while an API's region is the setting of §28.
+
+**Not built:** the domain name (free text outside a list item), and the targets' order or failover role on the card.
+
+## 30. Open questions
 
 These come from the vision or from the work so far. None is decided; ask the product owner before building anything that depends on them.
 
@@ -348,4 +362,4 @@ These come from the vision or from the work so far. None is decided; ask the pro
 | Q5 | Is a sandbox (free design) mode wanted later? | Not a first-release requirement. |
 | Q8 | Should GitHub Pages serve every `main` push or only releases? | Currently every push to `main`. |
 
-Decided: Q1 (§11), Q2 (§12), Q3 (§14), Q4 (§13), Q6 (§15), Q7 (§16), Q9 (§17), Q10 (§18). The network editor's layout, the high availability editing, the encryption key select, the sign-in badge, the receive chevrons, the gateway endpoint controls, the number box, the rows per component and the region setting were chosen without an open question (§20 to §28).
+Decided: Q1 (§11), Q2 (§12), Q3 (§14), Q4 (§13), Q6 (§15), Q7 (§16), Q9 (§17), Q10 (§18). The network editor's layout, the high availability editing, the encryption key select, the sign-in badge, the receive chevrons, the gateway endpoint controls, the number box, the rows per component, the region setting and the failover record's targets were chosen without an open question (§20 to §29).

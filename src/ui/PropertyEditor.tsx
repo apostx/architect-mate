@@ -257,6 +257,7 @@ export function PropertyEditor({
     const itemSchema = schema.items;
     const noun = title.replace(/s$/, "").toLowerCase();
     const canAdd = !hasReference(itemSchema) || components.length > 0;
+    const cannotAdd = emptyHint ?? "Add another component first.";
     return (
       <fieldset className="field">
         <legend className="field-label">{title}</legend>
@@ -275,7 +276,7 @@ export function PropertyEditor({
                 onChange={(next) =>
                   onChange(
                     items.map((current, i) =>
-                      i === index ? { ...current, [field]: next } : current,
+                      i === index ? withField(current, field, next) : current,
                     ),
                   )
                 }
@@ -298,7 +299,7 @@ export function PropertyEditor({
         >
           Add {noun}
         </button>
-        {!canAdd && <p className="field-help">Add another component first.</p>}
+        {!canAdd && <p className="field-help">{cannotAdd}</p>}
       </fieldset>
     );
   }
@@ -389,6 +390,12 @@ function IntegerField({
   );
 }
 
+/** The item with the field set, or without it when the value is undefined. */
+function withField(item: unknown, field: string, value: unknown): Record<string, unknown> {
+  const { [field]: _, ...rest } = (item ?? {}) as Record<string, unknown>;
+  return value === undefined ? rest : { ...rest, [field]: value };
+}
+
 function hasReference(schema: ObjectSchema): boolean {
   return Object.values(schema.properties).some(
     (field) => field.type === "string" && field["x-component-ref"] === true,
@@ -424,6 +431,20 @@ function ItemField({
   onChange(value: unknown): void;
 }) {
   const title = schema.title ?? name;
+  if (schema.type === "boolean") {
+    // An on/off field of a list item, such as a Route 53 target's health check. Off removes it,
+    // so an item without the field means off, as the pack documents.
+    return (
+      <label className="checkbox">
+        <input
+          type="checkbox"
+          checked={value === true}
+          onChange={(event) => onChange(event.target.checked ? true : undefined)}
+        />
+        <span className="field-label">{title}</span>
+      </label>
+    );
+  }
   if (schema.type !== "string") return null;
   const current = typeof value === "string" ? value : "";
   if (schema["x-component-ref"]) {

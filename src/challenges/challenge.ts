@@ -186,13 +186,20 @@ function parseRegions(
   return [...value];
 }
 
-/** Whether a property refers to one component, or is a list of references to components. */
+/**
+ * Whether a property refers to one component, is a list of references to components, or is a
+ * list of items with a field that refers to one (a Route 53 record's targets).
+ */
 function refersToComponents(schema: ComponentType["properties"][string] | undefined): boolean {
   if (schema?.type === "string") return schema["x-component-ref"] === true;
+  if (schema?.type !== "array") return false;
+  const items = schema.items;
+  if (items.type === "string") return items["x-component-ref"] === true;
   return (
-    schema?.type === "array" &&
-    schema.items.type === "string" &&
-    schema.items["x-component-ref"] === true
+    items.type === "object" &&
+    Object.values(items.properties).some(
+      (field) => field.type === "string" && field["x-component-ref"] === true,
+    )
   );
 }
 
