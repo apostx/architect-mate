@@ -1,6 +1,6 @@
 # Challenges
 
-> **Status:** 2026-12-27 · C1 to C14 are implemented, with guided walkthroughs, and checked with SolutionValidator 0.42.0. The others are candidates; iterations 17 to 20 of the [roadmap](roadmap.md) plan results per component and C15 to C17.
+> **Status:** 2026-12-27 · C1 to C15 are implemented, with guided walkthroughs, and checked with SolutionValidator 0.42.0. The others are candidates; iterations 19 and 20 of the [roadmap](roadmap.md) plan C16 and C17.
 
 This document records the direction for challenge content ([design.md §9](design.md#9-challenge-content--decided-2026-11-12)), candidate challenges, and what SolutionValidator cannot check yet.
 
@@ -552,13 +552,51 @@ Every requirement and every connection is decidable.
 - **Three typical mistakes:** the service in one subnet, containers with public addresses in the public subnets, the service without a security group.
 - **Glossary:** container and Fargate.
 
-### C15. Keep a copy of the orders in another region (candidate)
+### C15. Keep a copy of the orders in another region
 
-*The shop must be able to serve orders even if a whole AWS region fails: the orders table and the invoices bucket need copies in a second region.*
+**Implemented in Iteration 18** ([`src/challenges/keep-a-copy-of-the-orders-in-another-region.json`](../src/challenges/keep-a-copy-of-the-orders-in-another-region.json)), verified against SolutionValidator 0.42.0 on 2026-12-27. It is the fifteenth challenge in the list, and intermediate. It brought the region setting ([design.md §28](design.md#28-regions--decided-2026-12-27)).
 
-- `redundant` with `level: "region"` for the `order-store` role (DynamoDB replica regions) and the `invoice-store` role (S3 replication to a bucket in another region).
+*The online shop keeps its orders in a DynamoDB table, written by a Lambda function behind a public HTTPS API, all in eu-west-1. The orders must survive the loss of the whole region, with a copy in a second region, and a mistake from the last week must still be undoable.*
 
-To be verified. It needs the region of a component and a list of regions in the inspector.
+**Setup:**
+- **Palette:**
+  - API Gateway (routes);
+  - Lambda function (permissions);
+  - DynamoDB table (region, replica regions, point-in-time recovery), with the regions eu-west-1, eu-central-1 and us-east-1.
+- **Provided:** Customers (`core.internet`, locked).
+- **Role:** `order-store`.
+- **Analysis:** logical level, `pack-defaults`.
+- **Difficulty:** intermediate.
+
+| Requirement | SolutionValidator check |
+|---|---|
+| `place-orders` | `reachable` from Customers to the order store, `via` a Lambda function, `action: write` |
+| `orders-copy` | `redundant` for the order store, `level: "region"` |
+| `orders-restore` | `recoverable` for the order store, `pointInTime`, `retentionDays: 7` |
+
+The candidate's invoices bucket is left out: S3 replication counts both ways in 0.42.0, so a bucket that only receives replication passes, and the typical mistake of setting replication on the copy would pass ([solution-validator#131](https://github.com/apostx/solution-validator/issues/131), reported). The table's global-table replicas really do go both ways.
+
+**Verification** ([fixtures](../test/fixtures/challenges/keep-a-copy-of-the-orders-in-another-region/)):
+- **Pass:**
+  - the reference: the table in eu-west-1 with a replica in eu-central-1, and point-in-time recovery;
+  - replicas in two other regions;
+  - the table in eu-central-1 with its replica in eu-west-1.
+- **Fail:**
+  - the replica in the table's own region (`orders-copy`);
+  - a second table in another region instead of a replica (`orders-copy`);
+  - no replica (`orders-copy`);
+  - no point-in-time recovery, with the replica as the only backup (`orders-restore`);
+  - no write permission, and no connection from the function to the table (`place-orders`).
+- **Incomplete:** no order store yet.
+
+Every requirement and every connection is decidable: a table the player adds gets the first region. A table without a region would make `orders-copy` `undecidable` (`REGION_UNKNOWN`).
+
+The evidence of a table in one region repeats itself ("… are in one region." and "… are in one region (eu-west-1).", [solution-validator#132](https://github.com/apostx/solution-validator/issues/132), reported); the verdict is right.
+
+**Walkthrough:**
+- **Three steps:** let customers place orders; keep a replica in another region; turn on point-in-time recovery.
+- **Three typical mistakes:** the replica in the table's own region, a second table instead of a replica, the replica as the only backup.
+- **Glossary:** region and global table.
 
 ### C16. Survive a region outage (candidate)
 
