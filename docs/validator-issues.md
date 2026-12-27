@@ -2,7 +2,7 @@
 
 Issues that ArchitectMate reported to [SolutionValidator](https://github.com/apostx/solution-validator/issues), following [CLAUDE.md](../CLAUDE.md#reporting-to-solutionvalidator). Update the status when an issue is resolved or the library version that fixes it is adopted.
 
-Installed version: **0.30.0** (2026-12-26).
+Installed version: **0.31.0** (2026-12-27).
 
 | Issue | Summary | Blocks | Workaround | Status |
 |---|---|---|---|---|
@@ -35,6 +35,7 @@ Installed version: **0.30.0** (2026-12-26).
 | [#99](https://github.com/apostx/solution-validator/issues/99) | One queue with several receivers delivers each message to one of them, but `reachable` treats every receiver as reached, so a fan-out cannot be checked when SQS is in the palette (enhancement) | Part of C11 | SQS stays out of C11's palette; C11 ships (Iteration 12) | Open (reported 2026-12-27) |
 | [#100](https://github.com/apostx/solution-validator/issues/100) | A secret's rotation is informational only; `configured` cannot require it (enhancement) | C18 (the database password in a secret) | None; C18 waits | Open (reported 2026-12-27) |
 | [#101](https://github.com/apostx/solution-validator/issues/101) | A DAX cluster has no port, and from private subnets it cannot reach its DynamoDB table (bug) | C17 | None; C17 waits | Open (reported 2026-12-27) |
+| [#104](https://github.com/apostx/solution-validator/issues/104) | An API Gateway service integration writes a table encrypted with a customer-managed key without a grant on the key, where a Lambda function needs one (bug) | Nothing: C12's results do not depend on it | None needed | Open (reported 2026-12-27) |
 
 ## Drafts not filed
 
