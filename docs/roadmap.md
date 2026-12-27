@@ -1,6 +1,6 @@
 # Roadmap
 
-> **Status:** 2026-12-27 · **Current iteration: 18 (Regions and copies in another region), in review**, the eighth of ten approved together
+> **Status:** 2026-12-27 · **Current iteration: 19 (Survive a region outage), in review**, the ninth of ten approved together
 
 Only the current iteration is a commitment. Later iterations are proposals: their scope is confirmed with the product owner before each one starts. Decisions and open questions are in [design.md](design.md).
 
@@ -24,8 +24,8 @@ Only the current iteration is a commitment. Later iterations are proposals: thei
 | 15 | A database that survives a zone failure | 0.15.0 | Done (released 2026-12-27) |
 | 16 | Containers in two zones | 0.16.0 | Done (released 2026-12-27) |
 | 17 | Results per component | 0.17.0 | Done (released 2026-12-27) |
-| 18 | Regions and copies in another region | 0.18.0 | In review (2026-12-27) |
-| 19 | Survive a region outage | 0.19.0 | Approved 2026-12-27 |
+| 18 | Regions and copies in another region | 0.18.0 | Done (released 2026-12-27) |
+| 19 | Survive a region outage | 0.19.0 | In review (2026-12-27) |
 | 20 | Cache the product catalog | 0.20.0 | Approved 2026-12-27 |
 
 On 2026-12-24 the product owner approved iterations 2 to 5 together ("all of them can go"). The order is the developer AI's: the smallest and most independent first; the diagram style before the walkthrough and the networks, because both draw diagrams and network zones can reuse DomainMap's regions. Each iteration that changes the UI starts with designs for the product owner to choose from (design.md §8).
@@ -212,14 +212,29 @@ The planned challenge, "Undo mistakes on the orders data", was replaced when the
 1. **Designs first** for showing which components meet a requirement that checks each matching component (`items` since SolutionValidator 0.27.0), for example which of three stores is not encrypted. Two designs are on page 12 of the design canvas; the product owner chose A, the components as rows under the requirement, on 2026-12-27 ([design.md §27](design.md#27-results-per-component--decided-2026-12-27)). Done.
 2. **Use it in the challenges where it helps; no new challenge is planned.** The rows appear in every challenge whenever two or more components match, with no change to the challenge files. C14 has a new fixture for it, a second web application in one zone. `any-of` groups are left until a challenge uses them. Done.
 
-## Iteration 18 — Regions and copies in another region (in review)
+## Iteration 18 — Regions and copies in another region (done, 0.18.0)
 
 1. **Designs first** for regions: a component's region, a list of regions (DynamoDB replicas) and how the canvas shows components in different regions. Two designs are on page 13 of the design canvas; the product owner chose A, the region as a setting shown on the card, on 2026-12-27 ([design.md §28](design.md#28-regions--decided-2026-12-27)). Done.
 2. **C15, "Keep a copy of the orders in another region"** ([challenges.md](challenges.md#c15-keep-a-copy-of-the-orders-in-another-region)): `redundant` with `level: "region"` for the orders table, and `recoverable`, because a replica is not a backup. The bucket is left out: S3 replication counts both ways in 0.42.0, so a bucket that only receives replication passes ([solution-validator#131](https://github.com/apostx/solution-validator/issues/131), reported). It is verified against 0.42.0, with ten fixtures, a walkthrough of three steps and three typical mistakes, and two glossary terms. Done.
 
-## Iteration 19 — Survive a region outage (approved 2026-12-27)
+## Iteration 19 — Survive a region outage (in review)
 
-1. **C16, "Survive a region outage"** ([challenges.md](challenges.md#c16-survive-a-region-outage-candidate)): a Route 53 failover record with health checks in front of two web tiers in two regions (`failover` with `level: "region"`). The health check is a switch inside a list item, which the inspector cannot edit yet; if that needs more than a checkbox like the others, it gets designs first. To be verified against the installed version.
+1. **C16, "Survive a region outage"** ([challenges.md](challenges.md#c16-survive-a-region-outage)): a Route 53 record with health checks and failover routing in front of two regional APIs, each with a Lambda function, and the orders table with a replica in the second region:
+   - `failover` with `level: "region"` for the record;
+   - `redundant` with `together: true` for the functions;
+   - `redundant` with `level: "region"` for the table;
+   - `reachable` through the record.
+
+   The health check is a checkbox in the target's list item, like the others, so it needed no designs. The record's targets are limited to APIs with `references` ([design.md §29](design.md#29-failover-records--decided-2026-12-27)).
+
+   The candidate's web tiers behind load balancers became regional APIs. A load balancer's region would need a VPC in each region.
+
+   Verified against 0.42.0, with eleven fixtures, a walkthrough of four steps and three typical mistakes, and three glossary terms. Reported:
+   - which function each API calls is not checked ([solution-validator#134](https://github.com/apostx/solution-validator/issues/134)), so the requirement says only that the functions run in two regions;
+   - a record accepts any target ([solution-validator#133](https://github.com/apostx/solution-validator/issues/133));
+   - the wording of `together` ([solution-validator#135](https://github.com/apostx/solution-validator/issues/135)).
+
+   Done.
 
 ## Iteration 20 — Cache the product catalog (approved 2026-12-27)
 

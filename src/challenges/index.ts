@@ -16,6 +16,7 @@ import serverlessOrdersApi from "./serverless-orders-api.json";
 import staticWebsite from "./static-website.json";
 import storeContactMessagesWithoutCode from "./store-contact-messages-without-code.json";
 import streamEventsToADataLake from "./stream-events-to-a-data-lake.json";
+import surviveARegionOutage from "./survive-a-region-outage.json";
 import threeTierWebApp from "./three-tier-web-app.json";
 
 /** The challenge files that ship with the game, in play order. */
@@ -35,6 +36,7 @@ export const CHALLENGE_FILES: readonly unknown[] = [
   aDatabaseThatSurvivesAZoneFailure,
   containersInTwoZones,
   keepACopyOfTheOrdersInAnotherRegion,
+  surviveARegionOutage,
 ];
 
 /**

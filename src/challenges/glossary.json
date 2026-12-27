@@ -232,6 +232,21 @@
       "id": "global-table",
       "term": "Global table",
       "definition": "A DynamoDB table with replicas in other regions. DynamoDB copies every write to each replica, usually within a second, and every replica takes reads and writes."
+    },
+    {
+      "id": "dns-record",
+      "term": "DNS record",
+      "definition": "A name, such as shop.example.com, and what it resolves to. A Route 53 record can resolve to load balancers, CloudFront distributions or APIs, and choose between them."
+    },
+    {
+      "id": "health-check",
+      "term": "Health check",
+      "definition": "A regular request that Route 53 sends to a target to see whether it answers. While a target's health check fails, Route 53 stops answering with it."
+    },
+    {
+      "id": "failover-routing",
+      "term": "Failover routing",
+      "definition": "A Route 53 routing policy: the record answers with the first target while it is healthy and with the next one when its health check fails. The standby gets no traffic until then (active-passive)."
     }
   ]
 }
