@@ -1,6 +1,6 @@
 # Challenges
 
-> **Status:** 2026-12-27 · C1 to C13 are implemented, with guided walkthroughs, and checked with SolutionValidator 0.42.0. The others are candidates; iterations 16 to 20 of the [roadmap](roadmap.md) plan C14 to C17.
+> **Status:** 2026-12-27 · C1 to C14 are implemented, with guided walkthroughs, and checked with SolutionValidator 0.42.0. The others are candidates; iterations 17 to 20 of the [roadmap](roadmap.md) plan results per component and C15 to C17.
 
 This document records the direction for challenge content ([design.md §9](design.md#9-challenge-content--decided-2026-11-12)), candidate challenges, and what SolutionValidator cannot check yet.
 
@@ -505,14 +505,51 @@ Every requirement and every connection is decidable.
 - **Three typical mistakes:** Multi-AZ in one subnet, both subnets in the same availability zone, backups for one day.
 - **Glossary:** encryption at rest and backup retention.
 
-### C14. Containers in two zones (candidate)
+### C14. Containers in two zones
 
-*The shop moves its web application into containers. An ECS service on Fargate runs them behind a load balancer, in private subnets of two availability zones, and keeps working when one zone fails.*
+**Implemented in Iteration 16** ([`src/challenges/containers-in-two-zones.json`](../src/challenges/containers-in-two-zones.json)), verified against SolutionValidator 0.42.0 on 2026-12-27. It is the fourteenth challenge in the list, and intermediate. It needed no new editor controls: the ECS service is placed and stretched over subnets like C4's Auto Scaling group, and shares its icon.
 
-- `reachable` from Visitors to the `app-tier` role, `via` a load balancer; `not-reachable` from Visitors to the service directly.
-- `redundant` for the `app-tier` role.
+*The online shop's web application runs on servers that the team patches by hand. The team has packaged it into containers and wants AWS to run them, with no servers to manage: an ECS service on Fargate. Customers use the shop over HTTPS through an application load balancer. The load balancer and the containers must keep working when one availability zone fails, and nobody on the internet may reach the containers without the load balancer.*
 
-To be verified; the service should be placed like C4's Auto Scaling group.
+**Setup:**
+- **Palette:**
+  - VPC and subnet (availability zones eu-west-1a, eu-west-1b and eu-west-1c), internet gateway;
+  - the route table (the Routes section) and security groups (the Security groups section);
+  - Application Load Balancer (scheme, targets);
+  - ECS service (endpoint).
+- **Provided:** Visitors (`core.internet`, locked).
+- **Role:** `web-app`.
+- **Analysis:** logical level, `pack-defaults`.
+- **Difficulty:** intermediate.
+
+| Requirement | SolutionValidator check |
+|---|---|
+| `https-lb` | `reachable` from Visitors to an `aws.alb`, port `https` |
+| `use-app` | `reachable` from Visitors to the `web-app` role, `via` an `aws.alb` |
+| `private-app` | `not-reachable` from Visitors to the `web-app` role |
+| `ha-lb` | `redundant`, every `aws.alb` |
+| `ha-app` | `redundant` for the `web-app` role |
+
+The number of tasks (`desiredCount`) is left out of the palette: SolutionValidator does not count a group's size towards redundancy, so a service with one task in two zones passes `redundant` ([solution-validator#130](https://github.com/apostx/solution-validator/issues/130), reported). The launch type is left out too, because no requirement checks it; the service runs on Fargate, the pack default.
+
+**Verification** ([fixtures](../test/fixtures/challenges/containers-in-two-zones/)):
+- **Pass:** the reference; public addresses for the tasks in the private subnets, which have no route to the internet.
+- **Fail:**
+  - the service in one subnet, and both private subnets in one availability zone (`ha-app`);
+  - the load balancer in one subnet (`ha-lb`);
+  - tasks with public addresses in the public subnets, with a security group that also lets HTTPS in from the internet (`private-app`, `ACCESSIBLE`);
+  - no security group for the service, so that the VPC's default one shuts the load balancer out (`use-app`);
+  - a security group that lets in HTTPS while the load balancer forwards HTTP (`use-app`);
+  - no target, and no connection from the load balancer to the service (`use-app`);
+  - no route to the internet gateway (`https-lb`, `use-app`).
+- **Incomplete:** no web application yet.
+
+Every requirement and every connection is decidable.
+
+**Walkthrough:**
+- **Three steps:** run the containers in private subnets of two zones; let visitors in through a load balancer in both zones; forward to the containers and let in only the load balancer.
+- **Three typical mistakes:** the service in one subnet, containers with public addresses in the public subnets, the service without a security group.
+- **Glossary:** container and Fargate.
 
 ### C15. Keep a copy of the orders in another region (candidate)
 

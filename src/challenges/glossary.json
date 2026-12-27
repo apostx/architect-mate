@@ -212,6 +212,16 @@
       "id": "backup-retention",
       "term": "Backup retention",
       "definition": "How long automated backups are kept. Within that window, a database can be restored to any point in time; older mistakes cannot be undone."
+    },
+    {
+      "id": "container",
+      "term": "Container",
+      "definition": "An application packaged with everything it needs to run, so that it runs the same everywhere. An ECS service keeps a number of copies of it running, called tasks."
+    },
+    {
+      "id": "fargate",
+      "term": "Fargate",
+      "definition": "A way to run ECS tasks without servers: AWS provides and patches the machines they run on, and the team manages only the containers."
     }
   ]
 }
