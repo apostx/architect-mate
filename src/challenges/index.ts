@@ -9,6 +9,7 @@ import privateServersDownloadUpdates from "./private-servers-download-updates.js
 import protectTheOrdersData from "./protect-the-orders-data.json";
 import serverlessOrdersApi from "./serverless-orders-api.json";
 import staticWebsite from "./static-website.json";
+import streamEventsToADataLake from "./stream-events-to-a-data-lake.json";
 import threeTierWebApp from "./three-tier-web-app.json";
 
 /** The challenge files that ship with the game, in play order. */
@@ -21,6 +22,7 @@ export const CHALLENGE_FILES: readonly unknown[] = [
   protectTheOrdersData,
   onlySignedInCustomersSeeTheirOrders,
   absorbOrderSpikesWithAQueue,
+  streamEventsToADataLake,
 ];
 
 /**

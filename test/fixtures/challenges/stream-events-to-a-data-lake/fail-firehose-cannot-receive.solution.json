@@ -1,0 +1,168 @@
+{
+  "schemaVersion": 1,
+  "packs": ["core", "aws"],
+  "components": [
+    {
+      "id": "visitors",
+      "type": "core.internet",
+      "label": "Visitors",
+      "meta": {
+        "position": {
+          "x": 0,
+          "y": 160
+        }
+      }
+    },
+    {
+      "id": "events-api",
+      "type": "aws.api-gateway",
+      "label": "Events API",
+      "properties": {
+        "routes": [
+          {
+            "path": "/events",
+            "target": "collect-events"
+          }
+        ]
+      },
+      "meta": {
+        "position": {
+          "x": 320,
+          "y": 160
+        }
+      }
+    },
+    {
+      "id": "collect-events",
+      "type": "aws.lambda",
+      "label": "Collect events",
+      "properties": {
+        "permissions": [
+          {
+            "resource": "click-stream",
+            "access": "send"
+          },
+          {
+            "resource": "shop-key",
+            "access": "encrypt-decrypt"
+          }
+        ]
+      },
+      "meta": {
+        "position": {
+          "x": 640,
+          "y": 160
+        }
+      }
+    },
+    {
+      "id": "click-stream",
+      "type": "aws.kinesis",
+      "label": "Click stream",
+      "roles": ["event-stream"],
+      "properties": {
+        "encrypted": true,
+        "kmsKey": "shop-key"
+      },
+      "meta": {
+        "position": {
+          "x": 960,
+          "y": 160
+        }
+      }
+    },
+    {
+      "id": "shop-key",
+      "type": "aws.kms-key",
+      "label": "Shop key",
+      "meta": {
+        "position": {
+          "x": 1280,
+          "y": 160
+        }
+      }
+    },
+    {
+      "id": "deliver-events",
+      "type": "aws.firehose",
+      "label": "Deliver events",
+      "properties": {
+        "destinations": [
+          {
+            "target": "data-lake"
+          }
+        ],
+        "permissions": [
+          {
+            "resource": "shop-key",
+            "access": "decrypt"
+          }
+        ]
+      },
+      "meta": {
+        "position": {
+          "x": 640,
+          "y": 440
+        }
+      }
+    },
+    {
+      "id": "data-lake",
+      "type": "aws.s3",
+      "label": "Data lake",
+      "roles": ["data-lake"],
+      "meta": {
+        "position": {
+          "x": 960,
+          "y": 440
+        }
+      }
+    }
+  ],
+  "intents": [
+    {
+      "id": "visitors-to-events-api",
+      "from": "visitors",
+      "to": "events-api",
+      "action": "invoke",
+      "port": "https"
+    },
+    {
+      "id": "events-api-to-collect-events",
+      "from": "events-api",
+      "to": "collect-events",
+      "action": "invoke"
+    },
+    {
+      "id": "collect-events-to-click-stream",
+      "from": "collect-events",
+      "to": "click-stream",
+      "action": "send"
+    },
+    {
+      "id": "deliver-events-to-click-stream",
+      "from": "deliver-events",
+      "to": "click-stream",
+      "action": "receive"
+    },
+    {
+      "id": "deliver-events-to-data-lake",
+      "from": "deliver-events",
+      "to": "data-lake",
+      "action": "write"
+    }
+  ],
+  "meta": {
+    "note": "Deliver events may decrypt with the key, but has no permission to receive from the stream.",
+    "expected": {
+      "status": "evaluated",
+      "verdict": "fail",
+      "requirements": {
+        "collect-events": "pass",
+        "own-key": "pass",
+        "deliver-events": "fail",
+        "private-lake": "pass"
+      }
+    }
+  }
+}
