@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.12.0](https://github.com/apostx/architect-mate/compare/v0.11.0...v0.12.0) (2026-12-27)
+
+
+### Features
+
+* add the Fan out every order challenge (C11) ([4c58081](https://github.com/apostx/architect-mate/commit/4c580817a097d8351803f3720b36b69037e3246c))
+
 ## [0.11.0](https://github.com/apostx/architect-mate/compare/v0.10.0...v0.11.0) (2026-12-27)
 
 
