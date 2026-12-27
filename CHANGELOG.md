@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.18.0](https://github.com/apostx/architect-mate/compare/v0.17.0...v0.18.0) (2026-12-27)
+
+
+### Features
+
+* add the challenge Keep a copy of the orders in another region (C15) ([c1c10cf](https://github.com/apostx/architect-mate/commit/c1c10cf9ec7828f7ac98c0d5c70507075adde5a5))
+* set a component's region and its replica regions ([8db8102](https://github.com/apostx/architect-mate/commit/8db81025600e24ad82699079c36284dfbdb14767))
+
 ## [0.17.0](https://github.com/apostx/architect-mate/compare/v0.16.0...v0.17.0) (2026-12-27)
 
 
