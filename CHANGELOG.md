@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.15.0](https://github.com/apostx/architect-mate/compare/v0.14.0...v0.15.0) (2026-12-27)
+
+
+### Features
+
+* add the challenge A database that survives a zone failure (C13) ([914fab3](https://github.com/apostx/architect-mate/commit/914fab311063afc3602c7866dd459eb4a689c920))
+* edit whole-number settings in a number box ([f79060d](https://github.com/apostx/architect-mate/commit/f79060dedf0429bd181bb06fa607e629cb741a05))
+
 ## [0.14.0](https://github.com/apostx/architect-mate/compare/v0.13.0...v0.14.0) (2026-12-27)
 
 
