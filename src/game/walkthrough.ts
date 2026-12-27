@@ -8,6 +8,7 @@ import {
   type MessageContext,
   withArticle,
 } from "./messages";
+import { unitOf, withoutUnit } from "./settings";
 
 /** What a walkthrough step adds to the previous one, as text, and which ids are new. */
 export interface StepChanges {
@@ -111,8 +112,13 @@ export function stepChanges(
     for (const [name, value] of Object.entries(component.properties ?? {})) {
       if (JSON.stringify(old?.properties?.[name]) === JSON.stringify(value)) continue;
       const schema = type?.properties[name];
+      const title = schema?.title ?? name;
+      // A number with a unit in its title reads "Backup retention: 7 days".
+      const unit = typeof value === "number" ? unitOf(title) : undefined;
       changes.push(
-        `On ${label}, ${schema?.title ?? name}: ${describeValue(context, schema, value)}`,
+        unit === undefined
+          ? `On ${label}, ${title}: ${describeValue(context, schema, value)}`
+          : `On ${label}, ${withoutUnit(title)}: ${value} ${unit}`,
       );
     }
   }

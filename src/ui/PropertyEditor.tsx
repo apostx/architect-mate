@@ -1,8 +1,11 @@
+import { type ReactNode, useId, useState } from "react";
 import type { PropertySchema } from "solution-validator";
+import { rangeHint, readInteger, unitOf } from "../game/settings";
 
 type ItemSchema = Extract<PropertySchema, { type: "array" }>["items"];
 type ObjectSchema = Extract<ItemSchema, { type: "object" }>;
 type FieldSchema = ObjectSchema["properties"][string];
+type IntegerSchema = Extract<PropertySchema, { type: "integer" }>;
 
 export interface ComponentOption {
   id: string;
@@ -31,8 +34,9 @@ function defaultOf(schema: PropertySchema): unknown {
 
 /**
  * An editor generated from a property's schema in the pack. Only the kinds of properties the
- * challenges expose are supported: enumerations, booleans, references to one component, lists of
- * references (a checklist, design.md §25) and lists of objects.
+ * challenges expose are supported: enumerations, booleans, whole numbers (design.md §26),
+ * references to one component, lists of references (a checklist, design.md §25) and lists of
+ * objects.
  */
 export function PropertyEditor({
   name,
@@ -106,6 +110,19 @@ export function PropertyEditor({
         </label>
         {help}
       </div>
+    );
+  }
+
+  if (schema.type === "integer") {
+    return (
+      <IntegerField
+        title={title}
+        schema={schema}
+        value={value}
+        help={help}
+        note={noteText}
+        onChange={onChange}
+      />
     );
   }
 
@@ -208,6 +225,89 @@ export function PropertyEditor({
   }
 
   return <p className="field-help">{title}: this kind of setting cannot be edited yet.</p>;
+}
+
+/**
+ * A number box with the unit from the title and the range and the default under it
+ * (design.md §26). Only a whole number within the range is stored; while the box holds anything
+ * else it is marked invalid, and leaving it shows the stored value again. An empty box, or "Use
+ * the default", removes the value, so the pack default applies.
+ */
+function IntegerField({
+  title,
+  schema,
+  value,
+  help,
+  note,
+  onChange,
+}: {
+  title: string;
+  schema: IntegerSchema;
+  value: unknown;
+  help: ReactNode;
+  note: ReactNode;
+  onChange(value: unknown): void;
+}) {
+  const id = useId();
+  const [draft, setDraft] = useState<{ text: string; ok: boolean } | null>(null);
+  const stored = typeof value === "number" ? String(value) : "";
+  const unit = unitOf(title);
+  const hint = rangeHint(schema);
+  const invalid = draft !== null && !draft.ok;
+  return (
+    <div className="field">
+      <label className="field-label" htmlFor={id}>
+        {title}
+      </label>
+      <div className="number-row">
+        <input
+          id={id}
+          type="number"
+          className="number-input"
+          inputMode="numeric"
+          step={1}
+          min={schema.minimum}
+          max={schema.maximum}
+          placeholder={schema.default === undefined ? undefined : String(schema.default)}
+          value={draft?.text ?? stored}
+          aria-invalid={invalid || undefined}
+          aria-describedby={hint ? `${id}-hint` : undefined}
+          onChange={(event) => {
+            const input = event.target;
+            // A number box reports "" for text that is not a number yet, such as "1e".
+            if (input.validity.badInput) {
+              setDraft({ text: "", ok: false });
+              return;
+            }
+            const read = readInteger(input.value, schema);
+            setDraft({ text: input.value, ok: read.ok });
+            if (read.ok) onChange(read.value);
+          }}
+          onBlur={() => setDraft(null)}
+        />
+        {unit && <span className="number-unit">{unit}</span>}
+        {value !== undefined && (
+          <button
+            type="button"
+            className="link-button number-default"
+            onClick={() => {
+              setDraft(null);
+              onChange(undefined);
+            }}
+          >
+            Use the default
+          </button>
+        )}
+      </div>
+      {hint && (
+        <p className={invalid ? "field-help invalid" : "field-help"} id={`${id}-hint`}>
+          {hint}
+        </p>
+      )}
+      {help}
+      {note}
+    </div>
+  );
 }
 
 function hasReference(schema: ObjectSchema): boolean {

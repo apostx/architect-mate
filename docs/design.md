@@ -292,7 +292,22 @@ The product owner chose **variant A, "each setting where the model keeps it"**, 
 
 **Not built:** setting routes from the endpoint (variant B), interface endpoints, endpoint policies, and the prefix lists AWS uses for these routes: a route names the bucket, as the pack models it.
 
-## 26. Open questions
+## 26. Number settings — Decided (2026-12-27)
+
+The product owner chose **variant A, "a number box with the unit"**, on 2026-12-27 from two designs on page 11 of the design canvas (§8), for the backup retention of C13's database. The other, B, was a slider over the allowed range with a mark at the default; it made exact values hard to hit and only suits small ranges. The owner also decided how an on/off setting without a pack default starts.
+
+**Implemented** in `src/ui/PropertyEditor.tsx`, `ChallengeScreen.tsx` and `src/styles.css`, and in `src/game/settings.ts`, `walkthrough.ts` and `messages.ts`:
+
+- **A whole-number setting** (a property of type `integer`) is a number box. Its unit comes from the pack's title ("days" from "Backup retention (days)") and stands after the box; the range and the default from the schema stand under it ("From 0 to 35. The default is 1."), then the pack's help.
+- **Only valid values are stored:** a whole number within the schema's `minimum` and `maximum`. While the box holds anything else, it and the range are marked invalid, and leaving the box shows the stored value again. An empty box, or "Use the default" (shown while a value is set), removes the property, so the pack default applies; the box then shows the default as its placeholder.
+- **On/off settings without a pack default start off.** When the player adds a component, every boolean property that the challenge lists for its type and that has no default in the pack is set to off, as a new subnet gets an availability zone (§21), so that a design is never undecidable only because the player has not touched a checkbox, and an unchecked box means what it shows. Only RDS's TLS only is such a setting so far. The walkthrough's solutions set it explicitly.
+- **Wording:** the walkthrough says "Backup retention: 7 days", and evidence names a setting without its unit ("does not set backup retention") and says "1 day" for one.
+
+**C13, "A database that survives a zone failure"** ([challenges.md](challenges.md#c13-a-database-that-survives-a-zone-failure)), uses it.
+
+**Not built:** decimal numbers (`number`), free text outside a list item, and lists of strings; the editor still says "this kind of setting cannot be edited yet" for them.
+
+## 27. Open questions
 
 These come from the vision or from the work so far. None is decided; ask the product owner before building anything that depends on them.
 
@@ -301,4 +316,4 @@ These come from the vision or from the work so far. None is decided; ask the pro
 | Q5 | Is a sandbox (free design) mode wanted later? | Not a first-release requirement. |
 | Q8 | Should GitHub Pages serve every `main` push or only releases? | Currently every push to `main`. |
 
-Decided: Q1 (§11), Q2 (§12), Q3 (§14), Q4 (§13), Q6 (§15), Q7 (§16), Q9 (§17), Q10 (§18). The network editor's layout, the high availability editing, the encryption key select, the sign-in badge, the receive chevrons and the gateway endpoint controls were chosen without an open question (§20 to §25).
+Decided: Q1 (§11), Q2 (§12), Q3 (§14), Q4 (§13), Q6 (§15), Q7 (§16), Q9 (§17), Q10 (§18). The network editor's layout, the high availability editing, the encryption key select, the sign-in badge, the receive chevrons, the gateway endpoint controls and the number box were chosen without an open question (§20 to §26).
