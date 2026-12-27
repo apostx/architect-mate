@@ -1,6 +1,6 @@
 # Challenges
 
-> **Status:** 2026-12-27 · C1 to C5 and C7 to C11 are implemented, with guided walkthroughs, and checked with SolutionValidator 0.31.0. The others are candidates; iterations 13 to 20 of the [roadmap](roadmap.md) plan C12 to C17 and C6.
+> **Status:** 2026-12-27 · C1 to C5 and C7 to C12 are implemented, with guided walkthroughs, and checked with SolutionValidator 0.31.0. The others are candidates; iterations 14 to 20 of the [roadmap](roadmap.md) plan C13 to C17 and C6.
 
 This document records the direction for challenge content ([design.md §9](design.md#9-challenge-content--decided-2026-11-12)), candidate challenges, and what SolutionValidator cannot check yet.
 
@@ -387,18 +387,50 @@ Every requirement and every connection is decidable.
 - **Three typical mistakes:** the accepting function calls both functions, the topic has only one subscription, the accepting function also writes the table.
 - **Glossary:** publish-subscribe, subscription and fan-out.
 
-### C12. Store contact messages without code (candidate)
+### C12. Store contact messages without code
 
-*The online shop adds a contact form, and has no one to look after code. The page sends the messages to an HTTPS API, and the API writes them to a DynamoDB table itself, through a service integration, encrypted with the shop's own key. Every request to the API must be logged.*
+**Implemented in Iteration 13** ([`src/challenges/store-contact-messages-without-code.json`](../src/challenges/store-contact-messages-without-code.json)), verified against SolutionValidator 0.31.0 on 2026-12-27. It is the eleventh challenge in the list, and introductory. It needed no new editor controls.
 
-- `reachable` from Visitors to the `message-store` role, `via` an API Gateway API, action `write`.
-- `uses` with `max: 0` for Lambda functions.
-- `encrypted` for the `message-store` role, with a customer-managed key.
-- `configured` for every API Gateway API, `access-logging`.
+*The online shop adds a contact form, and has no one to look after code: the design should have nothing to deploy, patch or scale. The page sends the messages to an HTTPS API, and the API writes them to a DynamoDB table, encrypted with the shop's own key. Every request to the API must be logged.*
 
-**Checked against 0.30.0 on 2026-12-27:** decidable. The reference passes. A function between the API and the table fails `uses`, a connection without a route fails `reachable`, a key AWS manages fails `encrypted`, and an API without access logging fails `configured`. The API's route needs no grant on the table's key, where a function does; reported as [solution-validator#104](https://github.com/apostx/solution-validator/issues/104), which does not change any result of the challenge.
+**Setup:**
+- **Palette:**
+  - API Gateway (routes, access logging);
+  - Lambda function (permissions), so that a design with code can be built, and fails;
+  - DynamoDB table (KMS key; the key select offers only KMS keys);
+  - KMS key (no properties).
+- **Provided:** Visitors (`core.internet`, locked).
+- **Role:** `message-store`.
+- **Analysis:** logical level, `pack-defaults`.
+- **Difficulty:** introductory.
 
-It replaces "Undo mistakes on the orders data", planned for iteration 13 on 2026-12-27: point-in-time recovery, deletion protection and versioning are already C7's requirements.
+| Requirement | SolutionValidator check |
+|---|---|
+| `save-messages` | `reachable` from Visitors to the `message-store` role, `via` an API Gateway API, action `write` |
+| `no-functions` | `uses` with `max: 0` for Lambda functions |
+| `own-key` | `encrypted` for the `message-store` role, with a customer-managed key |
+| `log-requests` | `configured`, every `aws.api-gateway`, `access-logging` |
+
+The API's route to the table is a service integration, and it also stands for the API's permission to write there. It needs no grant on the table's key, where a function does ([solution-validator#104](https://github.com/apostx/solution-validator/issues/104), reported); no result of the challenge depends on it.
+
+**Verification** ([fixtures](../test/fixtures/challenges/store-contact-messages-without-code/)):
+- **Pass:** the reference.
+- **Fail:**
+  - a Lambda function between the API and the table (`no-functions`);
+  - a connection from the API to the table without a route (`save-messages`, `PATH_MISSING`);
+  - a key AWS manages (`own-key`, `CUSTOMER_KEY_MISSING`);
+  - no access logging (`log-requests`);
+  - the page writing to the table without the API (`save-messages`, and `log-requests` with `SELECTOR_EMPTY`).
+- **Incomplete:** no message store yet.
+
+Every requirement and every connection is decidable.
+
+**Walkthrough:**
+- **Three steps:** write the messages straight to the table; encrypt them with the shop's key; log every request.
+- **Three typical mistakes:** a function between the API and the table, a connection without a route, a key AWS manages.
+- **Glossary:** service integration and operational overhead.
+
+It replaced "Undo mistakes on the orders data", planned for iteration 13 on 2026-12-27: point-in-time recovery, deletion protection and versioning are already C7's requirements.
 
 ### C13. A database that survives a zone failure (candidate)
 
