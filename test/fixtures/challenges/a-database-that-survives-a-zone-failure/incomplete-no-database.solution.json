@@ -1,0 +1,95 @@
+{
+  "schemaVersion": 1,
+  "packs": ["core", "aws"],
+  "components": [
+    {
+      "id": "internet",
+      "type": "core.internet",
+      "label": "Internet",
+      "meta": {
+        "position": {
+          "x": 1200,
+          "y": 330
+        }
+      }
+    },
+    {
+      "id": "orders-vpc",
+      "type": "aws.vpc",
+      "label": "Orders VPC",
+      "meta": {
+        "position": {
+          "x": 0,
+          "y": 40
+        },
+        "size": {
+          "width": 1060,
+          "height": 640
+        }
+      }
+    },
+    {
+      "id": "private-subnet-a",
+      "type": "aws.subnet",
+      "label": "Private subnet A",
+      "placement": ["orders-vpc"],
+      "properties": {
+        "availabilityZone": "eu-west-1a"
+      },
+      "meta": {
+        "position": {
+          "x": 40,
+          "y": 100
+        },
+        "size": {
+          "width": 480,
+          "height": 540
+        }
+      }
+    },
+    {
+      "id": "private-subnet-b",
+      "type": "aws.subnet",
+      "label": "Private subnet B",
+      "placement": ["orders-vpc"],
+      "properties": {
+        "availabilityZone": "eu-west-1b"
+      },
+      "meta": {
+        "position": {
+          "x": 540,
+          "y": 100
+        },
+        "size": {
+          "width": 480,
+          "height": 540
+        }
+      }
+    },
+    {
+      "id": "app-servers",
+      "type": "aws.autoscaling-group",
+      "label": "App servers",
+      "roles": ["app-tier"],
+      "placement": ["private-subnet-a", "private-subnet-b"],
+      "meta": {
+        "position": {
+          "x": 200,
+          "y": 200
+        },
+        "size": {
+          "width": 660,
+          "height": 150
+        }
+      }
+    }
+  ],
+  "intents": [],
+  "meta": {
+    "note": "No component is the database yet, so the solution is not evaluated.",
+    "expected": {
+      "status": "incomplete",
+      "unassignedRoles": ["database"]
+    }
+  }
+}

@@ -1,4 +1,5 @@
 import type { Registry } from "solution-validator";
+import aDatabaseThatSurvivesAZoneFailure from "./a-database-that-survives-a-zone-failure.json";
 import absorbOrderSpikesWithAQueue from "./absorb-order-spikes-with-a-queue.json";
 import { type Challenge, parseChallenge } from "./challenge";
 import fanOutEveryOrder from "./fan-out-every-order.json";
@@ -29,6 +30,7 @@ export const CHALLENGE_FILES: readonly unknown[] = [
   fanOutEveryOrder,
   storeContactMessagesWithoutCode,
   privateAccessToObjectStorage,
+  aDatabaseThatSurvivesAZoneFailure,
 ];
 
 /**

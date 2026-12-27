@@ -1,0 +1,916 @@
+{
+  "formatVersion": 1,
+  "difficulty": "intermediate",
+  "summary": "The orders database runs in two availability zones with Multi-AZ, refuses connections without TLS, is encrypted, cannot be deleted by mistake and keeps a week of backups.",
+  "scenario": [
+    "The online shop's application servers keep the orders in an RDS database. Last month an availability zone went down for an hour, and so did the shop.",
+    "The database must keep working when one availability zone fails, refuse connections without TLS, be encrypted, never be deleted by accident, and keep a week of backups. Nobody on the internet may reach it.",
+    "How would you design it?"
+  ],
+  "analysis": {
+    "assumptions": "pack-defaults"
+  },
+  "palette": [
+    {
+      "type": "aws.vpc",
+      "properties": []
+    },
+    {
+      "type": "aws.subnet",
+      "properties": [],
+      "failureDomains": ["eu-west-1a", "eu-west-1b", "eu-west-1c"]
+    },
+    {
+      "type": "aws.autoscaling-group",
+      "properties": []
+    },
+    {
+      "type": "aws.rds",
+      "properties": [
+        "multiAz",
+        "storageEncrypted",
+        "requireTls",
+        "deletionProtection",
+        "backupRetentionDays"
+      ]
+    }
+  ],
+  "task": {
+    "schemaVersion": 1,
+    "id": "a-database-that-survives-a-zone-failure",
+    "title": "A database that survives a zone failure",
+    "packs": ["core", "aws"],
+    "provided": [
+      {
+        "id": "internet",
+        "type": "core.internet",
+        "label": "Internet",
+        "locked": true,
+        "meta": {
+          "position": {
+            "x": 1200,
+            "y": 330
+          }
+        }
+      }
+    ],
+    "roles": [
+      {
+        "id": "app-tier",
+        "label": "App tier",
+        "description": "The application servers that use the database."
+      },
+      {
+        "id": "database",
+        "label": "Database",
+        "description": "The orders database."
+      }
+    ],
+    "requirements": [
+      {
+        "id": "use-db",
+        "type": "reachable",
+        "description": "The application servers can use the database: a working connection leads from them to it.",
+        "from": {
+          "role": "app-tier"
+        },
+        "to": {
+          "role": "database"
+        }
+      },
+      {
+        "id": "private-db",
+        "type": "not-reachable",
+        "description": "Nobody on the internet can reach the database directly.",
+        "from": {
+          "id": "internet"
+        },
+        "to": {
+          "role": "database"
+        }
+      },
+      {
+        "id": "ha-db",
+        "type": "redundant",
+        "description": "The database keeps working when one availability zone fails: it runs in subnets of two or more availability zones, with a standby.",
+        "select": {
+          "role": "database"
+        }
+      },
+      {
+        "id": "tls-only",
+        "type": "configured",
+        "description": "The database refuses connections without TLS.",
+        "select": {
+          "role": "database"
+        },
+        "controls": ["encryption-in-transit"]
+      },
+      {
+        "id": "encrypted",
+        "type": "encrypted",
+        "description": "The database is encrypted at rest: its storage, snapshots and backups.",
+        "select": {
+          "role": "database"
+        }
+      },
+      {
+        "id": "no-delete",
+        "type": "configured",
+        "description": "The database cannot be deleted by mistake: deletion protection is on.",
+        "select": {
+          "role": "database"
+        },
+        "controls": ["deletion-protection"]
+      },
+      {
+        "id": "week-of-backups",
+        "type": "recoverable",
+        "description": "The database can be restored to any point in time within the last 7 days.",
+        "select": {
+          "role": "database"
+        },
+        "pointInTime": true,
+        "retentionDays": 7
+      }
+    ]
+  },
+  "walkthrough": {
+    "problems": [
+      {
+        "text": "The database keeps working when one availability zone fails, and only the application servers reach it.",
+        "requirements": ["use-db", "private-db", "ha-db"],
+        "step": 1
+      },
+      {
+        "text": "Connections to the database are encrypted.",
+        "requirements": ["tls-only"],
+        "step": 1
+      },
+      {
+        "text": "The data is encrypted at rest and cannot be deleted by mistake.",
+        "requirements": ["encrypted", "no-delete"],
+        "step": 2
+      },
+      {
+        "text": "The shop can restore the database to any point in the last week.",
+        "requirements": ["week-of-backups"],
+        "step": 3
+      }
+    ],
+    "steps": [
+      {
+        "title": "Run the database in two availability zones",
+        "explanation": [
+          "Put the application servers and the database in private subnets of two availability zones: stretch both cards over the two subnets, and turn on Multi-AZ, so that RDS keeps a standby in the other zone and fails over to it.",
+          "Connect the application servers to the database, and turn on TLS only, so that the database refuses connections that are not encrypted on the way. The subnets have no route to the internet, so nobody there can reach the database."
+        ],
+        "concepts": ["availability-zone", "multi-az", "encryption-in-transit"],
+        "solution": {
+          "schemaVersion": 1,
+          "packs": ["core", "aws"],
+          "components": [
+            {
+              "id": "internet",
+              "type": "core.internet",
+              "label": "Internet",
+              "meta": {
+                "position": {
+                  "x": 1200,
+                  "y": 330
+                }
+              }
+            },
+            {
+              "id": "orders-vpc",
+              "type": "aws.vpc",
+              "label": "Orders VPC",
+              "meta": {
+                "position": {
+                  "x": 0,
+                  "y": 40
+                },
+                "size": {
+                  "width": 1060,
+                  "height": 640
+                }
+              }
+            },
+            {
+              "id": "private-subnet-a",
+              "type": "aws.subnet",
+              "label": "Private subnet A",
+              "placement": ["orders-vpc"],
+              "properties": {
+                "availabilityZone": "eu-west-1a"
+              },
+              "meta": {
+                "position": {
+                  "x": 40,
+                  "y": 100
+                },
+                "size": {
+                  "width": 480,
+                  "height": 540
+                }
+              }
+            },
+            {
+              "id": "private-subnet-b",
+              "type": "aws.subnet",
+              "label": "Private subnet B",
+              "placement": ["orders-vpc"],
+              "properties": {
+                "availabilityZone": "eu-west-1b"
+              },
+              "meta": {
+                "position": {
+                  "x": 540,
+                  "y": 100
+                },
+                "size": {
+                  "width": 480,
+                  "height": 540
+                }
+              }
+            },
+            {
+              "id": "app-servers",
+              "type": "aws.autoscaling-group",
+              "label": "App servers",
+              "roles": ["app-tier"],
+              "placement": ["private-subnet-a", "private-subnet-b"],
+              "meta": {
+                "position": {
+                  "x": 200,
+                  "y": 200
+                },
+                "size": {
+                  "width": 660,
+                  "height": 150
+                }
+              }
+            },
+            {
+              "id": "orders-db",
+              "type": "aws.rds",
+              "label": "Orders database",
+              "roles": ["database"],
+              "placement": ["private-subnet-a", "private-subnet-b"],
+              "properties": {
+                "multiAz": true,
+                "requireTls": true
+              },
+              "meta": {
+                "position": {
+                  "x": 200,
+                  "y": 450
+                },
+                "size": {
+                  "width": 660,
+                  "height": 150
+                }
+              }
+            }
+          ],
+          "intents": [
+            {
+              "id": "app-servers-to-orders-db",
+              "from": "app-servers",
+              "to": "orders-db",
+              "action": "write",
+              "port": "postgresql"
+            }
+          ]
+        }
+      },
+      {
+        "title": "Encrypt the data and protect it from deletion",
+        "explanation": [
+          "Turn on storage encryption: it covers the database's storage, its snapshots and its backups. RDS can only encrypt a database when it is created, so it is a decision for the start.",
+          "Turn on deletion protection, so that nobody deletes the database by mistake, from the console or a script."
+        ],
+        "concepts": ["encryption-at-rest", "deletion-protection"],
+        "solution": {
+          "schemaVersion": 1,
+          "packs": ["core", "aws"],
+          "components": [
+            {
+              "id": "internet",
+              "type": "core.internet",
+              "label": "Internet",
+              "meta": {
+                "position": {
+                  "x": 1200,
+                  "y": 330
+                }
+              }
+            },
+            {
+              "id": "orders-vpc",
+              "type": "aws.vpc",
+              "label": "Orders VPC",
+              "meta": {
+                "position": {
+                  "x": 0,
+                  "y": 40
+                },
+                "size": {
+                  "width": 1060,
+                  "height": 640
+                }
+              }
+            },
+            {
+              "id": "private-subnet-a",
+              "type": "aws.subnet",
+              "label": "Private subnet A",
+              "placement": ["orders-vpc"],
+              "properties": {
+                "availabilityZone": "eu-west-1a"
+              },
+              "meta": {
+                "position": {
+                  "x": 40,
+                  "y": 100
+                },
+                "size": {
+                  "width": 480,
+                  "height": 540
+                }
+              }
+            },
+            {
+              "id": "private-subnet-b",
+              "type": "aws.subnet",
+              "label": "Private subnet B",
+              "placement": ["orders-vpc"],
+              "properties": {
+                "availabilityZone": "eu-west-1b"
+              },
+              "meta": {
+                "position": {
+                  "x": 540,
+                  "y": 100
+                },
+                "size": {
+                  "width": 480,
+                  "height": 540
+                }
+              }
+            },
+            {
+              "id": "app-servers",
+              "type": "aws.autoscaling-group",
+              "label": "App servers",
+              "roles": ["app-tier"],
+              "placement": ["private-subnet-a", "private-subnet-b"],
+              "meta": {
+                "position": {
+                  "x": 200,
+                  "y": 200
+                },
+                "size": {
+                  "width": 660,
+                  "height": 150
+                }
+              }
+            },
+            {
+              "id": "orders-db",
+              "type": "aws.rds",
+              "label": "Orders database",
+              "roles": ["database"],
+              "placement": ["private-subnet-a", "private-subnet-b"],
+              "properties": {
+                "multiAz": true,
+                "requireTls": true,
+                "storageEncrypted": true,
+                "deletionProtection": true
+              },
+              "meta": {
+                "position": {
+                  "x": 200,
+                  "y": 450
+                },
+                "size": {
+                  "width": 660,
+                  "height": 150
+                }
+              }
+            }
+          ],
+          "intents": [
+            {
+              "id": "app-servers-to-orders-db",
+              "from": "app-servers",
+              "to": "orders-db",
+              "action": "write",
+              "port": "postgresql"
+            }
+          ]
+        }
+      },
+      {
+        "title": "Keep a week of backups",
+        "explanation": [
+          "RDS keeps automated backups for one day unless you say otherwise. Set the backup retention to 7 days, so that the shop can restore the database to any point in time within the last week."
+        ],
+        "concepts": ["backup-retention", "point-in-time-recovery"],
+        "solution": {
+          "schemaVersion": 1,
+          "packs": ["core", "aws"],
+          "components": [
+            {
+              "id": "internet",
+              "type": "core.internet",
+              "label": "Internet",
+              "meta": {
+                "position": {
+                  "x": 1200,
+                  "y": 330
+                }
+              }
+            },
+            {
+              "id": "orders-vpc",
+              "type": "aws.vpc",
+              "label": "Orders VPC",
+              "meta": {
+                "position": {
+                  "x": 0,
+                  "y": 40
+                },
+                "size": {
+                  "width": 1060,
+                  "height": 640
+                }
+              }
+            },
+            {
+              "id": "private-subnet-a",
+              "type": "aws.subnet",
+              "label": "Private subnet A",
+              "placement": ["orders-vpc"],
+              "properties": {
+                "availabilityZone": "eu-west-1a"
+              },
+              "meta": {
+                "position": {
+                  "x": 40,
+                  "y": 100
+                },
+                "size": {
+                  "width": 480,
+                  "height": 540
+                }
+              }
+            },
+            {
+              "id": "private-subnet-b",
+              "type": "aws.subnet",
+              "label": "Private subnet B",
+              "placement": ["orders-vpc"],
+              "properties": {
+                "availabilityZone": "eu-west-1b"
+              },
+              "meta": {
+                "position": {
+                  "x": 540,
+                  "y": 100
+                },
+                "size": {
+                  "width": 480,
+                  "height": 540
+                }
+              }
+            },
+            {
+              "id": "app-servers",
+              "type": "aws.autoscaling-group",
+              "label": "App servers",
+              "roles": ["app-tier"],
+              "placement": ["private-subnet-a", "private-subnet-b"],
+              "meta": {
+                "position": {
+                  "x": 200,
+                  "y": 200
+                },
+                "size": {
+                  "width": 660,
+                  "height": 150
+                }
+              }
+            },
+            {
+              "id": "orders-db",
+              "type": "aws.rds",
+              "label": "Orders database",
+              "roles": ["database"],
+              "placement": ["private-subnet-a", "private-subnet-b"],
+              "properties": {
+                "multiAz": true,
+                "requireTls": true,
+                "storageEncrypted": true,
+                "deletionProtection": true,
+                "backupRetentionDays": 7
+              },
+              "meta": {
+                "position": {
+                  "x": 200,
+                  "y": 450
+                },
+                "size": {
+                  "width": 660,
+                  "height": 150
+                }
+              }
+            }
+          ],
+          "intents": [
+            {
+              "id": "app-servers-to-orders-db",
+              "from": "app-servers",
+              "to": "orders-db",
+              "action": "write",
+              "port": "postgresql"
+            }
+          ]
+        }
+      }
+    ],
+    "mistakes": [
+      {
+        "title": "Multi-AZ in one subnet",
+        "explanation": "Multi-AZ is on, but the database runs only in Private subnet A, so there is no other availability zone for the standby. Stretch the card over both subnets: they are the database's DB subnet group.",
+        "solution": {
+          "schemaVersion": 1,
+          "packs": ["core", "aws"],
+          "components": [
+            {
+              "id": "internet",
+              "type": "core.internet",
+              "label": "Internet",
+              "meta": {
+                "position": {
+                  "x": 1200,
+                  "y": 330
+                }
+              }
+            },
+            {
+              "id": "orders-vpc",
+              "type": "aws.vpc",
+              "label": "Orders VPC",
+              "meta": {
+                "position": {
+                  "x": 0,
+                  "y": 40
+                },
+                "size": {
+                  "width": 1060,
+                  "height": 640
+                }
+              }
+            },
+            {
+              "id": "private-subnet-a",
+              "type": "aws.subnet",
+              "label": "Private subnet A",
+              "placement": ["orders-vpc"],
+              "properties": {
+                "availabilityZone": "eu-west-1a"
+              },
+              "meta": {
+                "position": {
+                  "x": 40,
+                  "y": 100
+                },
+                "size": {
+                  "width": 480,
+                  "height": 540
+                }
+              }
+            },
+            {
+              "id": "private-subnet-b",
+              "type": "aws.subnet",
+              "label": "Private subnet B",
+              "placement": ["orders-vpc"],
+              "properties": {
+                "availabilityZone": "eu-west-1b"
+              },
+              "meta": {
+                "position": {
+                  "x": 540,
+                  "y": 100
+                },
+                "size": {
+                  "width": 480,
+                  "height": 540
+                }
+              }
+            },
+            {
+              "id": "app-servers",
+              "type": "aws.autoscaling-group",
+              "label": "App servers",
+              "roles": ["app-tier"],
+              "placement": ["private-subnet-a", "private-subnet-b"],
+              "meta": {
+                "position": {
+                  "x": 200,
+                  "y": 200
+                },
+                "size": {
+                  "width": 660,
+                  "height": 150
+                }
+              }
+            },
+            {
+              "id": "orders-db",
+              "type": "aws.rds",
+              "label": "Orders database",
+              "roles": ["database"],
+              "placement": ["private-subnet-a"],
+              "properties": {
+                "multiAz": true,
+                "requireTls": true,
+                "storageEncrypted": true,
+                "deletionProtection": true,
+                "backupRetentionDays": 7
+              },
+              "meta": {
+                "position": {
+                  "x": 100,
+                  "y": 450
+                },
+                "size": {
+                  "width": 360,
+                  "height": 150
+                }
+              }
+            }
+          ],
+          "intents": [
+            {
+              "id": "app-servers-to-orders-db",
+              "from": "app-servers",
+              "to": "orders-db",
+              "action": "write",
+              "port": "postgresql"
+            }
+          ]
+        }
+      },
+      {
+        "title": "Both subnets in the same availability zone",
+        "explanation": "The database runs in two subnets, but both are in eu-west-1a, so one zone failure stops both. Give the second subnet another availability zone, in its header.",
+        "solution": {
+          "schemaVersion": 1,
+          "packs": ["core", "aws"],
+          "components": [
+            {
+              "id": "internet",
+              "type": "core.internet",
+              "label": "Internet",
+              "meta": {
+                "position": {
+                  "x": 1200,
+                  "y": 330
+                }
+              }
+            },
+            {
+              "id": "orders-vpc",
+              "type": "aws.vpc",
+              "label": "Orders VPC",
+              "meta": {
+                "position": {
+                  "x": 0,
+                  "y": 40
+                },
+                "size": {
+                  "width": 1060,
+                  "height": 640
+                }
+              }
+            },
+            {
+              "id": "private-subnet-a",
+              "type": "aws.subnet",
+              "label": "Private subnet A",
+              "placement": ["orders-vpc"],
+              "properties": {
+                "availabilityZone": "eu-west-1a"
+              },
+              "meta": {
+                "position": {
+                  "x": 40,
+                  "y": 100
+                },
+                "size": {
+                  "width": 480,
+                  "height": 540
+                }
+              }
+            },
+            {
+              "id": "private-subnet-b",
+              "type": "aws.subnet",
+              "label": "Private subnet B",
+              "placement": ["orders-vpc"],
+              "properties": {
+                "availabilityZone": "eu-west-1a"
+              },
+              "meta": {
+                "position": {
+                  "x": 540,
+                  "y": 100
+                },
+                "size": {
+                  "width": 480,
+                  "height": 540
+                }
+              }
+            },
+            {
+              "id": "app-servers",
+              "type": "aws.autoscaling-group",
+              "label": "App servers",
+              "roles": ["app-tier"],
+              "placement": ["private-subnet-a", "private-subnet-b"],
+              "meta": {
+                "position": {
+                  "x": 200,
+                  "y": 200
+                },
+                "size": {
+                  "width": 660,
+                  "height": 150
+                }
+              }
+            },
+            {
+              "id": "orders-db",
+              "type": "aws.rds",
+              "label": "Orders database",
+              "roles": ["database"],
+              "placement": ["private-subnet-a", "private-subnet-b"],
+              "properties": {
+                "multiAz": true,
+                "requireTls": true,
+                "storageEncrypted": true,
+                "deletionProtection": true,
+                "backupRetentionDays": 7
+              },
+              "meta": {
+                "position": {
+                  "x": 200,
+                  "y": 450
+                },
+                "size": {
+                  "width": 660,
+                  "height": 150
+                }
+              }
+            }
+          ],
+          "intents": [
+            {
+              "id": "app-servers-to-orders-db",
+              "from": "app-servers",
+              "to": "orders-db",
+              "action": "write",
+              "port": "postgresql"
+            }
+          ]
+        }
+      },
+      {
+        "title": "Backups for one day, the default",
+        "explanation": "Without a retention of its own, RDS keeps automated backups for one day, so a mistake found after a weekend cannot be undone. Set the retention to 7 days.",
+        "solution": {
+          "schemaVersion": 1,
+          "packs": ["core", "aws"],
+          "components": [
+            {
+              "id": "internet",
+              "type": "core.internet",
+              "label": "Internet",
+              "meta": {
+                "position": {
+                  "x": 1200,
+                  "y": 330
+                }
+              }
+            },
+            {
+              "id": "orders-vpc",
+              "type": "aws.vpc",
+              "label": "Orders VPC",
+              "meta": {
+                "position": {
+                  "x": 0,
+                  "y": 40
+                },
+                "size": {
+                  "width": 1060,
+                  "height": 640
+                }
+              }
+            },
+            {
+              "id": "private-subnet-a",
+              "type": "aws.subnet",
+              "label": "Private subnet A",
+              "placement": ["orders-vpc"],
+              "properties": {
+                "availabilityZone": "eu-west-1a"
+              },
+              "meta": {
+                "position": {
+                  "x": 40,
+                  "y": 100
+                },
+                "size": {
+                  "width": 480,
+                  "height": 540
+                }
+              }
+            },
+            {
+              "id": "private-subnet-b",
+              "type": "aws.subnet",
+              "label": "Private subnet B",
+              "placement": ["orders-vpc"],
+              "properties": {
+                "availabilityZone": "eu-west-1b"
+              },
+              "meta": {
+                "position": {
+                  "x": 540,
+                  "y": 100
+                },
+                "size": {
+                  "width": 480,
+                  "height": 540
+                }
+              }
+            },
+            {
+              "id": "app-servers",
+              "type": "aws.autoscaling-group",
+              "label": "App servers",
+              "roles": ["app-tier"],
+              "placement": ["private-subnet-a", "private-subnet-b"],
+              "meta": {
+                "position": {
+                  "x": 200,
+                  "y": 200
+                },
+                "size": {
+                  "width": 660,
+                  "height": 150
+                }
+              }
+            },
+            {
+              "id": "orders-db",
+              "type": "aws.rds",
+              "label": "Orders database",
+              "roles": ["database"],
+              "placement": ["private-subnet-a", "private-subnet-b"],
+              "properties": {
+                "multiAz": true,
+                "requireTls": true,
+                "storageEncrypted": true,
+                "deletionProtection": true
+              },
+              "meta": {
+                "position": {
+                  "x": 200,
+                  "y": 450
+                },
+                "size": {
+                  "width": 660,
+                  "height": 150
+                }
+              }
+            }
+          ],
+          "intents": [
+            {
+              "id": "app-servers-to-orders-db",
+              "from": "app-servers",
+              "to": "orders-db",
+              "action": "write",
+              "port": "postgresql"
+            }
+          ]
+        }
+      }
+    ]
+  }
+}
