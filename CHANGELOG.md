@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.20.0](https://github.com/apostx/architect-mate/compare/v0.19.0...v0.20.0) (2026-12-27)
+
+
+### Features
+
+* add the challenge Keep the payment key in a secret (C18) ([950a567](https://github.com/apostx/architect-mate/commit/950a56792ca4f3315c9aa62fb6b4ce495f938888))
+
 ## [0.19.0](https://github.com/apostx/architect-mate/compare/v0.18.0...v0.19.0) (2026-12-27)
 
 
