@@ -21,6 +21,10 @@ export type ComponentNodeData = {
   filters: readonly Chip[];
   /** Where it runs when it is placed in several zones, such as "2 subnets · eu-west-1a, eu-west-1b". */
   spread: string | undefined;
+  /** The region it runs in, when it has one (design.md §28). */
+  region: string | undefined;
+  /** The regions it keeps replicas in, such as a global table's. */
+  replicaRegions: readonly string[];
   /** It can be stretched over neighbouring frames. */
   resizable: boolean;
   /** The name of the key that encrypts it, when the player chose one (design.md §22). */
@@ -89,6 +93,18 @@ export function ComponentNode({ data, selected }: NodeProps<ComponentNodeType>) 
           {data.spread}
         </span>
       )}
+      {data.region !== undefined && (
+        <span className="region-badge" title={`Runs in ${data.region}`}>
+          <Icon name="pin" size={11} strokeWidth={2.4} />
+          {data.region}
+        </span>
+      )}
+      {data.replicaRegions.map((region) => (
+        <span key={region} className="region-badge replica" title={`Keeps a replica in ${region}`}>
+          <Icon name="copy" size={11} strokeWidth={2.4} />
+          Replica in {region}
+        </span>
+      ))}
       {data.encryptionKey !== undefined && (
         <span className="key-badge" title={`Encrypted with ${data.encryptionKey}`}>
           <Icon name="key" size={11} strokeWidth={2.4} />

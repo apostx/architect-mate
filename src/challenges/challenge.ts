@@ -28,6 +28,11 @@ export interface PaletteEntry {
    * types the editor offers. Without it, every other component is offered (design.md §22).
    */
   readonly references?: Readonly<Record<string, readonly string[]>>;
+  /**
+   * For a type with a region (its `redundancy` trait binds one): the regions the editor offers,
+   * for its region and its replica regions. New components get the first (design.md §28).
+   */
+  readonly regions?: readonly string[];
 }
 
 /**
@@ -131,7 +136,13 @@ function parsePalette(value: unknown, registry: Registry, errors: string[]): Pal
       return false;
     });
     const references = parseReferences(entry.references, type, properties, registry, path, errors);
-    const base = { type: entry.type, properties, ...(references ? { references } : {}) };
+    const regions = parseRegions(entry.regions, type, path, errors);
+    const base = {
+      type: entry.type,
+      properties,
+      ...(references ? { references } : {}),
+      ...(regions ? { regions } : {}),
+    };
     if (entry.failureDomains === undefined) return [base];
     const domains = entry.failureDomains;
     if (typeof type.traits.zone?.failureDomain !== "object") {
@@ -149,6 +160,30 @@ function parsePalette(value: unknown, registry: Registry, errors: string[]): Pal
     }
     return [{ ...base, failureDomains: [...domains] }];
   });
+}
+
+/** A palette entry's `regions`: different region names, for a type whose pack binds a region. */
+function parseRegions(
+  value: unknown,
+  type: ComponentType,
+  path: string,
+  errors: string[],
+): string[] | undefined {
+  if (value === undefined) return undefined;
+  if (typeof type.traits.redundancy?.region !== "object") {
+    errors.push(`${path}.regions: ${type.id} has no region property.`);
+    return undefined;
+  }
+  if (
+    !Array.isArray(value) ||
+    value.length === 0 ||
+    !value.every(isNonEmptyString) ||
+    new Set(value).size !== value.length
+  ) {
+    errors.push(`${path}.regions must be a non-empty array of different strings.`);
+    return undefined;
+  }
+  return [...value];
 }
 
 /** Whether a property refers to one component, or is a list of references to components. */

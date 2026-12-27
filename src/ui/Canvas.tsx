@@ -42,6 +42,7 @@ import {
   zonesFor,
 } from "../game/network";
 import { authorizerOf, encryptedWith, keyOf, signsInFor } from "../game/references";
+import { regionOf, replicaRegionsOf } from "../game/region";
 import { flowsBack, moveComponent, positionOf } from "../game/solution";
 import { ComponentNode, type ComponentNodeType } from "./ComponentNode";
 import { ConnectionEdge, type ConnectionEdgeType } from "./ConnectionEdge";
@@ -348,6 +349,8 @@ export function Canvas({
             isNew: isNew(component.id),
             filters: chips(component.id),
             spread: spreadOf(component),
+            region: regionOf(registry, component),
+            replicaRegions: replicaRegionsOf(registry, component),
             resizable: !readOnly && placeable && zonesInUse,
             ...referencesOf(component),
           },
