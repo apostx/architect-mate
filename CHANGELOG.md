@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.11.0](https://github.com/apostx/architect-mate/compare/v0.10.0...v0.11.0) (2026-12-27)
+
+
+### Features
+
+* add the Stream events to a data lake challenge (C10) ([f24a3b3](https://github.com/apostx/architect-mate/commit/f24a3b36ef7d7c9fc0d7c141d571dab1d43dad1e))
+
 ## [0.10.0](https://github.com/apostx/architect-mate/compare/v0.9.0...v0.10.0) (2026-12-26)
 
 
