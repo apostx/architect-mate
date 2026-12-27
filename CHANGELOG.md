@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.13.0](https://github.com/apostx/architect-mate/compare/v0.12.0...v0.13.0) (2026-12-27)
+
+
+### Features
+
+* add the Store contact messages without code challenge (C12) ([c118e05](https://github.com/apostx/architect-mate/commit/c118e059af22c3924822912518b2af844548316b))
+
 ## [0.12.0](https://github.com/apostx/architect-mate/compare/v0.11.0...v0.12.0) (2026-12-27)
 
 
