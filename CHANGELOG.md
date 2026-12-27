@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.17.0](https://github.com/apostx/architect-mate/compare/v0.16.0...v0.17.0) (2026-12-27)
+
+
+### Features
+
+* show each component's result under its requirement ([7e1278a](https://github.com/apostx/architect-mate/commit/7e1278a3034bf7bc4abd9f98eb562c64973bf792))
+
 ## [0.16.0](https://github.com/apostx/architect-mate/compare/v0.15.0...v0.16.0) (2026-12-27)
 
 
