@@ -1,0 +1,129 @@
+{
+  "schemaVersion": 1,
+  "packs": ["core", "aws"],
+  "components": [
+    {
+      "id": "internet",
+      "type": "core.internet",
+      "label": "Internet",
+      "meta": {
+        "position": {
+          "x": 1180,
+          "y": 420
+        }
+      }
+    },
+    {
+      "id": "reports-vpc",
+      "type": "aws.vpc",
+      "label": "Reports VPC",
+      "meta": {
+        "position": {
+          "x": 0,
+          "y": 40
+        },
+        "size": {
+          "width": 760,
+          "height": 460
+        }
+      }
+    },
+    {
+      "id": "private-subnet",
+      "type": "aws.subnet",
+      "label": "Private subnet",
+      "placement": ["reports-vpc"],
+      "meta": {
+        "position": {
+          "x": 40,
+          "y": 100
+        },
+        "size": {
+          "width": 420,
+          "height": 360
+        }
+      }
+    },
+    {
+      "id": "build-reports",
+      "type": "aws.lambda",
+      "label": "Build reports",
+      "roles": ["report-writer"],
+      "properties": {
+        "permissions": [
+          {
+            "resource": "reports",
+            "access": "write"
+          }
+        ]
+      },
+      "meta": {
+        "position": {
+          "x": 130,
+          "y": 560
+        }
+      }
+    },
+    {
+      "id": "s3-endpoint",
+      "type": "aws.gateway-endpoint",
+      "label": "S3 endpoint",
+      "properties": {
+        "vpc": ["reports-vpc"],
+        "services": ["reports"]
+      },
+      "meta": {
+        "position": {
+          "x": 730,
+          "y": 230
+        }
+      }
+    },
+    {
+      "id": "private-subnet-route-table",
+      "type": "aws.route-table",
+      "label": "Private subnet route table",
+      "properties": {
+        "routes": [
+          {
+            "destination": "reports",
+            "gateway": "s3-endpoint"
+          }
+        ],
+        "associations": ["private-subnet"]
+      }
+    },
+    {
+      "id": "reports",
+      "type": "aws.s3",
+      "label": "Reports bucket",
+      "roles": ["report-store"],
+      "meta": {
+        "position": {
+          "x": 900,
+          "y": 230
+        }
+      }
+    }
+  ],
+  "intents": [
+    {
+      "id": "build-reports-to-reports",
+      "from": "build-reports",
+      "to": "reports",
+      "action": "write"
+    }
+  ],
+  "meta": {
+    "note": "Typical mistake: the function is outside the VPC. A Lambda function that is not in a VPC reaches S3 over the internet, whatever endpoint the VPC has. Put the function in the private subnet, so that its writes use the subnet's routes.",
+    "expected": {
+      "status": "evaluated",
+      "verdict": "fail",
+      "requirements": {
+        "private-reports": "pass",
+        "write-reports": "pass",
+        "avoid-the-internet": "fail"
+      }
+    }
+  }
+}

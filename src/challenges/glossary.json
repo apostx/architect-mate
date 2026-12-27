@@ -197,6 +197,11 @@
       "id": "operational-overhead",
       "term": "Operational overhead",
       "definition": "The work of running a system: deploying, patching, scaling and watching code. A design with fewer parts to run, such as no function where a service integration does the job, has less of it."
+    },
+    {
+      "id": "gateway-endpoint",
+      "term": "Gateway VPC endpoint",
+      "definition": "A gateway that connects a VPC to S3 or DynamoDB inside AWS's network. Subnets reach the services it serves by a route through it, without a NAT gateway or an internet gateway."
     }
   ]
 }
