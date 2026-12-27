@@ -1,6 +1,6 @@
 # Challenges
 
-> **Status:** 2026-12-27 · C1 to C13 are implemented, with guided walkthroughs, and checked with SolutionValidator 0.39.0. The others are candidates; iterations 16 to 20 of the [roadmap](roadmap.md) plan C14 to C17.
+> **Status:** 2026-12-27 · C1 to C13 are implemented, with guided walkthroughs, and checked with SolutionValidator 0.42.0. The others are candidates; iterations 16 to 20 of the [roadmap](roadmap.md) plan C14 to C17.
 
 This document records the direction for challenge content ([design.md §9](design.md#9-challenge-content--decided-2026-11-12)), candidate challenges, and what SolutionValidator cannot check yet.
 
@@ -11,13 +11,13 @@ This document records the direction for challenge content ([design.md §9](desig
 - Later challenges may resemble system design interview problems, where SolutionValidator can check them.
 - Every requirement of a challenge maps to a SolutionValidator requirement. A challenge must not promise a check the library cannot make.
 
-## What SolutionValidator can check (v0.39.0)
+## What SolutionValidator can check (v0.42.0)
 
 Requirement types:
 
 | Type | Meaning |
 |---|---|
-| `reachable` | A matching target can be reached from a matching source through a chain of working intents (optionally for an action or port on the last hop). With `via`, the chain must pass through matching components, in order (since 0.16.0); with `viaEvery`, every chain must (since 0.29.0). With `private`, no hop of the chain may go through the internet, as with a gateway VPC endpoint instead of a NAT gateway (since 0.29.0). |
+| `reachable` | A matching target can be reached from a matching source through a chain of working intents (optionally for an action or port on the last hop). With `via`, the chain must pass through matching components, in order (since 0.16.0); with `viaEvery`, every chain must (since 0.29.0). With `private`, no hop of the chain may go through the internet, as with a gateway VPC endpoint instead of a NAT gateway (since 0.29.0). With `everyMessage`, the chain may not pass a component that gives each message to one of several receivers, such as a queue that two functions receive from (since 0.41.0). |
 | `not-reachable` | No matching target is directly accessible from a matching source, whether or not an intent exists. Each port of the target is tried on its own (since 0.23.1); `port` checks only that one. |
 | `uses` | The solution contains at least `min` and at most `max` components that match a selector; `max: 0` forbids them (since 0.16.0). |
 | `redundant` | Every matching component runs in more than one failure domain (managed by the provider or spread by the design). With `level: "region"`, in more than one region; with `together`, the matches survive together (since 0.21.0). |
@@ -28,7 +28,7 @@ Requirement types:
 | `configured` | Every matching component has the listed controls on: encryption in transit, versioning, access logging, deletion protection (since 0.26.0). |
 | `any-of` | Passes when any of its alternatives (other requirements) passes; each alternative's result is kept (since 0.28.0). No challenge uses it yet. |
 
-Selectors pick components by provided `id`, `type`, `category`, `trait` or a `role` the player assigns. The `aws` pack (0.22.0) has API Gateway (with direct integrations to DynamoDB and S3, and authorizers), Lambda, DynamoDB, S3, SQS, SNS, EventBridge, Kinesis, Data Firehose, CloudFront (with origin access control), Route 53 records, Application Load Balancer, EC2, Auto Scaling groups, ECS services, EKS clusters, RDS (with Multi-AZ), ElastiCache, DAX, EFS, KMS keys, Secrets Manager secrets, Cognito user pools, VPC, subnets, internet, NAT and egress-only gateways, route tables, security groups, network ACLs, gateway VPC endpoints, interface VPC endpoints (since 0.32.0), VPC peering connections and transit gateways (since 0.30.0), and virtual private gateways, Site-to-Site VPN connections and Direct Connect connections to on-premises networks (since 0.31.0). Regions and cross-region copies are modeled since 0.21.0, backups since 0.23.0, and since 0.24.0 the VPC's default security group and internet gateways that carry connections only for components with public addresses. Since 0.27.0, requirements that check each matching component also return each component's result (`items`); the game does not show them yet. Since 0.35.0, `configured` can also require a web application firewall (API Gateway, CloudFront, load balancers), a dead-letter queue (functions, queues) and rotation (KMS keys, secrets). Since 0.36.0, components that nothing connects to the solution get a warning (`COMPONENT_UNCONNECTED`). Check the library's `docs/formats.md` at the installed release tag before writing a challenge ([CLAUDE.md](../CLAUDE.md#solutionvalidator-dependency)).
+Selectors pick components by provided `id`, `type`, `category`, `trait` or a `role` the player assigns. The `aws` pack (0.23.0) has API Gateway (with direct integrations to DynamoDB and S3, and authorizers), Lambda, DynamoDB, S3, SQS, SNS, EventBridge, Kinesis, Data Firehose, CloudFront (with origin access control), Route 53 records, Application Load Balancer, EC2, Auto Scaling groups, ECS services, EKS clusters, RDS (with Multi-AZ), ElastiCache, DAX, EFS, KMS keys, Secrets Manager secrets, Cognito user pools, VPC, subnets, internet, NAT and egress-only gateways, route tables, security groups, network ACLs, gateway VPC endpoints, interface VPC endpoints (since 0.32.0), VPC peering connections and transit gateways (since 0.30.0), and virtual private gateways, Site-to-Site VPN connections and Direct Connect connections to on-premises networks (since 0.31.0). Regions and cross-region copies are modeled since 0.21.0, backups since 0.23.0, and since 0.24.0 the VPC's default security group and internet gateways that carry connections only for components with public addresses. Since 0.27.0, requirements that check each matching component also return each component's result (`items`); the game does not show them yet. Since 0.35.0, `configured` can also require a web application firewall (API Gateway, CloudFront, load balancers), a dead-letter queue (functions, queues) and rotation (KMS keys, secrets). Since 0.36.0, components that nothing connects to the solution get a warning (`COMPONENT_UNCONNECTED`). Since 0.40.0, security groups attached to the same component are evaluated together, so traffic passes when any of them allows it. 0.42.0 adds a Google Cloud pack, which the game does not load. Check the library's `docs/formats.md` at the installed release tag before writing a challenge ([CLAUDE.md](../CLAUDE.md#solutionvalidator-dependency)).
 
 ## Candidates
 
@@ -378,7 +378,7 @@ Every requirement and every connection is decidable.
   - SNS topic (subscriptions);
   - DynamoDB table (no properties);
   - S3 bucket (public access).
-- **SQS is left out:** one queue that both functions receive from would pass, although each order would reach only one of them ([solution-validator#99](https://github.com/apostx/solution-validator/issues/99)).
+- **SQS is left out:** one queue that both functions receive from would pass, although each order would reach only one of them ([solution-validator#99](https://github.com/apostx/solution-validator/issues/99)). Since 0.41.0, `everyMessage` makes it fail (`MESSAGES_SPLIT`), so SQS could join the palette with that mistake; that change is not planned yet.
 - **Provided:** Customers (`core.internet`, locked).
 - **Roles:** `order-topic`, `order-store`, `analytics-store`.
 - **Analysis:** logical level, `pack-defaults`.
@@ -538,7 +538,7 @@ To be verified. The health check is a switch inside a list item, which the inspe
 - `reachable` from Customers to the `catalog` role, `via` a Lambda function and the `cache` role, with `viaEvery`, action `read`.
 - `redundant` and `encrypted` for the `cache` role.
 
-**Checked against 0.30.0 on 2026-12-27:** blocked. A security group on a function in a VPC blocks the API's invocations ([solution-validator#98](https://github.com/apostx/solution-validator/issues/98)), and a DAX cluster has no port and cannot reach its table from private subnets ([#101](https://github.com/apostx/solution-validator/issues/101)). Both are reported. 0.31.1 fixed #98 and gave DAX its ports; the cluster still cannot reach its table from private subnets (0.39.0), and #101 stays open for that.
+**Checked against 0.30.0 on 2026-12-27:** blocked. A security group on a function in a VPC blocks the API's invocations ([solution-validator#98](https://github.com/apostx/solution-validator/issues/98)), and a DAX cluster has no port and cannot reach its table from private subnets ([#101](https://github.com/apostx/solution-validator/issues/101)). Both are reported. 0.31.1 fixed #98 and gave DAX its ports; the cluster still cannot reach its table from private subnets (0.42.0), and #101 stays open for that.
 
 ### C18. Keep the database password in a secret (candidate)
 
