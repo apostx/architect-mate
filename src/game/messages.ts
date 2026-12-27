@@ -8,6 +8,7 @@ import {
   type Solution,
 } from "solution-validator";
 import type { Challenge } from "../challenges/challenge";
+import { withoutUnit } from "./settings";
 
 /**
  * Renders the library's evidence for the player. The text comes from the evidence code's
@@ -204,7 +205,8 @@ function describeValue(
 function propertyTitle(context: MessageContext, name: string): string {
   for (const entry of context.challenge.palette) {
     const title = context.registry.getType(entry.type)?.properties[name]?.title;
-    if (title) return inSentence(title);
+    // The unit belongs to the value: "does not set backup retention", not "backup retention (days)".
+    if (title) return inSentence(withoutUnit(title));
   }
   return name;
 }
@@ -252,6 +254,9 @@ function templateFor(evidence: Evidence): string | undefined {
     evidence.params.source === evidence.params.component
   ) {
     // The component's own backups: "Orders table keeps no backups of Orders table" says it twice.
+    if (evidence.code === "RETENTION_TOO_SHORT" && evidence.params.days === 1) {
+      return "{component} keeps backups for 1 day, fewer than {required}.";
+    }
     const own = OWN_BACKUP_TEMPLATES[evidence.code];
     if (own) return own;
   }

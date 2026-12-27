@@ -1,6 +1,6 @@
 # Roadmap
 
-> **Status:** 2026-12-27 · **Current iteration: 15 (A database that survives a zone failure), approved**, the fifth of ten approved together
+> **Status:** 2026-12-27 · **Current iteration: 15 (A database that survives a zone failure), in review**, the fifth of ten approved together
 
 Only the current iteration is a commitment. Later iterations are proposals: their scope is confirmed with the product owner before each one starts. Decisions and open questions are in [design.md](design.md).
 
@@ -21,7 +21,7 @@ Only the current iteration is a commitment. Later iterations are proposals: thei
 | 12 | Fan out every order | 0.12.0 | Done (released 2026-12-27) |
 | 13 | Store contact messages without code | 0.13.0 | Done (released 2026-12-27) |
 | 14 | Private access to object storage | 0.14.0 | Done (released 2026-12-27) |
-| 15 | A database that survives a zone failure | 0.15.0 | Approved 2026-12-27 |
+| 15 | A database that survives a zone failure | 0.15.0 | In review (2026-12-27) |
 | 16 | Containers in two zones | 0.16.0 | Approved 2026-12-27 |
 | 17 | Results per component | 0.17.0 | Approved 2026-12-27 |
 | 18 | Regions and copies in another region | 0.18.0 | Approved 2026-12-27 |
@@ -196,10 +196,11 @@ The planned challenge, "Undo mistakes on the orders data", was replaced when the
 1. **Designs first** for two editor controls: the endpoint's services, a list of components, and a route to a service, where the Routes section offered only the internet. The product owner chose variant A on 2026-12-27 ([design.md §25](design.md#25-gateway-endpoints--decided-2026-12-27)): a checklist of services on the endpoint, and the served buckets as destinations in the subnet's routes. Done.
 2. **C6, "Private access to object storage"** ([challenges.md](challenges.md#c6-private-access-to-object-storage)): a function in a VPC writes reports to an S3 bucket through a gateway endpoint (`reachable` with `private`). It is verified against 0.31.0, with eight fixtures, a walkthrough of two steps and three typical mistakes, and a glossary term. Done.
 
-## Iteration 15 — A database that survives a zone failure (approved 2026-12-27)
+## Iteration 15 — A database that survives a zone failure (in review)
 
 1. **Upgrade to SolutionValidator 0.39.0**, in its own pull request. Between 0.31.0 and 0.39.0 the library added interface VPC endpoints, the web application firewall, dead-letter queue and rotation controls, a warning for unconnected components, Azure types and an API review before 1.0; it fixed [#98](https://github.com/apostx/solution-validator/issues/98) and [#100](https://github.com/apostx/solution-validator/issues/100), gave DAX its ports ([#101](https://github.com/apostx/solution-validator/issues/101), still open) and documented [#104](https://github.com/apostx/solution-validator/issues/104) as intended. The game's tests pass unchanged. Done.
-2. **C13, "A database that survives a zone failure"** ([challenges.md](challenges.md#c13-a-database-that-survives-a-zone-failure-candidate)): RDS with Multi-AZ in private subnets of two zones, encrypted, with deletion protection, TLS only and backups. It uses the network editor of C3 and C4. A key of the shop's own cannot be checked for RDS ([solution-validator#124](https://github.com/apostx/solution-validator/issues/124), reported), so C13 requires encryption at rest without one. The backup retention needs a number field, which gets designs first.
+2. **Designs first** for a number setting, the database's backup retention, which the inspector could not edit. The product owner chose variant A on 2026-12-27 ([design.md §26](design.md#26-number-settings--decided-2026-12-27)): a number box with its unit, range and default. They also decided that an on/off setting without a pack default, such as TLS only, starts off. Done.
+3. **C13, "A database that survives a zone failure"** ([challenges.md](challenges.md#c13-a-database-that-survives-a-zone-failure)): RDS with Multi-AZ in private subnets of two zones, encrypted, with deletion protection, TLS only and a week of backups (`redundant`, `encrypted`, `configured`, `recoverable`). It uses the network editor of C3 and C4. A key of the shop's own cannot be checked for RDS ([solution-validator#124](https://github.com/apostx/solution-validator/issues/124), reported), so C13 requires encryption at rest without one. It is verified against 0.39.0, with twelve fixtures, a walkthrough of three steps and three typical mistakes, and two glossary terms. Done.
 
 ## Iteration 16 — Containers in two zones (approved 2026-12-27)
 

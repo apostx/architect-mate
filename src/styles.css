@@ -877,6 +877,38 @@ select {
   display: inline;
 }
 
+.field-help.invalid {
+  color: var(--fail);
+}
+
+.number-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.number-input {
+  width: 110px;
+  height: 36px;
+  padding: 0 8px 0 10px;
+  border: 1px solid var(--border-strong);
+  border-radius: 6px;
+  background: var(--surface);
+}
+
+.number-input[aria-invalid="true"] {
+  border-color: var(--fail);
+}
+
+.number-unit {
+  color: var(--muted);
+}
+
+.number-default {
+  margin-left: auto;
+  font-size: 13px;
+}
+
 .field-empty {
   margin: 0;
   font-size: 13px;

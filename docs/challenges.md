@@ -1,6 +1,6 @@
 # Challenges
 
-> **Status:** 2026-12-27 · C1 to C12 are implemented, with guided walkthroughs, and checked with SolutionValidator 0.39.0. The others are candidates; iterations 15 to 20 of the [roadmap](roadmap.md) plan C13 to C17.
+> **Status:** 2026-12-27 · C1 to C13 are implemented, with guided walkthroughs, and checked with SolutionValidator 0.39.0. The others are candidates; iterations 16 to 20 of the [roadmap](roadmap.md) plan C14 to C17.
 
 This document records the direction for challenge content ([design.md §9](design.md#9-challenge-content--decided-2026-11-12)), candidate challenges, and what SolutionValidator cannot check yet.
 
@@ -458,15 +458,52 @@ Every requirement and every connection is decidable.
 
 It replaced "Undo mistakes on the orders data", planned for iteration 13 on 2026-12-27: point-in-time recovery, deletion protection and versioning are already C7's requirements.
 
-### C13. A database that survives a zone failure (candidate)
+### C13. A database that survives a zone failure
 
-*The three-tier web application's database must keep working when an availability zone fails, be encrypted, refuse connections without TLS, never be deleted by accident and keep a week of backups.*
+**Implemented in Iteration 15** ([`src/challenges/a-database-that-survives-a-zone-failure.json`](../src/challenges/a-database-that-survives-a-zone-failure.json)), verified against SolutionValidator 0.39.0 on 2026-12-27, with the number box and the on/off settings of [design.md §26](design.md#26-number-settings--decided-2026-12-27). It is the thirteenth challenge in the list, and intermediate.
 
-- `redundant` for the `database` role (RDS Multi-AZ in subnets of two zones).
-- `encrypted` (storage encryption on), `configured` with `encryption-in-transit` and `deletion-protection`, `recoverable` with `retentionDays: 7`.
-- `reachable` from the app tier and `not-reachable` from the internet, as in C3.
+*The online shop's application servers keep the orders in an RDS database. Last month an availability zone went down for an hour, and so did the shop. The database must keep working when one availability zone fails, refuse connections without TLS, be encrypted, never be deleted by accident, and keep a week of backups. Nobody on the internet may reach it.*
 
-**Checked against 0.39.0 on 2026-12-27:** a key of the shop's own cannot be checked: no component qualifies as the customer-managed key of an RDS database, so `encrypted` with `customerManagedKey` always fails ([solution-validator#124](https://github.com/apostx/solution-validator/issues/124), reported). C13 requires encryption at rest without one. TLS is `undecidable` while it is not set (`PROPERTY_UNSET`: it depends on the engine version), and the backup retention needs a number field in the inspector, which gets designs first.
+**Setup:**
+- **Palette:**
+  - VPC and subnet (availability zones eu-west-1a, eu-west-1b and eu-west-1c);
+  - Auto Scaling group (no properties);
+  - RDS database (Multi-AZ, storage encrypted, TLS only, deletion protection, backup retention).
+- **Provided:** Internet (`core.internet`, locked).
+- **Roles:** `app-tier`, `database`.
+- **Analysis:** logical level, `pack-defaults`.
+- **Difficulty:** intermediate.
+
+| Requirement | SolutionValidator check |
+|---|---|
+| `use-db` | `reachable` from the `app-tier` role to the `database` role |
+| `private-db` | `not-reachable` from the Internet to the `database` role |
+| `ha-db` | `redundant` for the `database` role |
+| `tls-only` | `configured`, the `database` role, `encryption-in-transit` |
+| `encrypted` | `encrypted` for the `database` role |
+| `no-delete` | `configured`, the `database` role, `deletion-protection` |
+| `week-of-backups` | `recoverable` for the `database` role, `pointInTime`, `retentionDays: 7` |
+
+A key of the shop's own is left out: no component qualifies as the customer-managed key of an RDS database ([solution-validator#124](https://github.com/apostx/solution-validator/issues/124), reported), so `encrypted` asks for encryption at rest only. TLS only has no default in the pack (it depends on the engine version), so a new database starts with it off ([design.md §26](design.md#26-number-settings--decided-2026-12-27)); unset, `tls-only` would be `undecidable` (`PROPERTY_UNSET`). Security groups are not part of the challenge; without them the application servers reach the database.
+
+**Verification** ([fixtures](../test/fixtures/challenges/a-database-that-survives-a-zone-failure/)):
+- **Pass:** the reference; a retention of 35 days.
+- **Fail:**
+  - Multi-AZ with the database in one subnet, and both subnets in one availability zone (`ha-db`, `NOT_REDUNDANT` with `FAILURE_DOMAINS`);
+  - no Multi-AZ (`ha-db`, `SINGLE_INSTANCE`);
+  - TLS only off (`tls-only`, `CONTROL_OFF`);
+  - storage not encrypted (`encrypted`, `ENCRYPTION_OFF`);
+  - no deletion protection (`no-delete`);
+  - the default retention of one day (`week-of-backups`, `RETENTION_TOO_SHORT`), and a retention of 0 (`BACKUP_OFF`);
+  - no connection from the application servers (`use-db`).
+- **Incomplete:** no database yet.
+
+Every requirement and every connection is decidable.
+
+**Walkthrough:**
+- **Three steps:** run the database in two availability zones, with TLS only; encrypt the data and protect it from deletion; keep a week of backups.
+- **Three typical mistakes:** Multi-AZ in one subnet, both subnets in the same availability zone, backups for one day.
+- **Glossary:** encryption at rest and backup retention.
 
 ### C14. Containers in two zones (candidate)
 

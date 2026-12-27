@@ -15,6 +15,7 @@ import {
   type Size,
   zonesFor,
 } from "../game/network";
+import { startSettingsOff } from "../game/settings";
 import {
   addComponent,
   addConnection,
@@ -200,6 +201,8 @@ function ChallengeWorkspace({ challenge, registry, glossary, onBack }: Challenge
     }
     // A new subnet gets an availability zone, so that the design stays decidable (design.md §21).
     next = assignFailureDomain(next, registry, challenge.palette, added.id);
+    // So does an on/off setting without a pack default, such as TLS only (design.md §26).
+    next = startSettingsOff(next, registry, challenge.palette, added.id);
     next = fitZones(next, registry, defaultBoxes(next, registry));
     setSolution(next);
     setSelection({ kind: "component", id: added.id });
