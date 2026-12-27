@@ -1,6 +1,6 @@
 # Roadmap
 
-> **Status:** 2026-12-27 · **Current iteration: 19 (Survive a region outage), in review**, the ninth of ten approved together
+> **Status:** 2026-12-27 · **Current iteration: 20 (Keep the payment key in a secret), in review**, the last of ten approved together
 
 Only the current iteration is a commitment. Later iterations are proposals: their scope is confirmed with the product owner before each one starts. Decisions and open questions are in [design.md](design.md).
 
@@ -25,8 +25,8 @@ Only the current iteration is a commitment. Later iterations are proposals: thei
 | 16 | Containers in two zones | 0.16.0 | Done (released 2026-12-27) |
 | 17 | Results per component | 0.17.0 | Done (released 2026-12-27) |
 | 18 | Regions and copies in another region | 0.18.0 | Done (released 2026-12-27) |
-| 19 | Survive a region outage | 0.19.0 | In review (2026-12-27) |
-| 20 | Cache the product catalog | 0.20.0 | Approved 2026-12-27 |
+| 19 | Survive a region outage | 0.19.0 | Done (released 2026-12-27) |
+| 20 | Keep the payment key in a secret (C17 still blocked) | 0.20.0 | In review (2026-12-27) |
 
 On 2026-12-24 the product owner approved iterations 2 to 5 together ("all of them can go"). The order is the developer AI's: the smallest and most independent first; the diagram style before the walkthrough and the networks, because both draw diagrams and network zones can reuse DomainMap's regions. Each iteration that changes the UI starts with designs for the product owner to choose from (design.md §8).
 
@@ -217,7 +217,7 @@ The planned challenge, "Undo mistakes on the orders data", was replaced when the
 1. **Designs first** for regions: a component's region, a list of regions (DynamoDB replicas) and how the canvas shows components in different regions. Two designs are on page 13 of the design canvas; the product owner chose A, the region as a setting shown on the card, on 2026-12-27 ([design.md §28](design.md#28-regions--decided-2026-12-27)). Done.
 2. **C15, "Keep a copy of the orders in another region"** ([challenges.md](challenges.md#c15-keep-a-copy-of-the-orders-in-another-region)): `redundant` with `level: "region"` for the orders table, and `recoverable`, because a replica is not a backup. The bucket is left out: S3 replication counts both ways in 0.42.0, so a bucket that only receives replication passes ([solution-validator#131](https://github.com/apostx/solution-validator/issues/131), reported). It is verified against 0.42.0, with ten fixtures, a walkthrough of three steps and three typical mistakes, and two glossary terms. Done.
 
-## Iteration 19 — Survive a region outage (in review)
+## Iteration 19 — Survive a region outage (done, 0.19.0)
 
 1. **C16, "Survive a region outage"** ([challenges.md](challenges.md#c16-survive-a-region-outage)): a Route 53 record with health checks and failover routing in front of two regional APIs, each with a Lambda function, and the orders table with a replica in the second region:
    - `failover` with `level: "region"` for the record;
@@ -236,9 +236,15 @@ The planned challenge, "Undo mistakes on the orders data", was replaced when the
 
    Done.
 
-## Iteration 20 — Cache the product catalog (approved 2026-12-27)
+## Iteration 20 — Keep the payment key in a secret (in review)
 
-1. **C17, "Cache the product catalog"** ([challenges.md](challenges.md#c17-cache-the-product-catalog-candidate)): a DAX cluster in two zones between the function and the catalog table, so every read passes the cache. It is blocked now: a security group on a function in a VPC blocks its invocations ([solution-validator#98](https://github.com/apostx/solution-validator/issues/98)), and a DAX cluster has no port and cannot reach its table ([#101](https://github.com/apostx/solution-validator/issues/101)), both reported. If they are still open when the iteration starts, it takes the next candidate that can be checked, for example C18, the database password in a secret, if [#100](https://github.com/apostx/solution-validator/issues/100) is resolved.
+1. **C17, "Cache the product catalog"** ([challenges.md](challenges.md#c17-cache-the-product-catalog-candidate)): a DAX cluster in two zones between the function and the catalog table, so every read passes the cache. Checked again against 0.42.0 when the iteration started: still blocked. The cluster cannot reach its table from private subnets ([#101](https://github.com/apostx/solution-validator/issues/101), open), so the iteration took the next candidate, as planned.
+2. **C18, "Keep the payment key in a secret"** ([challenges.md](challenges.md#c18-keep-the-payment-key-in-a-secret)): the payment provider's API key in a Secrets Manager secret.
+   - `reachable` with a read through a Lambda function;
+   - `encrypted` with a customer-managed key;
+   - `configured` with `rotation`, possible since [#100](https://github.com/apostx/solution-validator/issues/100) was resolved in 0.35.0.
+
+   The candidate's database password became an API key, because a database would need a VPC and a way out to Secrets Manager. Verified against 0.42.0, with eleven fixtures, a walkthrough of three steps and three typical mistakes, and two glossary terms. Done.
 
 Out of scope for the whole batch: new modes, scoring, accounts and persistence; providers other than AWS; Lambda authorizers in the sign-in select.
 

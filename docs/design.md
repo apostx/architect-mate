@@ -234,7 +234,7 @@ The product owner chose **variant B, "a select and a key badge on the card"**, o
 
 **C7, "Protect the orders data"** ([challenges.md](challenges.md#c7-protect-the-orders-data)), uses it.
 
-**Not built:** editing integers (a table's recovery period) and lists of references (an AWS Backup plan's resources), a key on the S3 bucket, and key rotation, which no requirement checks.
+**Not built:** editing integers (a table's recovery period) and lists of references (an AWS Backup plan's resources), a key on the S3 bucket, and key rotation, which no requirement checks. Integers came with §26 and lists of references with §25. C18 offers the KMS key's rotation as a setting no requirement checks, next to the secret's rotation, which one does ([challenges.md](challenges.md#c18-keep-the-payment-key-in-a-secret)); the secret's card has a lock icon.
 
 ## 23. Sign-in — Decided (2026-12-26)
 

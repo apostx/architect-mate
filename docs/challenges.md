@@ -1,6 +1,6 @@
 # Challenges
 
-> **Status:** 2026-12-27 · C1 to C16 are implemented, with guided walkthroughs, and checked with SolutionValidator 0.42.0. The others are candidates; iteration 20 of the [roadmap](roadmap.md) plans C17.
+> **Status:** 2026-12-27 · C1 to C16 and C18 are implemented, with guided walkthroughs, and checked with SolutionValidator 0.42.0. The others are candidates; C17 is blocked ([#101](https://github.com/apostx/solution-validator/issues/101)).
 
 This document records the direction for challenge content ([design.md §9](design.md#9-challenge-content--decided-2026-11-12)), candidate challenges, and what SolutionValidator cannot check yet.
 
@@ -659,14 +659,57 @@ Every requirement and every connection is decidable: new APIs, functions and tab
 - `reachable` from Customers to the `catalog` role, `via` a Lambda function and the `cache` role, with `viaEvery`, action `read`.
 - `redundant` and `encrypted` for the `cache` role.
 
-**Checked against 0.30.0 on 2026-12-27:** blocked. A security group on a function in a VPC blocks the API's invocations ([solution-validator#98](https://github.com/apostx/solution-validator/issues/98)), and a DAX cluster has no port and cannot reach its table from private subnets ([#101](https://github.com/apostx/solution-validator/issues/101)). Both are reported. 0.31.1 fixed #98 and gave DAX its ports; the cluster still cannot reach its table from private subnets (0.42.0), and #101 stays open for that.
+**Checked against 0.30.0 on 2026-12-27:** blocked. A security group on a function in a VPC blocks the API's invocations ([solution-validator#98](https://github.com/apostx/solution-validator/issues/98)), and a DAX cluster has no port and cannot reach its table from private subnets ([#101](https://github.com/apostx/solution-validator/issues/101)). Both are reported. 0.31.1 fixed #98 and gave DAX its ports. The cluster still cannot reach its table from private subnets: checked again against 0.42.0 when iteration 20 started, on 2026-12-27. #101 stays open for that, and the iteration took C18.
 
-### C18. Keep the database password in a secret (candidate)
+### C18. Keep the payment key in a secret
 
-*A function reads the database password from Secrets Manager. The secret is encrypted with the shop's key, only that function may read it, and the password is rotated automatically.*
+**Implemented in Iteration 20** ([`src/challenges/keep-the-payment-key-in-a-secret.json`](../src/challenges/keep-the-payment-key-in-a-secret.json)), verified against SolutionValidator 0.42.0 on 2026-12-27. It is the seventeenth challenge in the list, and intermediate. C17 was still blocked when the iteration started ([#101](https://github.com/apostx/solution-validator/issues/101)), so the iteration took this candidate, as the roadmap planned.
 
-- `reachable` from the function to the `secret` role, action `read`; `encrypted` with a customer-managed key.
-- Rotation could not be required: it was informational only in the pack ([solution-validator#100](https://github.com/apostx/solution-validator/issues/100), reported). Since 0.35.0, `configured` checks the `rotation` control of a secret; to be verified when a planned iteration takes the challenge.
+*The shop's checkout runs in a Lambda function behind a public HTTPS API, and calls a payment provider with an API key written in the function's code. The key must move to Secrets Manager, encrypted with a KMS key the shop manages, and be rotated automatically.*
+
+The candidate kept a database password. A database runs in a VPC, so the function would need a VPC, subnets, and a NAT gateway or an interface endpoint to reach Secrets Manager. The challenge keeps the payment provider's API key instead. The provider is not drawn: an external component would put the internet area on both sides of the AWS area, and no requirement checks the call to it.
+
+**Setup:**
+- **Palette:**
+  - API Gateway (routes);
+  - Lambda function (permissions);
+  - Secrets Manager secret (KMS key, automatic rotation), whose key select offers only KMS keys;
+  - KMS key (rotation).
+
+  The KMS key's rotation is checked by no requirement. Turning it on instead of the secret's is a typical mistake.
+- **Provided:** Customers (`core.internet`, locked).
+- **Role:** `payment-key`.
+- **Analysis:** logical level, `pack-defaults`.
+- **Difficulty:** intermediate.
+
+| Requirement | SolutionValidator check |
+|---|---|
+| `read-key` | `reachable` from Customers to the payment key, `via` a Lambda function, `action: read` |
+| `own-key` | `encrypted` for the payment key, `customerManagedKey` |
+| `rotate-key` | `configured` for the payment key, `controls: ["rotation"]` |
+
+Reading a secret that the shop's key encrypts needs a grant on the key too. Without it, the read connection fails with "Check out has no grant on the key Shop key that allows read."
+
+**Verification** ([fixtures](../test/fixtures/challenges/keep-the-payment-key-in-a-secret/)):
+- **Pass:**
+  - the reference;
+  - the KMS key rotated as well;
+  - encrypt and decrypt on the key.
+- **Fail:**
+  - no permission on the KMS key (`read-key`);
+  - rotating the KMS key instead of the secret (`rotate-key`);
+  - a key the secret does not use (`own-key`);
+  - the AWS managed key (`own-key`);
+  - no permission on the secret, or write only (`read-key`);
+  - no connection to the secret (`read-key`).
+- **Incomplete:** no payment key yet.
+
+Every requirement and every connection is decidable.
+
+**Walkthrough:**
+- **Three steps:** read the key from a secret; encrypt it with the shop's key; rotate it automatically.
+- **Three typical mistakes:** no permission on the KMS key, rotating the KMS key instead, a key the secret does not use.
+- **Glossary:** secret and secret rotation.
 
 ## Gaps: topics SolutionValidator cannot check yet
 
