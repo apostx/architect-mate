@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.22.0](https://github.com/apostx/architect-mate/compare/v0.21.0...v0.22.0) (2026-12-28)
+
+
+### Features
+
+* add the challenge Shield the public API (C20) ([36d9c39](https://github.com/apostx/architect-mate/commit/36d9c39640675dba33240e99e2d251c0a76df715))
+
 ## [0.21.0](https://github.com/apostx/architect-mate/compare/v0.20.0...v0.21.0) (2026-12-28)
 
 
