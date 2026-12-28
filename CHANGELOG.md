@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.25.0](https://github.com/apostx/architect-mate/compare/v0.24.0...v0.25.0) (2026-12-28)
+
+
+### Features
+
+* add the challenge Share files between servers in two zones (C23) ([cc45cd2](https://github.com/apostx/architect-mate/commit/cc45cd2edb1a20a6b7cce101ca6737fa38ff4085))
+* keep a copy of the invoices in another region in C15 ([5481015](https://github.com/apostx/architect-mate/commit/5481015816120d8aa59c76e2b8b5ab3182dabb2e))
+
 ## [0.24.0](https://github.com/apostx/architect-mate/compare/v0.23.0...v0.24.0) (2026-12-28)
 
 
