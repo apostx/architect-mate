@@ -12,6 +12,7 @@ import keepACopyOfTheOrdersInAnotherRegion from "./keep-a-copy-of-the-orders-in-
 import keepSessionsInASharedCache from "./keep-sessions-in-a-shared-cache.json";
 import keepThePaymentKeyInASecret from "./keep-the-payment-key-in-a-secret.json";
 import neverLoseAFailedOrder from "./never-lose-a-failed-order.json";
+import oneBackupPlanForEveryStore from "./one-backup-plan-for-every-store.json";
 import onlySignedInCustomersSeeTheirOrders from "./only-signed-in-customers-see-their-orders.json";
 import privateAccessToObjectStorage from "./private-access-to-object-storage.json";
 import privateServersDownloadUpdates from "./private-servers-download-updates.json";
@@ -51,6 +52,7 @@ export const CHALLENGE_FILES: readonly unknown[] = [
   keepSessionsInASharedCache,
   shareFilesBetweenServersInTwoZones,
   routeOrderEventsWithEventbridge,
+  oneBackupPlanForEveryStore,
 ];
 
 /**

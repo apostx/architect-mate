@@ -1,6 +1,6 @@
 # Challenges
 
-> **Status:** 2026-12-28 · C1 to C16, C18, C19, C20, C21, C22, C23 and C24 are implemented, with guided walkthroughs, and checked with SolutionValidator 0.44.0. The others are candidates: C17 is blocked ([#101](https://github.com/apostx/solution-validator/issues/101)), and iterations 27 to 29 of the [roadmap](roadmap.md) plan C25 to C27.
+> **Status:** 2026-12-28 · C1 to C16, C18, C19, C20, C21, C22, C23, C24 and C25 are implemented, with guided walkthroughs, and checked with SolutionValidator 0.44.0. The others are candidates: C17 is blocked ([#101](https://github.com/apostx/solution-validator/issues/101)), and iterations 28 to 29 of the [roadmap](roadmap.md) plan C26 to C27.
 
 This document records the direction for challenge content ([design.md §9](design.md#9-challenge-content--decided-2026-11-12)), candidate challenges, and what SolutionValidator cannot check yet.
 
@@ -1001,13 +1001,59 @@ Every requirement and every connection is decidable.
 - **Three typical mistakes:** one rule for both services, the accepting function also writes the table, calling each service directly.
 - **Glossary:** event bus and event rule (new).
 
-### C25. One backup plan for every store (candidate)
+### C25. One backup plan for every store
 
-*The orders table and the invoices bucket are backed up by one AWS Backup plan. The backups are kept 35 days and copied to a second region.*
+**Implemented in Iteration 27** ([`src/challenges/one-backup-plan-for-every-store.json`](../src/challenges/one-backup-plan-for-every-store.json)), verified against SolutionValidator 0.44.0 on 2026-12-28. It is the twenty-fourth challenge in the list.
 
-- `recoverable` with `retentionDays: 35` and `otherRegion: true` for both stores, through the plan's resources (since 0.23.0).
-- Editor: the plan's copy regions are a checklist of the challenge's regions, like replica regions ([design.md §28](design.md#28-regions--decided-2026-12-27)).
-- Checked briefly: a plan that covers only the table fails the bucket.
+*The shop's Lambda function keeps the orders in a DynamoDB table and the invoices in an S3 bucket, both in eu-west-1. The auditors want every order and every invoice restorable for 35 days, also if eu-west-1 is lost, and the team wants one place where the backups of every store are set.*
+
+**Setup:**
+- **Palette:**
+  - API Gateway and a Lambda function;
+  - a DynamoDB table (region, point-in-time recovery) and an S3 bucket (region), both offering eu-west-1, eu-central-1 and us-east-1;
+  - an AWS Backup plan: its resources, a checklist of tables and buckets; its retention; and its copy regions, a checklist of the same regions.
+- **Provided:** Customers (`core.internet`, locked).
+- **Roles:** `order-store`, `invoice-store`.
+- **Analysis:** logical level, `pack-defaults`.
+- **Difficulty:** intermediate.
+
+| Requirement | SolutionValidator check |
+|---|---|
+| `place-orders` | `reachable` from Customers to the order store, `action: "write"` |
+| `store-invoices` | `reachable` from Customers to the invoice store, `action: "write"` |
+| `backup-orders` | `recoverable` for the order store, `retentionDays: 35`, `otherRegion: true` |
+| `backup-invoices` | the same for the invoice store |
+
+The plan's `resources` decide what it covers. Its `copyToRegions` count as another region only when they differ from the store's own region, so the stores need a region: a new one gets the first the challenge lists.
+
+**Editor:**
+- **Copy regions:** the plan's copy regions are a checklist of the challenge's regions, like replica regions ([design.md §28](design.md#28-regions--decided-2026-12-27)).
+- **Starting retention:** a new plan's retention starts at its minimum, 1 day, because the pack has no default and unset it would leave every backup requirement `undecidable` ([design.md §26](design.md#26-number-settings--decided-2026-12-27)).
+- **Icon:** backup plans get one.
+- **Wording:** a store's own backups now read "keeps no backups of its own", so that the sentence next to a plan's evidence does not contradict it.
+
+**Not checked:** that one plan covers both stores. A plan for each store passes, and a fixture records it; the walkthrough explains why one plan is better.
+
+**Verification** ([fixtures](../test/fixtures/challenges/one-backup-plan-for-every-store/)):
+- **Pass:**
+  - the reference;
+  - a plan for each store;
+  - copies in two other regions.
+- **Fail:**
+  - backups kept for a week, and a new plan's 1 day (`RETENTION_TOO_SHORT`);
+  - copies in the stores' own region, and no copies (`BACKUP_COPY_MISSING`);
+  - point-in-time recovery instead of the plan (`backup-orders`);
+  - the plan covers only the table (`backup-invoices`);
+  - the copy is in the bucket's region (`backup-invoices`);
+  - the function may not write the invoices (`store-invoices`).
+- **Incomplete:** no invoice store yet.
+
+Every requirement and every connection is decidable.
+
+**Walkthrough:**
+- **Three steps:** accept orders and keep their invoices; back up the orders and copy the backups to a second region; add the invoices to the same plan.
+- **Three typical mistakes:** backups kept for a week, copies in the stores' own region, point-in-time recovery instead of the plan.
+- **Glossary:** backup plan (new).
 
 ### C26. Read a secret without the internet (candidate)
 

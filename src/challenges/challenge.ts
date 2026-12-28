@@ -29,8 +29,9 @@ export interface PaletteEntry {
    */
   readonly references?: Readonly<Record<string, readonly string[]>>;
   /**
-   * For a type with a region (its `redundancy` trait binds one): the regions the editor offers,
-   * for its region and its replica regions. New components get the first (design.md §28).
+   * For a type with a region (its `redundancy` trait binds one) or with backup copy regions (its
+   * `backup` trait binds them): the regions the editor offers, for its region, its replica regions
+   * and its copy regions. New components get the first as their region (design.md §28).
    */
   readonly regions?: readonly string[];
 }
@@ -162,7 +163,10 @@ function parsePalette(value: unknown, registry: Registry, errors: string[]): Pal
   });
 }
 
-/** A palette entry's `regions`: different region names, for a type whose pack binds a region. */
+/**
+ * A palette entry's `regions`: different region names, for a type whose pack binds a region or
+ * the regions its backups are copied to.
+ */
 function parseRegions(
   value: unknown,
   type: ComponentType,
@@ -170,7 +174,7 @@ function parseRegions(
   errors: string[],
 ): string[] | undefined {
   if (value === undefined) return undefined;
-  if (typeof type.traits.redundancy?.region !== "object") {
+  if (typeof type.traits.redundancy?.region !== "object" && !type.traits.backup?.copyRegions) {
     errors.push(`${path}.regions: ${type.id} has no region property.`);
     return undefined;
   }

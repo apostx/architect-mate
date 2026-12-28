@@ -303,11 +303,12 @@ The product owner chose **variant A, "a number box with the unit"**, on 2026-12-
 - **A whole-number setting** (a property of type `integer`) is a number box. Its unit comes from the pack's title ("days" from "Backup retention (days)") and stands after the box; the range and the default from the schema stand under it ("From 0 to 35. The default is 1."), then the pack's help.
 - **Only valid values are stored:** a whole number within the schema's `minimum` and `maximum`. While the box holds anything else, it and the range are marked invalid, and leaving the box shows the stored value again. An empty box, or "Use the default" (shown while a value is set), removes the property, so the pack default applies; the box then shows the default as its placeholder.
 - **On/off settings without a pack default start off.** When the player adds a component, every boolean property that the challenge lists for its type and that has no default in the pack is set to off, as a new subnet gets an availability zone (§21), so that a design is never undecidable only because the player has not touched a checkbox, and an unchecked box means what it shows. Only RDS's TLS only is such a setting so far. The walkthrough's solutions set it explicitly.
+- **Whole-number settings without a pack default start at their minimum** (iteration 27, chosen under the delegation of §8 for C25): a new AWS Backup plan's retention starts at 1 day, so that its backup requirements are decided (as failing) instead of `undecidable`. The box cannot be emptied, and "Use the default" is not offered, because there is no default to fall back to; an empty box shows the stored value again. The other option, leaving it unset with a "Not set" note, would let a completed design be `undecidable` (§12).
 - **Wording:** the walkthrough says "Backup retention: 7 days", and evidence names a setting without its unit ("does not set backup retention") and says "1 day" for one.
 
 **C13, "A database that survives a zone failure"** ([challenges.md](challenges.md#c13-a-database-that-survives-a-zone-failure)), uses it.
 
-**Not built:** decimal numbers (`number`), and free text outside a list item and lists of strings other than regions (§28); the editor still says "this kind of setting cannot be edited yet" for them.
+**Not built:** decimal numbers (`number`), whole-number settings without a default or a minimum, and free text outside a list item and lists of strings other than regions (§28); the editor still says "this kind of setting cannot be edited yet" for them.
 
 ## 27. Results per component — Decided (2026-12-27)
 
@@ -333,11 +334,11 @@ The product owner chose **variant A, "the region as a setting, shown on the card
 
 - **The challenge lists the regions.** A palette entry of a type whose pack's `redundancy` trait binds a region (`region`) may have `regions`, such as `["eu-west-1", "eu-central-1", "us-east-1"]`, like `failureDomains` for subnets (§21).
 - **The region is a select** in the inspector, with those regions. A component the player adds gets the first one, as a new subnet gets an availability zone, so that a design is never undecidable for want of a region.
-- **Replica regions** (the trait's `replicaRegions`, a list of strings) are a checklist of the same regions. The component's own region is marked "its own region" but stays offered: a replica there is a typical mistake, and SolutionValidator says why it fails.
+- **Replica regions** (the trait's `replicaRegions`, a list of strings) are a checklist of the same regions, and so are the regions a backup plan copies to (the `backup` trait's `copyRegions`, iteration 27). A type with copy regions but no region of its own, such as the backup plan, may list `regions` too. The component's own region is marked "its own region" but stays offered: a replica there is a typical mistake, and SolutionValidator says why it fails.
 - **The card shows its region** (a pin) and, with a dashed border, each replica region ("Replica in eu-central-1"). The canvas layout does not change: every AWS component stays in the one AWS area (§18).
 - The properties come from the pack's trait, so the game knows no provider. Whether a component survives the loss of a region is SolutionValidator's verdict (`redundant` with `level: "region"`).
 
-**C15, "Keep a copy of the orders in another region"** ([challenges.md](challenges.md#c15-keep-a-copy-of-the-orders-in-another-region)), uses it.
+**C15, "Keep a copy of the orders in another region"** ([challenges.md](challenges.md#c15-keep-a-copy-of-the-orders-in-another-region)), uses it, and C25 uses the copy regions ([challenges.md](challenges.md#c25-one-backup-plan-for-every-store)).
 
 **Copies through other components:** S3 replication's `replicateTo` is a list of references, a checklist (§25), and needs no new control. Since SolutionValidator 0.44.0 it is one-way ([solution-validator#131](https://github.com/apostx/solution-validator/issues/131)), and C15 uses it (iteration 25).
 

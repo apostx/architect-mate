@@ -40,7 +40,7 @@ const TEMPLATES: Partial<Record<EvidenceCode, string>> = {
 /** Backup codes whose `source` is the component itself: its own backups. */
 const OWN_BACKUP_TEMPLATES: Partial<Record<EvidenceCode, string>> = {
   BACKUP_SUFFICIENT: "{component} keeps backups as required.",
-  BACKUP_OFF: "{component} keeps no backups.",
+  BACKUP_OFF: "{component} keeps no backups of its own.",
   POINT_IN_TIME_MISSING: "{component} keeps backups without point-in-time recovery.",
   RETENTION_TOO_SHORT: "{component} keeps backups for {days} days, fewer than {required}.",
   RETENTION_NOT_MODELED: "How long {component} keeps backups is not modeled.",

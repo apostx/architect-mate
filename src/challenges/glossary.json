@@ -297,6 +297,11 @@
       "id": "event-rule",
       "term": "Event rule",
       "definition": "A rule on an event bus: a pattern that events must match, such as their type, and the targets that get each match. Every rule gets every event, so two rules with the same pattern both deliver it."
+    },
+    {
+      "id": "backup-plan",
+      "term": "Backup plan",
+      "definition": "A plan of AWS Backup: it backs up the resources it selects on a schedule, keeps each recovery point for a number of days, and can copy it to backup vaults in other regions. One plan gives many stores the same rules."
     }
   ]
 }

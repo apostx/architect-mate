@@ -127,7 +127,7 @@ describe("C7, protect the orders data", () => {
     );
     expect(texts("Deletion protection, but no point-in-time recovery")).toEqual([
       "Orders table does not set point-in-time recovery; the default, false, applies.",
-      "Orders table keeps no backups.",
+      "Orders table keeps no backups of its own.",
     ]);
   });
 });

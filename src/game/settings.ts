@@ -10,11 +10,12 @@ import { setProperty } from "./solution";
 type IntegerSchema = Extract<PropertySchema, { type: "integer" }>;
 
 /**
- * Turns off every on/off setting that the challenge lists for a new component and that has no
- * default in the pack, such as an RDS database's TLS only. Unset, such a setting is undecidable,
- * and an unchecked box would show something the model does not say.
+ * Starts the settings that the challenge lists for a new component and that have no default in
+ * the pack: an on/off setting, such as an RDS database's TLS only, starts off, and a whole-number
+ * setting with a minimum, such as a backup plan's retention, starts at its minimum. Unset, such a
+ * setting is undecidable, and the box would show something the model does not say.
  */
-export function startSettingsOff(
+export function startSettings(
   solution: Solution,
   registry: Registry,
   palette: readonly PaletteEntry[],
@@ -27,9 +28,12 @@ export function startSettingsOff(
   let next = solution;
   for (const name of listed) {
     const schema = type.properties[name];
-    if (schema?.type !== "boolean" || schema.default !== undefined) continue;
+    if (!schema || schema.default !== undefined) continue;
     if (component.properties?.[name] !== undefined) continue;
-    next = setProperty(next, id, name, false);
+    if (schema.type === "boolean") next = setProperty(next, id, name, false);
+    else if (schema.type === "integer" && schema.minimum !== undefined) {
+      next = setProperty(next, id, name, schema.minimum);
+    }
   }
   return next;
 }
@@ -62,14 +66,16 @@ export function rangeHint(schema: IntegerSchema): string | undefined {
 
 /**
  * Reads what the player typed into a number setting. An empty box removes the value, so the pack
- * default applies; anything that is not a whole number within the schema's range is not stored.
+ * default applies; without a default, it is not stored either. Anything that is not a whole number
+ * within the schema's range is not stored.
  */
 export function readInteger(
   text: string,
   schema: IntegerSchema,
 ): { readonly ok: true; readonly value: number | undefined } | { readonly ok: false } {
   const trimmed = text.trim();
-  if (trimmed === "") return { ok: true, value: undefined };
+  if (trimmed === "")
+    return schema.default === undefined ? { ok: false } : { ok: true, value: undefined };
   if (!/^-?\d+$/.test(trimmed)) return { ok: false };
   const value = Number(trimmed);
   if (!Number.isSafeInteger(value)) return { ok: false };
