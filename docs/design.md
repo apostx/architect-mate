@@ -199,7 +199,7 @@ The editor reads everything from the types' traits in the packs, so it has no AW
 
 **Since SolutionValidator 0.26.0** (Iteration 7), the reduced form is lifted: the three issues are fixed. The servers' and the database's endpoint setting is back in C3 and C4, security groups are needed (a component without one gets the VPC's default group, which lets in only its own members), and evidence names the default group: "Orders LB has no security group of its own, so the default one of Orders VPC applies", "No rule of the default security group of Orders VPC matches …". A card's inspector says when the default group applies to it.
 
-**Not built:** network ACLs in a challenge (the editor supports them through their traits, no challenge uses them yet; NAT gateways came with C5 in Iteration 7, gateway endpoints with §25 and interface endpoints with §30), IP address ranges (`level: "detailed"`), and automatic layout of what is placed. Availability zones came with §21.
+**Not built:** network ACLs in a challenge (the editor supports them through their traits, no challenge uses them yet; NAT gateways came with C5 in Iteration 7, gateway endpoints with §25, interface endpoints with §30 and VPC peering with §31), IP address ranges (`level: "detailed"`), and automatic layout of what is placed. Availability zones came with §21.
 
 ## 21. High availability editing — Decided (2026-12-25)
 
@@ -374,7 +374,25 @@ Implemented in `src/ui/PropertyEditor.tsx`, `src/challenges/challenge.ts` and `s
 
 **Not built:** connections drawn through the endpoint (variant B), endpoint policies, and the endpoint's own DNS names, which the model does not follow.
 
-## 31. Open questions
+## 31. VPC peering — Decided (2026-12-28)
+
+**Variant A, "routes in the subnets, the peering as a card"**, was chosen on 2026-12-28 under the delegation for iterations 21 to 40 (§8), from two designs on page 15 of the design canvas, for C27's two VPCs. The other, B, drew the peering connection as a bridge on the boundary between the two VPCs, with the connection passing through it, and its inspector set a route to the other VPC in each checked subnet ("Route from these subnets"). It was quicker, but the game would write routes for the player and hide the step the challenge teaches, the route back, and the line through the bridge would be drawn by the game, not established by SolutionValidator. It also departed from §25, where routes are set in the zone, not from the endpoint.
+
+**Implemented** in `src/game/network.ts`, `src/ui/NetworkSections.tsx`, `src/ui/Canvas.tsx` and `src/ui/icons.tsx`:
+
+- **A network link is an ordinary card** (its type has the `network-link` trait and no zone, gateway, router or filter trait), drawn outside the VPCs. The networks it connects are a checklist (§25), offering the types the palette's `references` names (C27: VPCs).
+- **The card says what it connects** ("Connects Reporting VPC and Shop VPC"), read from the trait's `networks` property, so the game knows no provider.
+- **Routes stay in the zone's inspector** (§20). Once a link names the zone's network, or a zone it is in, the destination select offers the link's other networks under "Linked networks", and choosing one picks a link that connects it as the gateway. The gateway select offers network links next to gateways, and a zone can add a route when the solution has either.
+- **The help text** of the routes says "Another network is a destination once a VPC peering connection connects it to this one" when the palette offers a network link, with the type's label from the pack.
+- **Icon:** a chain link, in the network colour.
+
+Whether traffic crosses the link is SolutionValidator's verdict: without the route back it fails (`LINK_RETURN_ROUTE_MISSING`), and without a route through the link too (`LINK_ROUTE_MISSING`).
+
+**C27, "Connect two VPCs"** ([challenges.md](challenges.md#c27-connect-two-vpcs)), uses it.
+
+**Not built:** subnets of the other network as destinations (the pack allows them; the select offers whole networks), transit gateways and hubs, VPN connections, and the links drawn on the canvas between the card and its networks.
+
+## 32. Open questions
 
 These come from the vision or from the work so far. None is decided; ask the product owner before building anything that depends on them.
 
@@ -383,4 +401,4 @@ These come from the vision or from the work so far. None is decided; ask the pro
 | Q5 | Is a sandbox (free design) mode wanted later? | Not a first-release requirement. |
 | Q8 | Should GitHub Pages serve every `main` push or only releases? | Currently every push to `main`. |
 
-Decided: Q1 (§11), Q2 (§12), Q3 (§14), Q4 (§13), Q6 (§15), Q7 (§16), Q9 (§17), Q10 (§18). The network editor's layout, the high availability editing, the encryption key select, the sign-in badge, the receive chevrons, the gateway endpoint controls, the number box, the rows per component, the region setting, the failover record's targets and the interface endpoint's card were chosen without an open question (§20 to §30).
+Decided: Q1 (§11), Q2 (§12), Q3 (§14), Q4 (§13), Q6 (§15), Q7 (§16), Q9 (§17), Q10 (§18). The network editor's layout, the high availability editing, the encryption key select, the sign-in badge, the receive chevrons, the gateway endpoint controls, the number box, the rows per component, the region setting, the failover record's targets, the interface endpoint's card and the VPC peering card were chosen without an open question (§20 to §31).

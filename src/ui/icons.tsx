@@ -152,6 +152,9 @@ const PATHS: Record<string, ReactNode> = {
       <path d="M3 3v5h5M12 7v5l3 2" />
     </>
   ),
+  link: (
+    <path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1" />
+  ),
   plug: <path d="M9 7V3M15 7V3M7 7h10v4a5 5 0 0 1-10 0V7zM12 16v5" />,
   bolt: <path d="M13 3 5 14h6l-1 7 8-11h-6l1-7z" />,
 };
@@ -188,6 +191,7 @@ const TYPE_ICONS: Record<string, IconName> = {
   "aws.eventbridge": "hub",
   "aws.backup-plan": "history",
   "aws.interface-endpoint": "plug",
+  "aws.vpc-peering": "link",
 };
 
 const CATEGORY_ICONS: Record<string, IconName> = {

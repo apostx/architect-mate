@@ -27,6 +27,7 @@ import {
   gatewayServices,
   gatewayZones,
   isDrawn,
+  linkNetworks,
   membersOf,
   paletteTypeWith,
   presentationOf,
@@ -232,8 +233,8 @@ export function Canvas({
 
     /**
      * The key that encrypts a card and the user pool that signs in its callers, for a key or a
-     * user pool what uses it, and for an interface endpoint what it reaches (design.md §22, §23,
-     * §30).
+     * user pool what uses it, for an interface endpoint what it reaches, and for a network link
+     * the networks it connects (design.md §22, §23, §30, §31).
      */
     const referencesOf = (component: Component) => {
       const key = keyOf(registry, component);
@@ -243,6 +244,7 @@ export function Canvas({
       const signedIn = labels(signsInFor(solution, registry, component.id));
       const endpoint = privateEndpointOf(registry, component);
       const reached = endpoint ? endpoint.services.map((id) => label(id)) : [];
+      const connected = linkNetworks(registry, component).map((id) => label(id));
       return {
         encryptionKey: key === undefined ? undefined : label(key),
         authorizer: authorizer === undefined ? undefined : label(authorizer),
@@ -254,6 +256,8 @@ export function Canvas({
           ...(endpoint?.privateDns === undefined
             ? []
             : [`Private DNS ${endpoint.privateDns ? "on" : "off"}`]),
+          // A network link: the networks it connects (design.md §31).
+          ...(connected.length > 0 ? [`Connects ${listOf(connected)}`] : []),
         ],
       };
     };

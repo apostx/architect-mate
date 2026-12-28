@@ -246,6 +246,51 @@ export function servedDestinations(
   return [...served].map(([service, gateways]) => ({ service, gateways }));
 }
 
+/** The networks a network link connects, from its type's `network-link` trait (design.md §31). */
+export function linkNetworks(registry: Registry, component: Component): string[] {
+  const property = registry.getType(component.type)?.traits["network-link"]?.networks?.property;
+  const value = property === undefined ? undefined : component.properties?.[property];
+  return typeof value === "string" ? [value] : boundIds(component, property);
+}
+
+/** A destination a zone's routes may name: another network that a link connects to its own. */
+export interface LinkedNetwork {
+  readonly network: string;
+  /** The links that connect it, in the solution's order. */
+  readonly links: readonly string[];
+}
+
+/**
+ * The networks the routes of a zone may send traffic to through a network link (design.md
+ * §31): the other networks of each link that names the zone or a zone it is in, such as the
+ * other VPC of a peering connection. Whether such a route works is decided by SolutionValidator.
+ */
+export function linkedNetworks(
+  solution: Solution,
+  registry: Registry,
+  zone: string,
+): LinkedNetwork[] {
+  const own = new Set([zone, ...zoneChain(solution, registry, zone)]);
+  const byId = new Map(solution.components.map((component) => [component.id, component]));
+  const linked = new Map<string, string[]>();
+  for (const link of solution.components) {
+    const networks = linkNetworks(registry, link).filter((id) => isZone(registry, byId.get(id)));
+    if (!networks.some((network) => own.has(network))) continue;
+    for (const network of networks) {
+      if (own.has(network)) continue;
+      const links = linked.get(network) ?? [];
+      if (!links.includes(link.id)) links.push(link.id);
+      linked.set(network, links);
+    }
+  }
+  return [...linked].map(([network, links]) => ({ network, links }));
+}
+
+/** Whether a type is a network link, such as a VPC peering connection. */
+export function isNetworkLink(registry: Registry, type: string): boolean {
+  return registry.getType(type)?.traits["network-link"] !== undefined;
+}
+
 /**
  * What moves with a zone: the components placed in it (at any depth) and the gateways attached
  * to it or to a zone in it.

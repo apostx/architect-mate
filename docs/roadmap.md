@@ -1,6 +1,6 @@
 # Roadmap
 
-> **Status:** 2026-12-28 · **Current iteration: 28 (Read a secret without the internet), in review**, approved together with iterations 21 to 30 on 2026-12-28
+> **Status:** 2026-12-28 · **Current iteration: 29 (Connect two VPCs), in review**, approved together with iterations 21 to 30 on 2026-12-28
 
 Only the current iteration is a commitment. Later iterations are proposals: their scope is confirmed with the product owner before each one starts. Decisions and open questions are in [design.md](design.md).
 
@@ -34,8 +34,8 @@ Only the current iteration is a commitment. Later iterations are proposals: thei
 | 25 | Share files between servers in two zones | 0.25.0 | Done (released 2026-12-28) |
 | 26 | Route order events with EventBridge | 0.26.0 | Done (released 2026-12-28) |
 | 27 | One backup plan for every store | 0.27.0 | Done (released 2026-12-28) |
-| 28 | Read a secret without the internet | 0.28.0 | In review (2026-12-28) |
-| 29 | Connect two VPCs | 0.29.0 | Approved 2026-12-28 |
+| 28 | Read a secret without the internet | 0.28.0 | Done (released 2026-12-28) |
+| 29 | Connect two VPCs | 0.29.0 | In review (2026-12-28) |
 | 30 | Undo and redo | 0.30.0 | Approved 2026-12-28 |
 
 On 2026-12-24 the product owner approved iterations 2 to 5 together ("all of them can go"). The order is the developer AI's: the smallest and most independent first; the diagram style before the walkthrough and the networks, because both draw diagrams and network zones can reuse DomainMap's regions. Each iteration that changes the UI starts with designs for the product owner to choose from (design.md §8).
@@ -296,15 +296,15 @@ Out of scope for iterations 11 to 20: new modes, scoring, accounts and persisten
 
 1. **C25, "One backup plan for every store"** ([challenges.md](challenges.md#c25-one-backup-plan-for-every-store)): one AWS Backup plan backs up the orders table and the invoices bucket for 35 days and copies the backups to a second region. Verified against 0.44.0, with twelve fixtures, a walkthrough of three steps and three typical mistakes, and one glossary term. The plan's copy regions are a checklist of the challenge's regions, and a new plan's retention starts at its minimum (chosen under the delegation, design.md §26).
 
-## Iteration 28 — Read a secret without the internet (in review)
+## Iteration 28 — Read a secret without the internet (done, 0.28.0)
 
 1. **Designs first** for interface VPC endpoints: the endpoint in subnets, its security group, the services it reaches and private DNS. Two designs on page 14 of the design canvas; variant A, a card that says what it reaches, was chosen under the delegation ([design.md §30](design.md#30-interface-endpoints--decided-2026-12-28)).
 2. **C26, "Read a secret without the internet"** ([challenges.md](challenges.md#c26-read-a-secret-without-the-internet)): a checkout function in a private subnet reads the payment key through an interface VPC endpoint for Secrets Manager (`reachable` with `private`). Verified against 0.44.0, with ten fixtures, a walkthrough of two steps and three typical mistakes, and two glossary terms.
 
-## Iteration 29 — Connect two VPCs (approved 2026-12-28)
+## Iteration 29 — Connect two VPCs (in review)
 
-1. **Designs first** for two VPCs on one canvas and the peering connection between them, with routes to the other VPC.
-2. **C27, "Connect two VPCs"** ([challenges.md](challenges.md#c27-connect-two-vpcs-candidate)): servers in one VPC read a database in another through a peering connection, with a route in each direction.
+1. **Designs first** for two VPCs on one canvas and the peering connection between them, with routes to the other VPC. Two designs on page 15 of the design canvas; variant A, routes in the subnets with the peering as a card, was chosen under the delegation ([design.md §31](design.md#31-vpc-peering--decided-2026-12-28)).
+2. **C27, "Connect two VPCs"** ([challenges.md](challenges.md#c27-connect-two-vpcs)): the report server in one VPC reads the orders database in another through a VPC peering connection, with a route in each direction (`reachable` and `not-reachable`). Verified against 0.44.0, with eight fixtures, a walkthrough of two steps and three typical mistakes, and one glossary term.
 
 ## Iteration 30 — Undo and redo (approved 2026-12-28)
 
