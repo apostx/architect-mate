@@ -152,6 +152,7 @@ const PATHS: Record<string, ReactNode> = {
       <path d="M3 3v5h5M12 7v5l3 2" />
     </>
   ),
+  plug: <path d="M9 7V3M15 7V3M7 7h10v4a5 5 0 0 1-10 0V7zM12 16v5" />,
   bolt: <path d="M13 3 5 14h6l-1 7 8-11h-6l1-7z" />,
 };
 
@@ -186,6 +187,7 @@ const TYPE_ICONS: Record<string, IconName> = {
   "aws.efs": "folder",
   "aws.eventbridge": "hub",
   "aws.backup-plan": "history",
+  "aws.interface-endpoint": "plug",
 };
 
 const CATEGORY_ICONS: Record<string, IconName> = {

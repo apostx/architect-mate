@@ -1,0 +1,171 @@
+{
+  "schemaVersion": 1,
+  "packs": ["core", "aws"],
+  "components": [
+    {
+      "id": "customers",
+      "type": "core.internet",
+      "label": "Customers",
+      "meta": {
+        "position": {
+          "x": 0,
+          "y": 200
+        }
+      }
+    },
+    {
+      "id": "checkout-api",
+      "type": "aws.api-gateway",
+      "label": "Checkout API",
+      "properties": {
+        "routes": [
+          {
+            "path": "/checkout",
+            "target": "check-out"
+          }
+        ]
+      },
+      "meta": {
+        "position": {
+          "x": 260,
+          "y": 200
+        }
+      }
+    },
+    {
+      "id": "shop-vpc",
+      "type": "aws.vpc",
+      "label": "Shop VPC",
+      "meta": {
+        "position": {
+          "x": 520,
+          "y": 40
+        },
+        "size": {
+          "width": 560,
+          "height": 640
+        }
+      }
+    },
+    {
+      "id": "private-subnet",
+      "type": "aws.subnet",
+      "label": "Private subnet",
+      "placement": ["shop-vpc"],
+      "meta": {
+        "position": {
+          "x": 560,
+          "y": 100
+        },
+        "size": {
+          "width": 480,
+          "height": 540
+        }
+      }
+    },
+    {
+      "id": "check-out",
+      "type": "aws.lambda",
+      "label": "Check out",
+      "roles": ["checkout"],
+      "placement": ["private-subnet"],
+      "properties": {
+        "permissions": [
+          {
+            "resource": "payment-key",
+            "access": "read"
+          }
+        ]
+      },
+      "meta": {
+        "position": {
+          "x": 600,
+          "y": 160
+        }
+      }
+    },
+    {
+      "id": "check-out-security-group",
+      "type": "aws.security-group",
+      "label": "Check out security group",
+      "properties": {
+        "attachedTo": ["check-out"],
+        "rules": [
+          {
+            "direction": "outbound",
+            "peer": "any"
+          }
+        ]
+      }
+    },
+    {
+      "id": "payment-key",
+      "type": "aws.secret",
+      "label": "Payment key",
+      "roles": ["payment-key"],
+      "meta": {
+        "position": {
+          "x": 1180,
+          "y": 200
+        }
+      }
+    },
+    {
+      "id": "secrets-endpoint",
+      "type": "aws.interface-endpoint",
+      "label": "Secrets Manager endpoint",
+      "placement": ["private-subnet"],
+      "properties": {
+        "services": ["payment-key"]
+      },
+      "meta": {
+        "position": {
+          "x": 600,
+          "y": 380
+        }
+      }
+    },
+    {
+      "id": "secrets-endpoint-security-group",
+      "type": "aws.security-group",
+      "label": "Secrets Manager endpoint security group",
+      "properties": {
+        "attachedTo": ["secrets-endpoint"],
+        "rules": []
+      }
+    }
+  ],
+  "intents": [
+    {
+      "id": "customers-to-checkout-api",
+      "from": "customers",
+      "to": "checkout-api",
+      "action": "invoke",
+      "port": "https"
+    },
+    {
+      "id": "checkout-api-to-check-out",
+      "from": "checkout-api",
+      "to": "check-out",
+      "action": "invoke"
+    },
+    {
+      "id": "check-out-to-payment-key",
+      "from": "check-out",
+      "to": "payment-key",
+      "action": "read"
+    }
+  ],
+  "meta": {
+    "note": "Typical mistake: the endpoint lets nobody in. The endpoint's security group has no rule that lets in the function, so its calls are dropped. Let in the function's security group on HTTPS.",
+    "expected": {
+      "status": "evaluated",
+      "verdict": "fail",
+      "requirements": {
+        "take-checkouts": "pass",
+        "read-key": "fail",
+        "avoid-the-internet": "fail"
+      }
+    }
+  }
+}

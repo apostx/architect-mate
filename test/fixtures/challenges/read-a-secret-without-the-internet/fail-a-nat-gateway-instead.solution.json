@@ -1,0 +1,217 @@
+{
+  "schemaVersion": 1,
+  "packs": ["core", "aws"],
+  "components": [
+    {
+      "id": "customers",
+      "type": "core.internet",
+      "label": "Customers",
+      "meta": {
+        "position": {
+          "x": 0,
+          "y": 200
+        }
+      }
+    },
+    {
+      "id": "checkout-api",
+      "type": "aws.api-gateway",
+      "label": "Checkout API",
+      "properties": {
+        "routes": [
+          {
+            "path": "/checkout",
+            "target": "check-out"
+          }
+        ]
+      },
+      "meta": {
+        "position": {
+          "x": 260,
+          "y": 200
+        }
+      }
+    },
+    {
+      "id": "shop-vpc",
+      "type": "aws.vpc",
+      "label": "Shop VPC",
+      "meta": {
+        "position": {
+          "x": 520,
+          "y": 40
+        },
+        "size": {
+          "width": 820,
+          "height": 640
+        }
+      }
+    },
+    {
+      "id": "private-subnet",
+      "type": "aws.subnet",
+      "label": "Private subnet",
+      "placement": ["shop-vpc"],
+      "meta": {
+        "position": {
+          "x": 560,
+          "y": 100
+        },
+        "size": {
+          "width": 480,
+          "height": 540
+        }
+      }
+    },
+    {
+      "id": "check-out",
+      "type": "aws.lambda",
+      "label": "Check out",
+      "roles": ["checkout"],
+      "placement": ["private-subnet"],
+      "properties": {
+        "permissions": [
+          {
+            "resource": "payment-key",
+            "access": "read"
+          }
+        ]
+      },
+      "meta": {
+        "position": {
+          "x": 600,
+          "y": 160
+        }
+      }
+    },
+    {
+      "id": "check-out-security-group",
+      "type": "aws.security-group",
+      "label": "Check out security group",
+      "properties": {
+        "attachedTo": ["check-out"],
+        "rules": [
+          {
+            "direction": "outbound",
+            "peer": "any"
+          }
+        ]
+      }
+    },
+    {
+      "id": "payment-key",
+      "type": "aws.secret",
+      "label": "Payment key",
+      "roles": ["payment-key"],
+      "meta": {
+        "position": {
+          "x": 1460,
+          "y": 200
+        }
+      }
+    },
+    {
+      "id": "public-subnet",
+      "type": "aws.subnet",
+      "label": "Public subnet",
+      "placement": ["shop-vpc"],
+      "meta": {
+        "position": {
+          "x": 1080,
+          "y": 100
+        },
+        "size": {
+          "width": 220,
+          "height": 220
+        }
+      }
+    },
+    {
+      "id": "shop-igw",
+      "type": "aws.internet-gateway",
+      "label": "Internet gateway",
+      "properties": {
+        "attachedTo": ["shop-vpc"]
+      },
+      "meta": {
+        "position": {
+          "x": 1300,
+          "y": 480
+        }
+      }
+    },
+    {
+      "id": "shop-nat",
+      "type": "aws.nat-gateway",
+      "label": "NAT gateway",
+      "placement": ["public-subnet"],
+      "meta": {
+        "position": {
+          "x": 1120,
+          "y": 180
+        }
+      }
+    },
+    {
+      "id": "public-subnet-route-table",
+      "type": "aws.route-table",
+      "label": "Public subnet route table",
+      "properties": {
+        "routes": [
+          {
+            "destination": "internet",
+            "gateway": "shop-igw"
+          }
+        ],
+        "associations": ["public-subnet"]
+      }
+    },
+    {
+      "id": "private-subnet-route-table",
+      "type": "aws.route-table",
+      "label": "Private subnet route table",
+      "properties": {
+        "routes": [
+          {
+            "destination": "internet",
+            "gateway": "shop-nat"
+          }
+        ],
+        "associations": ["private-subnet"]
+      }
+    }
+  ],
+  "intents": [
+    {
+      "id": "customers-to-checkout-api",
+      "from": "customers",
+      "to": "checkout-api",
+      "action": "invoke",
+      "port": "https"
+    },
+    {
+      "id": "checkout-api-to-check-out",
+      "from": "checkout-api",
+      "to": "check-out",
+      "action": "invoke"
+    },
+    {
+      "id": "check-out-to-payment-key",
+      "from": "check-out",
+      "to": "payment-key",
+      "action": "read"
+    }
+  ],
+  "meta": {
+    "note": "Typical mistake: a NAT gateway instead. The private subnet routes to the internet through a NAT gateway, so the function reaches Secrets Manager's public address. The key arrives, but it crosses the internet. Use an interface endpoint instead.",
+    "expected": {
+      "status": "evaluated",
+      "verdict": "fail",
+      "requirements": {
+        "take-checkouts": "pass",
+        "read-key": "pass",
+        "avoid-the-internet": "fail"
+      }
+    }
+  }
+}

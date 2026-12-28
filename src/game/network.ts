@@ -182,6 +182,38 @@ export function gatewayServices(registry: Registry, component: Component): strin
   return boundIds(component, registry.getType(component.type)?.traits.gateway?.services?.property);
 }
 
+/** What a private endpoint reaches, and whether their names resolve to it (design.md §30). */
+export interface PrivateEndpoint {
+  readonly services: readonly string[];
+  /** Private DNS: on, off, or `undefined` when the model does not say. */
+  readonly privateDns: boolean | undefined;
+}
+
+/**
+ * The services a private endpoint reaches, from its type's `private-endpoint` trait, such as the
+ * secrets of an interface VPC endpoint, and its private DNS, set or the pack's default.
+ * `undefined` for other components. Whether a connection goes through it is SolutionValidator's
+ * verdict.
+ */
+export function privateEndpointOf(
+  registry: Registry,
+  component: Component,
+): PrivateEndpoint | undefined {
+  const type = registry.getType(component.type);
+  const trait = type?.traits["private-endpoint"];
+  if (!type || !trait) return undefined;
+  const value = component.properties?.[trait.services.property];
+  const services =
+    typeof value === "string" ? [value] : boundIds(component, trait.services.property);
+  const resolves = trait.resolves ?? true;
+  if (typeof resolves === "boolean") return { services, privateDns: resolves };
+  const set = component.properties?.[resolves.property];
+  const fallback = type.properties[resolves.property]?.default;
+  const privateDns =
+    typeof set === "boolean" ? set : typeof fallback === "boolean" ? fallback : undefined;
+  return { services, privateDns };
+}
+
 /** A destination a zone's routes may name besides the internet: a service a gateway serves. */
 export interface ServedDestination {
   readonly service: string;

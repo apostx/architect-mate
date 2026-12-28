@@ -199,7 +199,7 @@ The editor reads everything from the types' traits in the packs, so it has no AW
 
 **Since SolutionValidator 0.26.0** (Iteration 7), the reduced form is lifted: the three issues are fixed. The servers' and the database's endpoint setting is back in C3 and C4, security groups are needed (a component without one gets the VPC's default group, which lets in only its own members), and evidence names the default group: "Orders LB has no security group of its own, so the default one of Orders VPC applies", "No rule of the default security group of Orders VPC matches …". A card's inspector says when the default group applies to it.
 
-**Not built:** network ACLs and VPC endpoints in a challenge (the editor supports them through their traits, no challenge uses them yet; NAT gateways came with C5 in Iteration 7), IP address ranges (`level: "detailed"`), and automatic layout of what is placed. Availability zones came with §21.
+**Not built:** network ACLs in a challenge (the editor supports them through their traits, no challenge uses them yet; NAT gateways came with C5 in Iteration 7, gateway endpoints with §25 and interface endpoints with §30), IP address ranges (`level: "detailed"`), and automatic layout of what is placed. Availability zones came with §21.
 
 ## 21. High availability editing — Decided (2026-12-25)
 
@@ -292,7 +292,7 @@ The product owner chose **variant A, "each setting where the model keeps it"**, 
 
 **C6, "Private access to object storage"** ([challenges.md](challenges.md#c6-private-access-to-object-storage)), uses it.
 
-**Not built:** setting routes from the endpoint (variant B), interface endpoints, endpoint policies, and the prefix lists AWS uses for these routes: a route names the bucket, as the pack models it.
+**Not built:** setting routes from the endpoint (variant B), endpoint policies, and the prefix lists AWS uses for these routes: a route names the bucket, as the pack models it. Interface endpoints came with §30.
 
 ## 26. Number settings — Decided (2026-12-27)
 
@@ -358,7 +358,23 @@ Implemented in `src/ui/PropertyEditor.tsx`, `src/challenges/challenge.ts` and `s
 
 **Not built:** the domain name (free text outside a list item), and the targets' order or failover role on the card.
 
-## 30. Open questions
+## 30. Interface endpoints — Decided (2026-12-28)
+
+**Variant A, "a card that says what it reaches"**, was chosen on 2026-12-28 under the delegation for iterations 21 to 40 (§8), from two designs on page 14 of the design canvas, for C26's Secrets Manager endpoint. The other, B, also drew each connection whose target the endpoint serves through the endpoint card, labelled "through the endpoint", and listed those connections in the inspector. It showed the path at a glance, but the game would draw it, not SolutionValidator: the line would go through the endpoint even when its security group or private DNS makes the read fail, which claims more than the library established.
+
+**Implemented** in `src/game/network.ts`, `src/ui/Canvas.tsx` and `src/ui/icons.tsx`:
+
+- **An interface endpoint is an ordinary card** (its type has no zone, gateway, router or filter trait), placed in subnets by geometry like a function, so it can stretch over a subnet in each zone (§21). Its security groups are edited in the inspector like any card's (§20).
+- **Its services are a checklist** (§25), offering the types the palette's `references` names (C26: Secrets Manager secrets), and **Private DNS is a checkbox**, on by default as in the pack.
+- **The card says what it reaches** ("Reaches Payment key") and whether private DNS is on, read from the pack's `private-endpoint` trait (its `services` and `resolves` properties, or the schema default), so the game knows no provider.
+- **Connections stay direct:** the player connects the function to the secret, as the model has no connection to the endpoint. Whether the read goes through the endpoint, and so stays off the internet, is SolutionValidator's verdict (`reachable` with `private: true`).
+- **Icon:** a plug, in the network colour.
+
+**C26, "Read a secret without the internet"** ([challenges.md](challenges.md#c26-read-a-secret-without-the-internet)), uses it.
+
+**Not built:** connections drawn through the endpoint (variant B), endpoint policies, and the endpoint's own DNS names, which the model does not follow.
+
+## 31. Open questions
 
 These come from the vision or from the work so far. None is decided; ask the product owner before building anything that depends on them.
 
@@ -367,4 +383,4 @@ These come from the vision or from the work so far. None is decided; ask the pro
 | Q5 | Is a sandbox (free design) mode wanted later? | Not a first-release requirement. |
 | Q8 | Should GitHub Pages serve every `main` push or only releases? | Currently every push to `main`. |
 
-Decided: Q1 (§11), Q2 (§12), Q3 (§14), Q4 (§13), Q6 (§15), Q7 (§16), Q9 (§17), Q10 (§18). The network editor's layout, the high availability editing, the encryption key select, the sign-in badge, the receive chevrons, the gateway endpoint controls, the number box, the rows per component, the region setting and the failover record's targets were chosen without an open question (§20 to §29).
+Decided: Q1 (§11), Q2 (§12), Q3 (§14), Q4 (§13), Q6 (§15), Q7 (§16), Q9 (§17), Q10 (§18). The network editor's layout, the high availability editing, the encryption key select, the sign-in badge, the receive chevrons, the gateway endpoint controls, the number box, the rows per component, the region setting, the failover record's targets and the interface endpoint's card were chosen without an open question (§20 to §30).
