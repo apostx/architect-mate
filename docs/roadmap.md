@@ -269,7 +269,7 @@ Out of scope for iterations 11 to 20: new modes, scoring, accounts and persisten
 
 ## Iteration 21 — Every order reaches every service (in progress)
 
-1. **C19, "Every order reaches every service"** ([challenges.md](challenges.md#c19-every-order-reaches-every-service-candidate)): an SNS topic delivers each order to a queue for each service. `reachable` with `everyMessage` catches the typical mistake, one queue that both services receive from. Also in this pull request: the batch recorded here, and iteration 20 marked done.
+1. **C19, "Every order reaches every service"** ([challenges.md](challenges.md#c19-every-order-reaches-every-service)): an SNS topic delivers each order to a queue for each service. `reachable` with `everyMessage` catches the typical mistake, one queue that both services receive from. Verified against 0.42.0, with ten fixtures, a walkthrough of three steps and three typical mistakes. The results now name the receivers of a queue by their labels. Also in this pull request: the batch recorded here, and iteration 20 marked done.
 
 ## Iteration 22 — Shield the public API (approved 2026-12-28)
 

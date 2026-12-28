@@ -3,6 +3,7 @@ import aDatabaseThatSurvivesAZoneFailure from "./a-database-that-survives-a-zone
 import absorbOrderSpikesWithAQueue from "./absorb-order-spikes-with-a-queue.json";
 import { type Challenge, parseChallenge } from "./challenge";
 import containersInTwoZones from "./containers-in-two-zones.json";
+import everyOrderReachesEveryService from "./every-order-reaches-every-service.json";
 import fanOutEveryOrder from "./fan-out-every-order.json";
 import { type GlossaryTerm, parseGlossary } from "./glossary";
 import glossaryFile from "./glossary.json";
@@ -39,6 +40,7 @@ export const CHALLENGE_FILES: readonly unknown[] = [
   keepACopyOfTheOrdersInAnotherRegion,
   surviveARegionOutage,
   keepThePaymentKeyInASecret,
+  everyOrderReachesEveryService,
 ];
 
 /**

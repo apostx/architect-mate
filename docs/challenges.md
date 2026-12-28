@@ -1,6 +1,6 @@
 # Challenges
 
-> **Status:** 2026-12-27 · C1 to C16 and C18 are implemented, with guided walkthroughs, and checked with SolutionValidator 0.42.0. The others are candidates: C17 is blocked ([#101](https://github.com/apostx/solution-validator/issues/101)), and iterations 21 to 29 of the [roadmap](roadmap.md) plan C19 to C27.
+> **Status:** 2026-12-28 · C1 to C16, C18 and C19 are implemented, with guided walkthroughs, and checked with SolutionValidator 0.42.0. The others are candidates: C17 is blocked ([#101](https://github.com/apostx/solution-validator/issues/101)), and iterations 22 to 29 of the [roadmap](roadmap.md) plan C20 to C27.
 
 This document records the direction for challenge content ([design.md §9](design.md#9-challenge-content--decided-2026-11-12)), candidate challenges, and what SolutionValidator cannot check yet.
 
@@ -378,7 +378,7 @@ Every requirement and every connection is decidable.
   - SNS topic (subscriptions);
   - DynamoDB table (no properties);
   - S3 bucket (public access).
-- **SQS is left out:** one queue that both functions receive from would pass, although each order would reach only one of them ([solution-validator#99](https://github.com/apostx/solution-validator/issues/99)). Since 0.41.0, `everyMessage` makes it fail (`MESSAGES_SPLIT`), so SQS could join the palette with that mistake; that change is not planned yet.
+- **SQS is left out:** one queue that both functions receive from would pass, although each order would reach only one of them ([solution-validator#99](https://github.com/apostx/solution-validator/issues/99)). Since 0.41.0, `everyMessage` makes it fail (`MESSAGES_SPLIT`). C11 stays as it is; [C19](#c19-every-order-reaches-every-service) teaches that mistake with SQS in the palette.
 - **Provided:** Customers (`core.internet`, locked).
 - **Roles:** `order-topic`, `order-store`, `analytics-store`.
 - **Analysis:** logical level, `pack-defaults`.
@@ -711,13 +711,55 @@ Every requirement and every connection is decidable.
 - **Three typical mistakes:** no permission on the KMS key, rotating the KMS key instead, a key the secret does not use.
 - **Glossary:** secret and secret rotation.
 
-### C19. Every order reaches every service (candidate)
+### C19. Every order reaches every service
 
-*The warehouse and the invoicing both need every order, and each works at its own pace: when one is slow or down, its orders wait in a queue of its own. The accepting function publishes each order once to an SNS topic, which delivers it to a queue for each service.*
+**Implemented in Iteration 21** ([`src/challenges/every-order-reaches-every-service.json`](../src/challenges/every-order-reaches-every-service.json)), verified against SolutionValidator 0.42.0 on 2026-12-28. It is the eighteenth challenge in the list. It needed no new editor controls.
 
-- `reachable` to each service's store with `via` the topic and a queue, `viaEvery`, and `everyMessage` (since 0.41.0).
-- Typical mistake: one queue that both services' functions receive from. Each order then reaches only one of them (`MESSAGES_SPLIT`).
-- Checked briefly against 0.42.0 on 2026-12-28: one queue with two consumers fails, and a topic with a queue for each consumer passes. To be verified in full at the start of its iteration, like every candidate below.
+*The warehouse ships each order and the invoicing writes an invoice for it, so both need every order. Each works at its own pace: when one is slow or down, its orders wait for it without holding up the other, and a new service gets the orders without a change to the accepting function.*
+
+It completes C11: since 0.41.0, `everyMessage` makes a queue with several receivers fail ([#99](https://github.com/apostx/solution-validator/issues/99)), so SQS is in the palette and one shared queue is the typical mistake.
+
+**Setup:**
+- **Palette:**
+  - API Gateway (routes);
+  - Lambda function (permissions);
+  - SNS topic (subscriptions);
+  - SQS queue;
+  - DynamoDB table;
+  - S3 bucket.
+- **Provided:** Customers (`core.internet`, locked).
+- **Roles:** `order-store`, `invoice-store`.
+- **Analysis:** logical level, `pack-defaults`.
+- **Difficulty:** intermediate.
+
+| Requirement | SolutionValidator check |
+|---|---|
+| `publish-orders` | `reachable` from Customers to an SNS topic, `via` a Lambda function, `action: send` |
+| `ship-orders` | `reachable` from Customers to the order store, `via` an SNS topic, an SQS queue and a Lambda function, with `viaEvery` and `everyMessage`, `action: write` |
+| `invoice-orders` | the same to the invoice store |
+
+With one queue for both services, both store requirements fail with "Order queue gives each message to one of Invoice order, Ship order, so … carries only some messages." The game now names the components of such a list by their labels.
+
+**Verification** ([fixtures](../test/fixtures/challenges/every-order-reaches-every-service/)):
+- **Pass:**
+  - the reference: a queue for each service, each with one function;
+  - one function that receives from both queues and writes both stores. Every order still reaches both stores through its own queue; the challenge does not check that each service has a function of its own.
+- **Fail:**
+  - one queue for both services (`ship-orders`, `invoice-orders`, `MESSAGES_SPLIT`);
+  - the topic invokes the invoicing's function without a queue (`invoice-orders`);
+  - the accepting function sends to each queue instead of publishing (every requirement);
+  - no subscription for the invoicing queue (`invoice-orders`);
+  - no receive permission on the warehouse queue (`ship-orders`);
+  - no send permission on the topic (every requirement);
+  - the accepting function also writes the orders table (`ship-orders`, `PATH_BYPASSES_VIA`).
+- **Incomplete:** no invoice store yet.
+
+Every requirement and every connection is decidable.
+
+**Walkthrough:**
+- **Three steps:** publish each order to a topic; give the warehouse its own queue; give the invoicing its own queue.
+- **Three typical mistakes:** one queue for both services, the topic calls the invoicing directly, sending to each queue instead of publishing.
+- **Glossary:** no new terms; it uses publish-subscribe, execution role, message queue, subscription, fan-out and decoupling.
 
 ### C20. Shield the public API (candidate)
 

@@ -195,6 +195,14 @@ function describeValue(
   if (context.solution.intents?.some((intent) => intent.id === value)) {
     return connectionLabel(context, value);
   }
+  // Other lists of components, such as the receivers of a queue (MESSAGES_SPLIT).
+  const parts = value.split(", ");
+  if (
+    parts.length > 1 &&
+    parts.every((part) => context.solution.components.some((component) => component.id === part))
+  ) {
+    return parts.map((id) => componentLabel(context, id)).join(", ");
+  }
   return value;
 }
 
