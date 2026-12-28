@@ -1,6 +1,6 @@
 # Challenges
 
-> **Status:** 2026-12-28 · C1 to C16, C18, C19, C20, C21, C22, C23, C24, C25 and C26 are implemented, with guided walkthroughs, and checked with SolutionValidator 0.44.0. The others are candidates: C17 is blocked ([#101](https://github.com/apostx/solution-validator/issues/101)), and iterations 29 to 29 of the [roadmap](roadmap.md) plan C27 to C27.
+> **Status:** 2026-12-28 · C1 to C16, C18, C19, C20, C21, C22, C23, C24, C25, C26 and C27 are implemented, with guided walkthroughs, and checked with SolutionValidator 0.44.0. The others are candidates: C17 is blocked ([#101](https://github.com/apostx/solution-validator/issues/101)), 
 
 This document records the direction for challenge content ([design.md §9](design.md#9-challenge-content--decided-2026-11-12)), candidate challenges, and what SolutionValidator cannot check yet.
 
@@ -1100,15 +1100,48 @@ Every requirement and every connection is decidable.
 - **Three typical mistakes:** a NAT gateway instead, private DNS off, the endpoint lets nobody in.
 - **Glossary:** interface endpoint and private DNS (new).
 
-### C27. Connect two VPCs (candidate)
+### C27. Connect two VPCs
 
-*The reporting team's servers, in a VPC of their own, read the shop's database. A VPC peering connection joins the two VPCs, with a route in each direction.*
+**Implemented in Iteration 29** ([`src/challenges/connect-two-vpcs.json`](../src/challenges/connect-two-vpcs.json)), verified against SolutionValidator 0.44.0 on 2026-12-28. It is the twenty-sixth challenge in the list. Its editor design is [design.md §31](design.md#31-vpc-peering--decided-2026-12-28).
 
-- `reachable` on the database port across the peering connection.
-- `not-reachable` from the internet to the database.
-- Typical mistake: a route in one direction only.
-- Two VPCs on one canvas and the peering connection between them need designs.
-- Checked briefly: passes with routes both ways, and fails with one way or without the peering connection.
+*The reporting team runs its report server in a VPC of its own. Every night it reads the orders from the shop's PostgreSQL database, which runs in the shop's VPC. The database must stay out of reach of the internet.*
+
+**Setup:**
+- **Palette:**
+  - VPC, subnet, route table and security group;
+  - VPC peering connection (its VPCs, a checklist);
+  - internet gateway, for the typical mistake;
+  - EC2 instance and RDS database, each with its endpoint setting.
+- **Provided:** Internet (`core.internet`, locked).
+- **Roles:** `report-server`, `orders-database`.
+- **Analysis:** logical level, `pack-defaults`.
+- **Difficulty:** advanced.
+
+| Requirement | SolutionValidator check |
+|---|---|
+| `read-orders` | `reachable` from the report server to the orders database, `action: "read"`, `port: "postgresql"` |
+| `private-database` | `not-reachable` from the Internet to the orders database |
+
+The peering connection makes the read work when it names both VPCs, the Reports subnet routes to the Shop VPC through it, and the Database subnet routes back to the Reporting VPC through it. The database's security group lets in the report server's security group on PostgreSQL.
+
+**Verification** ([fixtures](../test/fixtures/challenges/connect-two-vpcs/)):
+- **Pass:**
+  - the reference;
+  - the database lets in the whole Reporting VPC on PostgreSQL.
+- **Fail:**
+  - a route one way only (`LINK_RETURN_ROUTE_MISSING`);
+  - a peering connection without routes;
+  - through the internet instead (`private-database`);
+  - the database lets nobody in;
+  - the rule is on MySQL.
+- **Incomplete:** no orders database yet.
+
+Every requirement and every connection is decidable. A peering connection that names one VPC only is not a valid model (`LINK_NETWORKS_INVALID`), so it has no fixture.
+
+**Walkthrough:**
+- **Two steps:** two VPCs, one for each team; peer the VPCs and route both ways.
+- **Three typical mistakes:** a route one way only, a peering connection without routes, through the internet instead.
+- **Glossary:** VPC peering (new).
 
 ## Gaps: topics SolutionValidator cannot check yet
 

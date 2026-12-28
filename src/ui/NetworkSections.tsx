@@ -14,6 +14,9 @@ import {
   filtersOf,
   filterTargets,
   gatewayZones,
+  isNetworkLink,
+  type LinkedNetwork,
+  linkedNetworks,
   paletteTypeWith,
   presentationOf,
   type Route,
@@ -192,10 +195,17 @@ export function RoutesSection(props: SectionProps) {
   const own = routerOf(solution, registry, component.id);
   const effective = effectiveRouter(solution, registry, component.id);
   const routes = own ? routesOf(registry, own) : [];
+  // A route goes through a gateway or a network link, such as a peering connection (§31).
   const gateways = solution.components.filter(
-    (candidate) => presentationOf(registry, candidate.type) === "gateway",
+    (candidate) =>
+      presentationOf(registry, candidate.type) === "gateway" ||
+      isNetworkLink(registry, candidate.type),
   );
   const served = servedDestinations(solution, registry, component.id);
+  const linked = linkedNetworks(solution, registry, component.id);
+  // Network links are in the palette: say how to route to another network.
+  const linkType = challenge.palette.find((entry) => isNetworkLink(registry, entry.type))?.type;
+  const linkLabel = linkType === undefined ? undefined : registry.getType(linkType)?.label;
   // Gateways that serve buckets or tables are in the palette: say how to route to them.
   const offersServices = challenge.palette.some(
     (entry) => registry.getType(entry.type)?.traits.gateway?.services !== undefined,
@@ -232,6 +242,7 @@ export function RoutesSection(props: SectionProps) {
               solution={solution}
               gateways={gateways}
               served={served}
+              linked={linked}
               label={label}
               onChange={(next) => update(routes.map((old, i) => (i === index ? next : old)))}
               onRemove={() => update(routes.filter((_, i) => i !== index))}
@@ -263,12 +274,14 @@ export function RoutesSection(props: SectionProps) {
       {gateways.length === 0 ? (
         <p className="field-help">Add a gateway first: a route sends traffic through one.</p>
       ) : (
-        (routesSchema?.description || offersServices) && (
+        (routesSchema?.description || offersServices || linkLabel) && (
           <p className="field-help">
             {[
               routesSchema?.description,
               offersServices &&
                 "A bucket or table is a destination once an endpoint attached to the network serves it.",
+              linkLabel &&
+                `Another network is a destination once a ${linkLabel} connects it to this one.`,
             ]
               .filter(Boolean)
               .join(" ")}
@@ -284,6 +297,7 @@ function RouteRow({
   solution,
   gateways,
   served,
+  linked,
   label,
   onChange,
   onRemove,
@@ -292,16 +306,24 @@ function RouteRow({
   solution: Solution;
   gateways: readonly Component[];
   served: readonly ServedDestination[];
+  linked: readonly LinkedNetwork[];
   label(id: string): string;
   onChange(route: Route): void;
   onRemove(): void;
 }) {
   const known =
-    route.destination === "internet" || served.some((s) => s.service === route.destination);
+    route.destination === "internet" ||
+    served.some((s) => s.service === route.destination) ||
+    linked.some((l) => l.network === route.destination);
   const knownGateway = gateways.some((gateway) => gateway.id === route.gateway);
-  /** A new destination; a service gets a gateway that serves it, unless the route has one. */
+  /**
+   * A new destination; a service gets a gateway that serves it and a network a link that
+   * connects it, unless the route has one.
+   */
   const choose = (destination: string) => {
-    const serving = served.find((candidate) => candidate.service === destination)?.gateways;
+    const serving =
+      served.find((candidate) => candidate.service === destination)?.gateways ??
+      linked.find((candidate) => candidate.network === destination)?.links;
     const gateway =
       serving && !serving.includes(route.gateway) ? (serving[0] ?? route.gateway) : route.gateway;
     onChange({ ...route, destination, gateway });
@@ -319,6 +341,15 @@ function RouteRow({
             {served.map(({ service }) => (
               <option key={service} value={service}>
                 {label(service)}
+              </option>
+            ))}
+          </optgroup>
+        )}
+        {linked.length > 0 && (
+          <optgroup label="Linked networks">
+            {linked.map(({ network }) => (
+              <option key={network} value={network}>
+                {label(network)}
               </option>
             ))}
           </optgroup>

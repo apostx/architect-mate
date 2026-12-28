@@ -1,0 +1,168 @@
+{
+  "schemaVersion": 1,
+  "packs": ["core", "aws"],
+  "components": [
+    {
+      "id": "internet",
+      "type": "core.internet",
+      "label": "Internet",
+      "meta": {
+        "position": {
+          "x": 0,
+          "y": 640
+        }
+      }
+    },
+    {
+      "id": "reporting-vpc",
+      "type": "aws.vpc",
+      "label": "Reporting VPC",
+      "meta": {
+        "position": {
+          "x": 260,
+          "y": 40
+        },
+        "size": {
+          "width": 380,
+          "height": 420
+        }
+      }
+    },
+    {
+      "id": "reports-subnet",
+      "type": "aws.subnet",
+      "label": "Reports subnet",
+      "placement": ["reporting-vpc"],
+      "meta": {
+        "position": {
+          "x": 290,
+          "y": 100
+        },
+        "size": {
+          "width": 320,
+          "height": 330
+        }
+      }
+    },
+    {
+      "id": "report-server",
+      "type": "aws.ec2",
+      "label": "Report server",
+      "roles": ["report-server"],
+      "placement": ["reports-subnet"],
+      "meta": {
+        "position": {
+          "x": 370,
+          "y": 200
+        }
+      }
+    },
+    {
+      "id": "report-server-security-group",
+      "type": "aws.security-group",
+      "label": "Report server security group",
+      "properties": {
+        "attachedTo": ["report-server"],
+        "rules": [
+          {
+            "direction": "outbound",
+            "peer": "any"
+          }
+        ]
+      }
+    },
+    {
+      "id": "shop-vpc",
+      "type": "aws.vpc",
+      "label": "Shop VPC",
+      "meta": {
+        "position": {
+          "x": 760,
+          "y": 40
+        },
+        "size": {
+          "width": 380,
+          "height": 420
+        }
+      }
+    },
+    {
+      "id": "database-subnet",
+      "type": "aws.subnet",
+      "label": "Database subnet",
+      "placement": ["shop-vpc"],
+      "meta": {
+        "position": {
+          "x": 790,
+          "y": 100
+        },
+        "size": {
+          "width": 320,
+          "height": 330
+        }
+      }
+    },
+    {
+      "id": "orders-database",
+      "type": "aws.rds",
+      "label": "Orders database",
+      "roles": ["orders-database"],
+      "placement": ["database-subnet"],
+      "meta": {
+        "position": {
+          "x": 870,
+          "y": 200
+        }
+      }
+    },
+    {
+      "id": "orders-database-security-group",
+      "type": "aws.security-group",
+      "label": "Orders database security group",
+      "properties": {
+        "attachedTo": ["orders-database"],
+        "rules": [
+          {
+            "direction": "inbound",
+            "peer": "report-server-security-group",
+            "ports": ["postgresql"]
+          }
+        ]
+      }
+    },
+    {
+      "id": "shop-reporting-peering",
+      "type": "aws.vpc-peering",
+      "label": "Shop\u2013Reporting peering",
+      "properties": {
+        "vpcs": ["reporting-vpc", "shop-vpc"]
+      },
+      "meta": {
+        "position": {
+          "x": 600,
+          "y": 520
+        }
+      }
+    }
+  ],
+  "intents": [
+    {
+      "id": "report-server-to-orders-database",
+      "from": "report-server",
+      "to": "orders-database",
+      "action": "read",
+      "port": "postgresql"
+    }
+  ],
+  "meta": {
+    "note": "Typical mistake: a peering connection without routes. The peering connection links the two VPCs, but neither subnet routes to the other VPC through it, so the traffic stays in each VPC. Give each subnet a route to the other VPC through the peering connection.",
+    "expected": {
+      "status": "evaluated",
+      "verdict": "fail",
+      "requirements": {
+        "read-orders": "fail",
+        "private-database": "pass"
+      }
+    }
+  }
+}

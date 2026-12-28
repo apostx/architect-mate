@@ -312,6 +312,11 @@
       "id": "private-dns",
       "term": "Private DNS",
       "definition": "A setting of an interface endpoint: the service's usual name, such as secretsmanager.eu-west-1.amazonaws.com, resolves to the endpoint's private address inside the VPC. Clients then use the endpoint without any change; without it, they must call the endpoint by its own name."
+    },
+    {
+      "id": "vpc-peering",
+      "term": "VPC peering",
+      "definition": "A private connection between two VPCs, in the same or different accounts or regions. Traffic between them stays on AWS's network, but only where a route sends it: each VPC needs a route to the other through the peering connection. Peering is not transitive, and the two address ranges must not overlap."
     }
   ]
 }
