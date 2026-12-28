@@ -139,6 +139,7 @@ const PATHS: Record<string, ReactNode> = {
       <path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2" />
     </>
   ),
+  folder: <path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" />,
   bolt: <path d="M13 3 5 14h6l-1 7 8-11h-6l1-7z" />,
 };
 
@@ -170,6 +171,7 @@ const TYPE_ICONS: Record<string, IconName> = {
   "aws.route53-record": "signpost",
   "aws.secret": "lock",
   "aws.elasticache": "bolt",
+  "aws.efs": "folder",
 };
 
 const CATEGORY_ICONS: Record<string, IconName> = {

@@ -1,6 +1,6 @@
 # Challenges
 
-> **Status:** 2026-12-28 · C1 to C16, C18, C19, C20, C21 and C22 are implemented, with guided walkthroughs, and checked with SolutionValidator 0.44.0. The others are candidates: C17 is blocked ([#101](https://github.com/apostx/solution-validator/issues/101)), and iterations 25 to 29 of the [roadmap](roadmap.md) plan C23 to C27.
+> **Status:** 2026-12-28 · C1 to C16, C18, C19, C20, C21, C22 and C23 are implemented, with guided walkthroughs, and checked with SolutionValidator 0.44.0. The others are candidates: C17 is blocked ([#101](https://github.com/apostx/solution-validator/issues/101)), and iterations 26 to 29 of the [roadmap](roadmap.md) plan C24 to C27.
 
 This document records the direction for challenge content ([design.md §9](design.md#9-challenge-content--decided-2026-11-12)), candidate challenges, and what SolutionValidator cannot check yet.
 
@@ -911,14 +911,52 @@ Every requirement and every connection is decidable.
 - **Three typical mistakes:** the cache in one zone, the cache lets in the load balancer, no encryption in transit.
 - **Glossary:** session store (new).
 
-### C23. Share files between servers in two zones (candidate)
+### C23. Share files between servers in two zones
 
-*The web servers of an Auto Scaling group in two zones keep the shop's uploaded product images on a shared file system.*
+**Implemented in Iteration 25** ([`src/challenges/share-files-between-servers-in-two-zones.json`](../src/challenges/share-files-between-servers-in-two-zones.json)), verified against SolutionValidator 0.44.0 on 2026-12-28. It is the twenty-second challenge in the list. It needed no new editor controls; EFS file systems get a folder icon.
 
-- `reachable` on the NFS port.
-- `redundant` (a regional EFS file system), `encrypted`, and `recoverable` (automatic backups).
-- Since 0.44.0 a KMS key qualifies as an EFS file system's key ([solution-validator#124](https://github.com/apostx/solution-validator/issues/124)), so `encrypted` can ask for the shop's own key.
-- Checked briefly: passes.
+*The shop's web servers run in an Auto Scaling group in two zones, behind a load balancer, and each keeps the uploaded product images on its own disk. A file system that every server mounts must be reachable only from the servers, keep the images when one zone fails, encrypt them with the shop's key, and keep backups for a month.*
+
+**Setup:**
+- **Palette:** C4's without the database (VPC, subnets in three zones, internet gateway, route tables, security groups, application load balancer, Auto Scaling group), an EFS file system (Regional, encrypted, KMS key, automatic backups), whose key select offers only KMS keys, and a KMS key.
+- **Provided:** Visitors (`core.internet`, locked).
+- **Roles:** `app-tier`, `file-store`.
+- **Analysis:** logical level, `pack-defaults`.
+- **Difficulty:** advanced.
+
+| Requirement | SolutionValidator check |
+|---|---|
+| `use-app` | `reachable` from Visitors to the application servers, `via` an application load balancer |
+| `ha-app` | C4's: `redundant` for the application servers |
+| `share-files` | `reachable` from the application servers to the file store, `port: "nfs"` |
+| `ha-files` | `redundant` for the file store: Regional storage |
+| `encrypt-files` | `encrypted` for the file store, `customerManagedKey` |
+| `backup-files` | `recoverable` for the file store, `retentionDays: 30` |
+
+The shop's key became possible with 0.44.0 ([solution-validator#124](https://github.com/apostx/solution-validator/issues/124)), and so did a decidable verdict for One Zone storage: in 0.42.0 it was `undecidable`, now it fails. EFS uses the key itself, so the servers need no grant on it.
+
+**Not checked:** the zones of the mount targets. A Regional file system placed in one subnet, or in none, passes `redundant`, although the servers in the other zone would lose it with the first zone ([solution-validator#142](https://github.com/apostx/solution-validator/issues/142), reported). The reference places the file system in both private subnets, and the challenge has no mistake or requirement about it; the walkthrough says only that a mount target in each zone lets every server mount it in its own zone.
+
+**Verification** ([fixtures](../test/fixtures/challenges/share-files-between-servers-in-two-zones/)):
+- **Pass:**
+  - the reference;
+  - a rule that lets in the servers on every port.
+- **Fail:**
+  - One Zone storage (`ha-files`, `NOT_REDUNDANT`);
+  - a key AWS manages (`encrypt-files`, `CUSTOMER_KEY_MISSING`);
+  - not encrypted, with a key chosen (`encrypt-files`);
+  - no backups (`backup-files`);
+  - the file system lets in the load balancer, or the rule is on HTTPS (`share-files`);
+  - no connection to the file system (`share-files`);
+  - the servers in one zone (`ha-app`).
+- **Incomplete:** no file store yet.
+
+Every requirement and every connection is decidable.
+
+**Walkthrough:**
+- **Four steps:** start from the web tier in two zones and add a file system; let the servers mount it; encrypt the files with the shop's key; back them up.
+- **Three typical mistakes:** One Zone storage, a key AWS manages, no backups.
+- **Glossary:** shared file system (new).
 
 ### C24. Route order events with EventBridge (candidate)
 
