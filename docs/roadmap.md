@@ -1,6 +1,6 @@
 # Roadmap
 
-> **Status:** 2026-12-28 · **Current iteration: 30 (Undo and redo), in review**, approved together with iterations 21 to 30 on 2026-12-28
+> **Status:** 2026-12-28 · **Current iteration: 31 (SolutionValidator 0.49.0 in C16 and C23)**, approved together with iterations 31 to 40 on 2026-12-28
 
 Only the current iteration is a commitment. Later iterations are proposals: their scope is confirmed with the product owner before each one starts. Decisions and open questions are in [design.md](design.md).
 
@@ -36,7 +36,17 @@ Only the current iteration is a commitment. Later iterations are proposals: thei
 | 27 | One backup plan for every store | 0.27.0 | Done (released 2026-12-28) |
 | 28 | Read a secret without the internet | 0.28.0 | Done (released 2026-12-28) |
 | 29 | Connect two VPCs | 0.29.0 | Done (released 2026-12-28) |
-| 30 | Undo and redo | 0.30.0 | In review (2026-12-28) |
+| 30 | Undo and redo | 0.30.0 | Done (released 2026-12-28) |
+| 31 | SolutionValidator 0.49.0 in C16 and C23 | 0.31.0 | Approved 2026-12-28 |
+| 32 | Grant only what each function needs | 0.32.0 | Approved 2026-12-28 |
+| 33 | Encrypt every hop | 0.33.0 | Approved 2026-12-28 |
+| 34 | Keep the shop up when a zone fails | 0.34.0 | Approved 2026-12-28 |
+| 35 | Connect three VPCs through a transit gateway | 0.35.0 | Approved 2026-12-28 |
+| 36 | Show a requirement's chain on the canvas | 0.36.0 | Approved 2026-12-28 |
+| 37 | Connect without dragging | 0.37.0 | Approved 2026-12-28 |
+| 38 | Find a challenge | 0.38.0 | Approved 2026-12-28 |
+| 39 | An internal API only the VPC can call | 0.39.0 | Approved 2026-12-28 |
+| 40 | SolutionValidator follow-ups | 0.40.0 | Approved 2026-12-28 |
 
 On 2026-12-24 the product owner approved iterations 2 to 5 together ("all of them can go"). The order is the developer AI's: the smallest and most independent first; the diagram style before the walkthrough and the networks, because both draw diagrams and network zones can reuse DomainMap's regions. Each iteration that changes the UI starts with designs for the product owner to choose from (design.md §8).
 
@@ -55,6 +65,10 @@ On 2026-12-28 the product owner approved the next ten iterations that the develo
 The same day the product owner made two more decisions ("after that, ten more proposals, and their implementation can go too; for every question we can go with the recommended solution"):
 - **Iterations 31 to 40:** after iteration 30, the developer AI proposes ten more iterations, records them here and implements them under the same rules. They are approved with this decision.
 - **Recommended options:** in iterations 21 to 40, every question, including the choice between designs, is answered with the developer AI's recommended option ([design.md §8](design.md#8-design-validation--decided-2026-11-12-procedure-proposed)).
+
+After iteration 30 the developer AI proposed iterations 31 to 40 below, approved by that decision. The rules of the batches before apply. The order: the library's new checks first, because SolutionValidator 0.45.0 to 0.49.0 were released during iterations 28 to 30; then a challenge that the editor can build since iteration 29; then three editor features, each with designs; then a challenge that needs a private API, and the library's next release last. In addition:
+- **Library releases:** a release that resolves [#101](https://github.com/apostx/solution-validator/issues/101) brings C17 into the next iteration; any other release is adopted in its own pull request within the current iteration.
+- **Out of scope for iterations 31 to 40:** new modes, scoring, accounts and persistence; packs other than `core` and `aws` (Azure, Google Cloud, on-premises).
 
 ## Iteration 0 — Foundations (done)
 
@@ -306,7 +320,7 @@ Out of scope for iterations 11 to 20: new modes, scoring, accounts and persisten
 1. **Designs first** for two VPCs on one canvas and the peering connection between them, with routes to the other VPC. Two designs on page 15 of the design canvas; variant A, routes in the subnets with the peering as a card, was chosen under the delegation ([design.md §31](design.md#31-vpc-peering--decided-2026-12-28)).
 2. **C27, "Connect two VPCs"** ([challenges.md](challenges.md#c27-connect-two-vpcs)): the report server in one VPC reads the orders database in another through a VPC peering connection, with a route in each direction (`reachable` and `not-reachable`). Verified against 0.44.0, with eight fixtures, a walkthrough of two steps and three typical mistakes, and one glossary term.
 
-## Iteration 30 — Undo and redo (in review)
+## Iteration 30 — Undo and redo (done, 0.30.0)
 
 1. **Designs first** for undo and redo in the editor:
    - where the buttons go;
@@ -317,6 +331,52 @@ Out of scope for iterations 11 to 20: new modes, scoring, accounts and persisten
 2. **Within the session only:** nothing is saved, because persistence is not approved. Evaluating and the walkthrough are not steps. Undo goes back up to 100 steps, and typing in one field is one step.
 
 Out of scope for iterations 21 to 30: new modes, scoring, accounts and persistence; providers other than AWS, including the Google Cloud pack of SolutionValidator 0.42.0.
+
+## Iteration 31 — SolutionValidator 0.49.0 in C16 and C23 (approved 2026-12-28)
+
+1. **Upgrade to SolutionValidator 0.49.0** in its own pull request, and update the challenges, fixtures and [validator-issues.md](validator-issues.md) for what 0.45.0 to 0.49.0 decide differently.
+2. **C16, "Survive a region outage":** the library decides which targets a DNS record may have ([#133](https://github.com/apostx/solution-validator/issues/133)), and a requirement with `survives: "region"` checks that the standby API still reaches a function in its own region ([#134](https://github.com/apostx/solution-validator/issues/134)), with new typical mistakes for it.
+3. **C23, "Share files between servers in two zones":** `redundant` now checks the file system's mount targets ([#142](https://github.com/apostx/solution-validator/issues/142)): a mount target in one zone only becomes a typical mistake.
+
+## Iteration 32 — Grant only what each function needs (approved 2026-12-28)
+
+1. **C28, "Grant only what each function needs"** ([challenges.md](challenges.md#c28-grant-only-what-each-function-needs-candidate)): two functions of the orders API, one that writes orders and one that reads them, with the `least-privilege` requirement of SolutionValidator 0.48.0. Typical mistakes: a permission nothing uses, and write access where reading is enough.
+
+## Iteration 33 — Encrypt every hop (approved 2026-12-28)
+
+1. **C29, "Encrypt every hop"** ([challenges.md](challenges.md#c29-encrypt-every-hop-candidate)): from the customers through a load balancer and the application servers to the database, every connection is encrypted (`reachable` with `encryptedInTransit`, 0.49.0). Typical mistake: HTTPS at the load balancer and HTTP behind it.
+
+## Iteration 34 — Keep the shop up when a zone fails (approved 2026-12-28)
+
+1. **C30, "Keep the shop up when a zone fails"** ([challenges.md](challenges.md#c30-keep-the-shop-up-when-a-zone-fails-candidate)): the whole chain from the customers to the database keeps working after the loss of any availability zone (`reachable` with `survives: "zone"`, 0.46.0). Typical mistakes: a database in one zone behind servers in two.
+
+## Iteration 35 — Connect three VPCs through a transit gateway (approved 2026-12-28)
+
+1. **Designs first, if needed:** the transit gateway's attachments and the routes through it reuse the network link controls of iteration 29 ([design.md §31](design.md#31-vpc-peering--decided-2026-12-28)); designs are made only if the hub needs a control of its own.
+2. **C31, "Connect three VPCs through a transit gateway"** ([challenges.md](challenges.md#c31-connect-three-vpcs-through-a-transit-gateway-candidate)): three VPCs reach a shared services VPC through one transit gateway. Typical mistake: two peering connections, which do not carry traffic between the other two VPCs.
+
+## Iteration 36 — Show a requirement's chain on the canvas (approved 2026-12-28)
+
+1. **Designs first** for showing, after an evaluation, the chain that SolutionValidator found for a requirement: selecting a requirement in the results highlights its components and connections on the canvas.
+2. Only what the library returned is shown (the `chain` of a `reachable` result, since 0.17.0); a requirement without a chain highlights nothing, and the game adds no path of its own.
+
+## Iteration 37 — Connect without dragging (approved 2026-12-28)
+
+1. **Designs first** for connecting two components from the inspector, with the keyboard: choose the target, then the action and the port, as the drag does.
+2. The same rules as a drawn connection: the actions come from what the target accepts, and a wrong connection can be made so that the library explains why it fails.
+
+## Iteration 38 — Find a challenge (approved 2026-12-28)
+
+1. **Designs first** for finding a challenge on the home screen: filter by difficulty and search the titles and summaries. No progress or completion marks, because persistence is not approved.
+
+## Iteration 39 — An internal API only the VPC can call (approved 2026-12-28)
+
+1. **C32, "An internal API only the VPC can call"** ([challenges.md](challenges.md#c32-an-internal-api-only-the-vpc-can-call-candidate)): a private API Gateway API that containers in the VPC call through an interface endpoint, and that the internet cannot reach. Typical mistake: a public API.
+
+## Iteration 40 — SolutionValidator follow-ups (approved 2026-12-28)
+
+1. **Adopt the newest SolutionValidator release** in its own pull request. If it reports what a failed requirement misses (`missing`, planned for 0.50.0), show it in the results, with designs first.
+2. **C17, "Cache the product catalog",** joins if [#101](https://github.com/apostx/solution-validator/issues/101) is resolved. If nothing new is released and #101 is still open, the iteration ends without a release, and this is recorded here.
 
 ## Later (not scheduled; each item needs approval)
 

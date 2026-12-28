@@ -1,6 +1,6 @@
 # Challenges
 
-> **Status:** 2026-12-28 · C1 to C16, C18, C19, C20, C21, C22, C23, C24, C25, C26 and C27 are implemented, with guided walkthroughs, and checked with SolutionValidator 0.44.0. The others are candidates: C17 is blocked ([#101](https://github.com/apostx/solution-validator/issues/101)), 
+> **Status:** 2026-12-28 · C1 to C16, C18, C19, C20, C21, C22, C23, C24, C25, C26 and C27 are implemented, with guided walkthroughs, and checked with SolutionValidator 0.44.0. The others are candidates: C17 is blocked ([#101](https://github.com/apostx/solution-validator/issues/101)), and C28 to C32 are planned for iterations 32 to 39.
 
 This document records the direction for challenge content ([design.md §9](design.md#9-challenge-content--decided-2026-11-12)), candidate challenges, and what SolutionValidator cannot check yet.
 
@@ -1142,6 +1142,50 @@ Every requirement and every connection is decidable. A peering connection that n
 - **Two steps:** two VPCs, one for each team; peer the VPCs and route both ways.
 - **Three typical mistakes:** a route one way only, a peering connection without routes, through the internet instead.
 - **Glossary:** VPC peering (new).
+
+### C28. Grant only what each function needs (candidate)
+
+*The orders API has two functions: one places orders and writes them to the orders table, the other lists them. Each function's execution role may do only what the function does.*
+
+- `reachable` from Customers to each function `via` the API, and from each function to the table with its action.
+- `least-privilege` for both functions (SolutionValidator 0.48.0): `GRANT_UNUSED` for a permission no connection uses, `GRANT_BROADER` for write access where reading is enough.
+- Typical mistakes: one shared permission set for both functions, and write access for the function that only reads.
+- Planned for iteration 32; not checked yet.
+
+### C29. Encrypt every hop (candidate)
+
+*The shop's customers reach an application load balancer over HTTPS, the load balancer forwards to the application servers, and the servers read the orders database. Card data passes through every hop, so every connection must be encrypted.*
+
+- `reachable` from Customers to the database `via` the load balancer and the servers, with `encryptedInTransit` (0.49.0).
+- `not-reachable` from Customers to the servers and to the database.
+- Typical mistakes: HTTP between the load balancer and the servers, and a database that accepts connections without TLS.
+- Planned for iteration 33; not checked yet.
+
+### C30. Keep the shop up when a zone fails (candidate)
+
+*The shop runs behind a load balancer on servers in two availability zones and reads a database. The whole chain must keep working when any one zone fails.*
+
+- `reachable` from Customers to the database `via` the load balancer and the servers, with `survives: "zone"` (0.46.0).
+- Typical mistakes: a database in one zone behind servers in two, and a load balancer in one subnet.
+- Planned for iteration 34; not checked yet.
+
+### C31. Connect three VPCs through a transit gateway (candidate)
+
+*Two team VPCs read from a shared services VPC. One transit gateway connects all three, with a route to the others in each VPC.*
+
+- `reachable` from each team's server to the shared database.
+- Typical mistake: peering connections from one team VPC to the others, which do not carry traffic between the other two (peering is not transitive).
+- The transit gateway's attachments and routes reuse the network link controls of [design.md §31](design.md#31-vpc-peering--decided-2026-12-28).
+- Planned for iteration 35; not checked yet.
+
+### C32. An internal API only the VPC can call (candidate)
+
+*The shop's containers in private subnets call an internal pricing API. The API is private: it is reached through an interface VPC endpoint, and nothing on the internet can call it.*
+
+- `reachable` from the containers to the API's function `via` the private API, with `private: true`.
+- `not-reachable` from the Internet to the API.
+- Typical mistake: a public API with an authorizer instead of a private one.
+- Planned for iteration 39; not checked yet.
 
 ## Gaps: topics SolutionValidator cannot check yet
 
