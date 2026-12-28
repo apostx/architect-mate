@@ -1,0 +1,1026 @@
+{
+  "formatVersion": 1,
+  "difficulty": "introductory",
+  "summary": "A web application firewall filters the requests to the shop's public API, and access logs record each one.",
+  "scenario": [
+    "The online shop's customers browse the products and place orders through a public HTTPS API, backed by Lambda functions and DynamoDB tables.",
+    "Bots have started to probe the API with malicious requests. The shop wants them filtered before they reach the functions, and a log of every request, so it can see what came in and what the API answered.",
+    "How would you design it?"
+  ],
+  "analysis": {
+    "assumptions": "pack-defaults"
+  },
+  "palette": [
+    {
+      "type": "aws.api-gateway",
+      "properties": ["routes", "webAcl", "accessLogging"]
+    },
+    {
+      "type": "aws.lambda",
+      "properties": ["permissions"]
+    },
+    {
+      "type": "aws.dynamodb",
+      "properties": []
+    }
+  ],
+  "task": {
+    "schemaVersion": 1,
+    "id": "shield-the-public-api",
+    "title": "Shield the public API",
+    "packs": ["core", "aws"],
+    "provided": [
+      {
+        "id": "customers",
+        "type": "core.internet",
+        "label": "Customers",
+        "locked": true,
+        "meta": {
+          "position": {
+            "x": 0,
+            "y": 300
+          }
+        }
+      }
+    ],
+    "roles": [
+      {
+        "id": "order-store",
+        "label": "Order store",
+        "description": "The table that keeps the orders."
+      },
+      {
+        "id": "product-store",
+        "label": "Product store",
+        "description": "The table of the products for sale."
+      }
+    ],
+    "requirements": [
+      {
+        "id": "place-orders",
+        "type": "reachable",
+        "description": "Customers can place orders: a chain of working connections leads from Customers through an API Gateway API and a Lambda function to the order store and ends with a write.",
+        "from": {
+          "id": "customers"
+        },
+        "to": {
+          "role": "order-store"
+        },
+        "via": [
+          {
+            "type": "aws.api-gateway"
+          },
+          {
+            "type": "aws.lambda"
+          }
+        ],
+        "action": "write"
+      },
+      {
+        "id": "browse-products",
+        "type": "reachable",
+        "description": "Customers can browse the products: a chain of working connections leads from Customers through an API Gateway API and a Lambda function to the product store and ends with a read.",
+        "from": {
+          "id": "customers"
+        },
+        "to": {
+          "role": "product-store"
+        },
+        "via": [
+          {
+            "type": "aws.api-gateway"
+          },
+          {
+            "type": "aws.lambda"
+          }
+        ],
+        "action": "read"
+      },
+      {
+        "id": "filter-requests",
+        "type": "configured",
+        "description": "Every API Gateway API has an AWS WAF web ACL that filters its requests.",
+        "select": {
+          "type": "aws.api-gateway"
+        },
+        "controls": ["web-application-firewall"]
+      },
+      {
+        "id": "log-requests",
+        "type": "configured",
+        "description": "Every API Gateway API writes access logs.",
+        "select": {
+          "type": "aws.api-gateway"
+        },
+        "controls": ["access-logging"]
+      }
+    ]
+  },
+  "walkthrough": {
+    "problems": [
+      {
+        "text": "Customers place orders.",
+        "requirements": ["place-orders"],
+        "step": 1
+      },
+      {
+        "text": "Customers browse the products.",
+        "requirements": ["browse-products"],
+        "step": 1
+      },
+      {
+        "text": "Malicious requests are filtered before they reach the functions.",
+        "requirements": ["filter-requests"],
+        "step": 2
+      },
+      {
+        "text": "Every request is logged.",
+        "requirements": ["log-requests"],
+        "step": 3
+      }
+    ],
+    "steps": [
+      {
+        "title": "Route the orders and the products",
+        "explanation": [
+          "A public API Gateway API routes /orders to a function that writes the orders table, and /products to a function that reads the products table. Each function's execution role allows only what it does.",
+          "Anyone on the internet can send requests to the API, bots included."
+        ],
+        "concepts": ["public-endpoint", "api-route", "least-privilege"],
+        "solution": {
+          "schemaVersion": 1,
+          "packs": ["core", "aws"],
+          "components": [
+            {
+              "id": "customers",
+              "type": "core.internet",
+              "label": "Customers",
+              "meta": {
+                "position": {
+                  "x": 0,
+                  "y": 300
+                }
+              }
+            },
+            {
+              "id": "shop-api",
+              "type": "aws.api-gateway",
+              "label": "Shop API",
+              "properties": {
+                "routes": [
+                  {
+                    "path": "/orders",
+                    "target": "place-order"
+                  },
+                  {
+                    "path": "/products",
+                    "target": "list-products"
+                  }
+                ]
+              },
+              "meta": {
+                "position": {
+                  "x": 320,
+                  "y": 300
+                }
+              }
+            },
+            {
+              "id": "place-order",
+              "type": "aws.lambda",
+              "label": "Place order",
+              "properties": {
+                "permissions": [
+                  {
+                    "resource": "orders",
+                    "access": "write"
+                  }
+                ]
+              },
+              "meta": {
+                "position": {
+                  "x": 640,
+                  "y": 160
+                }
+              }
+            },
+            {
+              "id": "list-products",
+              "type": "aws.lambda",
+              "label": "List products",
+              "properties": {
+                "permissions": [
+                  {
+                    "resource": "products",
+                    "access": "read"
+                  }
+                ]
+              },
+              "meta": {
+                "position": {
+                  "x": 640,
+                  "y": 440
+                }
+              }
+            },
+            {
+              "id": "orders",
+              "type": "aws.dynamodb",
+              "label": "Orders table",
+              "roles": ["order-store"],
+              "meta": {
+                "position": {
+                  "x": 960,
+                  "y": 160
+                }
+              }
+            },
+            {
+              "id": "products",
+              "type": "aws.dynamodb",
+              "label": "Products table",
+              "roles": ["product-store"],
+              "meta": {
+                "position": {
+                  "x": 960,
+                  "y": 440
+                }
+              }
+            }
+          ],
+          "intents": [
+            {
+              "id": "customers-to-shop-api",
+              "from": "customers",
+              "to": "shop-api",
+              "action": "invoke",
+              "port": "https"
+            },
+            {
+              "id": "shop-api-to-place-order",
+              "from": "shop-api",
+              "to": "place-order",
+              "action": "invoke"
+            },
+            {
+              "id": "shop-api-to-list-products",
+              "from": "shop-api",
+              "to": "list-products",
+              "action": "invoke"
+            },
+            {
+              "id": "place-order-to-orders",
+              "from": "place-order",
+              "to": "orders",
+              "action": "write"
+            },
+            {
+              "id": "list-products-to-products",
+              "from": "list-products",
+              "to": "products",
+              "action": "read"
+            }
+          ]
+        }
+      },
+      {
+        "title": "Filter the requests with a firewall",
+        "explanation": [
+          "Attach an AWS WAF web ACL to the API. It inspects each request before the API handles it, and blocks those that match its rules, such as SQL injection or a flood of requests from one address.",
+          "SolutionValidator checks that a web ACL is attached, not which rules it has."
+        ],
+        "concepts": ["web-application-firewall"],
+        "solution": {
+          "schemaVersion": 1,
+          "packs": ["core", "aws"],
+          "components": [
+            {
+              "id": "customers",
+              "type": "core.internet",
+              "label": "Customers",
+              "meta": {
+                "position": {
+                  "x": 0,
+                  "y": 300
+                }
+              }
+            },
+            {
+              "id": "shop-api",
+              "type": "aws.api-gateway",
+              "label": "Shop API",
+              "properties": {
+                "routes": [
+                  {
+                    "path": "/orders",
+                    "target": "place-order"
+                  },
+                  {
+                    "path": "/products",
+                    "target": "list-products"
+                  }
+                ],
+                "webAcl": true
+              },
+              "meta": {
+                "position": {
+                  "x": 320,
+                  "y": 300
+                }
+              }
+            },
+            {
+              "id": "place-order",
+              "type": "aws.lambda",
+              "label": "Place order",
+              "properties": {
+                "permissions": [
+                  {
+                    "resource": "orders",
+                    "access": "write"
+                  }
+                ]
+              },
+              "meta": {
+                "position": {
+                  "x": 640,
+                  "y": 160
+                }
+              }
+            },
+            {
+              "id": "list-products",
+              "type": "aws.lambda",
+              "label": "List products",
+              "properties": {
+                "permissions": [
+                  {
+                    "resource": "products",
+                    "access": "read"
+                  }
+                ]
+              },
+              "meta": {
+                "position": {
+                  "x": 640,
+                  "y": 440
+                }
+              }
+            },
+            {
+              "id": "orders",
+              "type": "aws.dynamodb",
+              "label": "Orders table",
+              "roles": ["order-store"],
+              "meta": {
+                "position": {
+                  "x": 960,
+                  "y": 160
+                }
+              }
+            },
+            {
+              "id": "products",
+              "type": "aws.dynamodb",
+              "label": "Products table",
+              "roles": ["product-store"],
+              "meta": {
+                "position": {
+                  "x": 960,
+                  "y": 440
+                }
+              }
+            }
+          ],
+          "intents": [
+            {
+              "id": "customers-to-shop-api",
+              "from": "customers",
+              "to": "shop-api",
+              "action": "invoke",
+              "port": "https"
+            },
+            {
+              "id": "shop-api-to-place-order",
+              "from": "shop-api",
+              "to": "place-order",
+              "action": "invoke"
+            },
+            {
+              "id": "shop-api-to-list-products",
+              "from": "shop-api",
+              "to": "list-products",
+              "action": "invoke"
+            },
+            {
+              "id": "place-order-to-orders",
+              "from": "place-order",
+              "to": "orders",
+              "action": "write"
+            },
+            {
+              "id": "list-products-to-products",
+              "from": "list-products",
+              "to": "products",
+              "action": "read"
+            }
+          ]
+        }
+      },
+      {
+        "title": "Log every request",
+        "explanation": [
+          "Turn on access logging. The API writes an entry for every request to CloudWatch Logs, so you can see who called which path and what the answer was, including the requests the firewall blocked.",
+          "The firewall and the logs are two layers: one keeps attacks out, the other shows what happened."
+        ],
+        "concepts": ["access-logging", "defense-in-depth"],
+        "solution": {
+          "schemaVersion": 1,
+          "packs": ["core", "aws"],
+          "components": [
+            {
+              "id": "customers",
+              "type": "core.internet",
+              "label": "Customers",
+              "meta": {
+                "position": {
+                  "x": 0,
+                  "y": 300
+                }
+              }
+            },
+            {
+              "id": "shop-api",
+              "type": "aws.api-gateway",
+              "label": "Shop API",
+              "properties": {
+                "routes": [
+                  {
+                    "path": "/orders",
+                    "target": "place-order"
+                  },
+                  {
+                    "path": "/products",
+                    "target": "list-products"
+                  }
+                ],
+                "webAcl": true,
+                "accessLogging": true
+              },
+              "meta": {
+                "position": {
+                  "x": 320,
+                  "y": 300
+                }
+              }
+            },
+            {
+              "id": "place-order",
+              "type": "aws.lambda",
+              "label": "Place order",
+              "properties": {
+                "permissions": [
+                  {
+                    "resource": "orders",
+                    "access": "write"
+                  }
+                ]
+              },
+              "meta": {
+                "position": {
+                  "x": 640,
+                  "y": 160
+                }
+              }
+            },
+            {
+              "id": "list-products",
+              "type": "aws.lambda",
+              "label": "List products",
+              "properties": {
+                "permissions": [
+                  {
+                    "resource": "products",
+                    "access": "read"
+                  }
+                ]
+              },
+              "meta": {
+                "position": {
+                  "x": 640,
+                  "y": 440
+                }
+              }
+            },
+            {
+              "id": "orders",
+              "type": "aws.dynamodb",
+              "label": "Orders table",
+              "roles": ["order-store"],
+              "meta": {
+                "position": {
+                  "x": 960,
+                  "y": 160
+                }
+              }
+            },
+            {
+              "id": "products",
+              "type": "aws.dynamodb",
+              "label": "Products table",
+              "roles": ["product-store"],
+              "meta": {
+                "position": {
+                  "x": 960,
+                  "y": 440
+                }
+              }
+            }
+          ],
+          "intents": [
+            {
+              "id": "customers-to-shop-api",
+              "from": "customers",
+              "to": "shop-api",
+              "action": "invoke",
+              "port": "https"
+            },
+            {
+              "id": "shop-api-to-place-order",
+              "from": "shop-api",
+              "to": "place-order",
+              "action": "invoke"
+            },
+            {
+              "id": "shop-api-to-list-products",
+              "from": "shop-api",
+              "to": "list-products",
+              "action": "invoke"
+            },
+            {
+              "id": "place-order-to-orders",
+              "from": "place-order",
+              "to": "orders",
+              "action": "write"
+            },
+            {
+              "id": "list-products-to-products",
+              "from": "list-products",
+              "to": "products",
+              "action": "read"
+            }
+          ]
+        }
+      }
+    ],
+    "mistakes": [
+      {
+        "title": "Logs without a firewall",
+        "explanation": "Access logs record the attacks but do not stop them. Attach a web ACL as well.",
+        "solution": {
+          "schemaVersion": 1,
+          "packs": ["core", "aws"],
+          "components": [
+            {
+              "id": "customers",
+              "type": "core.internet",
+              "label": "Customers",
+              "meta": {
+                "position": {
+                  "x": 0,
+                  "y": 300
+                }
+              }
+            },
+            {
+              "id": "shop-api",
+              "type": "aws.api-gateway",
+              "label": "Shop API",
+              "properties": {
+                "routes": [
+                  {
+                    "path": "/orders",
+                    "target": "place-order"
+                  },
+                  {
+                    "path": "/products",
+                    "target": "list-products"
+                  }
+                ],
+                "accessLogging": true
+              },
+              "meta": {
+                "position": {
+                  "x": 320,
+                  "y": 300
+                }
+              }
+            },
+            {
+              "id": "place-order",
+              "type": "aws.lambda",
+              "label": "Place order",
+              "properties": {
+                "permissions": [
+                  {
+                    "resource": "orders",
+                    "access": "write"
+                  }
+                ]
+              },
+              "meta": {
+                "position": {
+                  "x": 640,
+                  "y": 160
+                }
+              }
+            },
+            {
+              "id": "list-products",
+              "type": "aws.lambda",
+              "label": "List products",
+              "properties": {
+                "permissions": [
+                  {
+                    "resource": "products",
+                    "access": "read"
+                  }
+                ]
+              },
+              "meta": {
+                "position": {
+                  "x": 640,
+                  "y": 440
+                }
+              }
+            },
+            {
+              "id": "orders",
+              "type": "aws.dynamodb",
+              "label": "Orders table",
+              "roles": ["order-store"],
+              "meta": {
+                "position": {
+                  "x": 960,
+                  "y": 160
+                }
+              }
+            },
+            {
+              "id": "products",
+              "type": "aws.dynamodb",
+              "label": "Products table",
+              "roles": ["product-store"],
+              "meta": {
+                "position": {
+                  "x": 960,
+                  "y": 440
+                }
+              }
+            }
+          ],
+          "intents": [
+            {
+              "id": "customers-to-shop-api",
+              "from": "customers",
+              "to": "shop-api",
+              "action": "invoke",
+              "port": "https"
+            },
+            {
+              "id": "shop-api-to-place-order",
+              "from": "shop-api",
+              "to": "place-order",
+              "action": "invoke"
+            },
+            {
+              "id": "shop-api-to-list-products",
+              "from": "shop-api",
+              "to": "list-products",
+              "action": "invoke"
+            },
+            {
+              "id": "place-order-to-orders",
+              "from": "place-order",
+              "to": "orders",
+              "action": "write"
+            },
+            {
+              "id": "list-products-to-products",
+              "from": "list-products",
+              "to": "products",
+              "action": "read"
+            }
+          ]
+        }
+      },
+      {
+        "title": "A firewall without logs",
+        "explanation": "The web ACL blocks requests, but nobody can tell later which requests came in or what the API answered. Turn on access logging as well.",
+        "solution": {
+          "schemaVersion": 1,
+          "packs": ["core", "aws"],
+          "components": [
+            {
+              "id": "customers",
+              "type": "core.internet",
+              "label": "Customers",
+              "meta": {
+                "position": {
+                  "x": 0,
+                  "y": 300
+                }
+              }
+            },
+            {
+              "id": "shop-api",
+              "type": "aws.api-gateway",
+              "label": "Shop API",
+              "properties": {
+                "routes": [
+                  {
+                    "path": "/orders",
+                    "target": "place-order"
+                  },
+                  {
+                    "path": "/products",
+                    "target": "list-products"
+                  }
+                ],
+                "webAcl": true
+              },
+              "meta": {
+                "position": {
+                  "x": 320,
+                  "y": 300
+                }
+              }
+            },
+            {
+              "id": "place-order",
+              "type": "aws.lambda",
+              "label": "Place order",
+              "properties": {
+                "permissions": [
+                  {
+                    "resource": "orders",
+                    "access": "write"
+                  }
+                ]
+              },
+              "meta": {
+                "position": {
+                  "x": 640,
+                  "y": 160
+                }
+              }
+            },
+            {
+              "id": "list-products",
+              "type": "aws.lambda",
+              "label": "List products",
+              "properties": {
+                "permissions": [
+                  {
+                    "resource": "products",
+                    "access": "read"
+                  }
+                ]
+              },
+              "meta": {
+                "position": {
+                  "x": 640,
+                  "y": 440
+                }
+              }
+            },
+            {
+              "id": "orders",
+              "type": "aws.dynamodb",
+              "label": "Orders table",
+              "roles": ["order-store"],
+              "meta": {
+                "position": {
+                  "x": 960,
+                  "y": 160
+                }
+              }
+            },
+            {
+              "id": "products",
+              "type": "aws.dynamodb",
+              "label": "Products table",
+              "roles": ["product-store"],
+              "meta": {
+                "position": {
+                  "x": 960,
+                  "y": 440
+                }
+              }
+            }
+          ],
+          "intents": [
+            {
+              "id": "customers-to-shop-api",
+              "from": "customers",
+              "to": "shop-api",
+              "action": "invoke",
+              "port": "https"
+            },
+            {
+              "id": "shop-api-to-place-order",
+              "from": "shop-api",
+              "to": "place-order",
+              "action": "invoke"
+            },
+            {
+              "id": "shop-api-to-list-products",
+              "from": "shop-api",
+              "to": "list-products",
+              "action": "invoke"
+            },
+            {
+              "id": "place-order-to-orders",
+              "from": "place-order",
+              "to": "orders",
+              "action": "write"
+            },
+            {
+              "id": "list-products-to-products",
+              "from": "list-products",
+              "to": "products",
+              "action": "read"
+            }
+          ]
+        }
+      },
+      {
+        "title": "A second API without protection",
+        "explanation": "The products are on a Catalog API of their own, which has neither a web ACL nor access logs. Every public API is a way in: protect each one, or route both paths through one API.",
+        "solution": {
+          "schemaVersion": 1,
+          "packs": ["core", "aws"],
+          "components": [
+            {
+              "id": "customers",
+              "type": "core.internet",
+              "label": "Customers",
+              "meta": {
+                "position": {
+                  "x": 0,
+                  "y": 300
+                }
+              }
+            },
+            {
+              "id": "shop-api",
+              "type": "aws.api-gateway",
+              "label": "Shop API",
+              "properties": {
+                "routes": [
+                  {
+                    "path": "/orders",
+                    "target": "place-order"
+                  },
+                  {
+                    "path": "/products",
+                    "target": "list-products"
+                  }
+                ],
+                "webAcl": true,
+                "accessLogging": true
+              },
+              "meta": {
+                "position": {
+                  "x": 320,
+                  "y": 300
+                }
+              }
+            },
+            {
+              "id": "catalog-api",
+              "type": "aws.api-gateway",
+              "label": "Catalog API",
+              "properties": {
+                "routes": [
+                  {
+                    "path": "/products",
+                    "target": "list-products"
+                  }
+                ]
+              },
+              "meta": {
+                "position": {
+                  "x": 320,
+                  "y": 580
+                }
+              }
+            },
+            {
+              "id": "place-order",
+              "type": "aws.lambda",
+              "label": "Place order",
+              "properties": {
+                "permissions": [
+                  {
+                    "resource": "orders",
+                    "access": "write"
+                  }
+                ]
+              },
+              "meta": {
+                "position": {
+                  "x": 640,
+                  "y": 160
+                }
+              }
+            },
+            {
+              "id": "list-products",
+              "type": "aws.lambda",
+              "label": "List products",
+              "properties": {
+                "permissions": [
+                  {
+                    "resource": "products",
+                    "access": "read"
+                  }
+                ]
+              },
+              "meta": {
+                "position": {
+                  "x": 640,
+                  "y": 440
+                }
+              }
+            },
+            {
+              "id": "orders",
+              "type": "aws.dynamodb",
+              "label": "Orders table",
+              "roles": ["order-store"],
+              "meta": {
+                "position": {
+                  "x": 960,
+                  "y": 160
+                }
+              }
+            },
+            {
+              "id": "products",
+              "type": "aws.dynamodb",
+              "label": "Products table",
+              "roles": ["product-store"],
+              "meta": {
+                "position": {
+                  "x": 960,
+                  "y": 440
+                }
+              }
+            }
+          ],
+          "intents": [
+            {
+              "id": "customers-to-shop-api",
+              "from": "customers",
+              "to": "shop-api",
+              "action": "invoke",
+              "port": "https"
+            },
+            {
+              "id": "shop-api-to-place-order",
+              "from": "shop-api",
+              "to": "place-order",
+              "action": "invoke"
+            },
+            {
+              "id": "customers-to-catalog-api",
+              "from": "customers",
+              "to": "catalog-api",
+              "action": "invoke",
+              "port": "https"
+            },
+            {
+              "id": "catalog-api-to-list-products",
+              "from": "catalog-api",
+              "to": "list-products",
+              "action": "invoke"
+            },
+            {
+              "id": "place-order-to-orders",
+              "from": "place-order",
+              "to": "orders",
+              "action": "write"
+            },
+            {
+              "id": "list-products-to-products",
+              "from": "list-products",
+              "to": "products",
+              "action": "read"
+            }
+          ]
+        }
+      }
+    ]
+  }
+}

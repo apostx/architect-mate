@@ -257,6 +257,11 @@
       "id": "secret-rotation",
       "term": "Secret rotation",
       "definition": "Replacing a secret's value on a schedule. Secrets Manager runs a rotation function that sets a new value at the provider and in the secret, so a leaked value stops working."
+    },
+    {
+      "id": "web-application-firewall",
+      "term": "Web application firewall (WAF)",
+      "definition": "A filter in front of a web application or API that inspects each HTTP request and blocks those that match its rules, such as SQL injection, cross-site scripting or too many requests from one address. In AWS WAF the rules are a web ACL, attached to an API Gateway stage, a CloudFront distribution or a load balancer."
     }
   ]
 }

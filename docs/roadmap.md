@@ -1,6 +1,6 @@
 # Roadmap
 
-> **Status:** 2026-12-28 · **Current iteration: 21 (Every order reaches every service), in progress**, the first of ten approved together on 2026-12-28
+> **Status:** 2026-12-28 · **Current iteration: 22 (Shield the public API), in review**, approved together with iterations 21 to 30 on 2026-12-28
 
 Only the current iteration is a commitment. Later iterations are proposals: their scope is confirmed with the product owner before each one starts. Decisions and open questions are in [design.md](design.md).
 
@@ -27,8 +27,8 @@ Only the current iteration is a commitment. Later iterations are proposals: thei
 | 18 | Regions and copies in another region | 0.18.0 | Done (released 2026-12-27) |
 | 19 | Survive a region outage | 0.19.0 | Done (released 2026-12-27) |
 | 20 | Keep the payment key in a secret (C17 still blocked) | 0.20.0 | Done (released 2026-12-27) |
-| 21 | Every order reaches every service | 0.21.0 | In progress (2026-12-28) |
-| 22 | Shield the public API | 0.22.0 | Approved 2026-12-28 |
+| 21 | Every order reaches every service | 0.21.0 | Done (released 2026-12-28) |
+| 22 | Shield the public API | 0.22.0 | In review (2026-12-28) |
 | 23 | Never lose a failed order | 0.23.0 | Approved 2026-12-28 |
 | 24 | Keep sessions in a shared cache | 0.24.0 | Approved 2026-12-28 |
 | 25 | Share files between servers in two zones | 0.25.0 | Approved 2026-12-28 |
@@ -267,13 +267,13 @@ The planned challenge, "Undo mistakes on the orders data", was replaced when the
 
 Out of scope for iterations 11 to 20: new modes, scoring, accounts and persistence; providers other than AWS; Lambda authorizers in the sign-in select.
 
-## Iteration 21 — Every order reaches every service (in progress)
+## Iteration 21 — Every order reaches every service (done, 0.21.0)
 
 1. **C19, "Every order reaches every service"** ([challenges.md](challenges.md#c19-every-order-reaches-every-service)): an SNS topic delivers each order to a queue for each service. `reachable` with `everyMessage` catches the typical mistake, one queue that both services receive from. Verified against 0.42.0, with ten fixtures, a walkthrough of three steps and three typical mistakes. The results now name the receivers of a queue by their labels. Also in this pull request: the batch recorded here, and iteration 20 marked done.
 
-## Iteration 22 — Shield the public API (approved 2026-12-28)
+## Iteration 22 — Shield the public API (in review)
 
-1. **C20, "Shield the public API"** ([challenges.md](challenges.md#c20-shield-the-public-api-candidate)): a web application firewall and access logs on the public API (`configured`).
+1. **C20, "Shield the public API"** ([challenges.md](challenges.md#c20-shield-the-public-api)): a web application firewall and access logs on every public API (`configured`). Verified against 0.42.0, with nine fixtures, a walkthrough of three steps and three typical mistakes, and one glossary term. A second API without protection is the third mistake: `configured` checks every API.
 
 ## Iteration 23 — Never lose a failed order (approved 2026-12-28)
 
