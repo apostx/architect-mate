@@ -1,0 +1,1316 @@
+{
+  "formatVersion": 1,
+  "difficulty": "intermediate",
+  "summary": "An SNS topic delivers each order to a queue for each service, so the warehouse and the invoicing both get every order, each at its own pace.",
+  "scenario": [
+    "The online shop accepts orders through a public HTTPS API and a Lambda function. The warehouse ships each order, and the invoicing writes an invoice for it, so both need every order.",
+    "Each service works at its own pace: when one is slow or down for an hour, its orders must wait for it, without holding up the other. And a new service should get the orders without a change to the accepting function.",
+    "How would you design it?"
+  ],
+  "analysis": {
+    "assumptions": "pack-defaults"
+  },
+  "palette": [
+    {
+      "type": "aws.api-gateway",
+      "properties": ["routes"]
+    },
+    {
+      "type": "aws.lambda",
+      "properties": ["permissions"]
+    },
+    {
+      "type": "aws.sns",
+      "properties": ["subscriptions"]
+    },
+    {
+      "type": "aws.sqs",
+      "properties": []
+    },
+    {
+      "type": "aws.dynamodb",
+      "properties": []
+    },
+    {
+      "type": "aws.s3",
+      "properties": []
+    }
+  ],
+  "task": {
+    "schemaVersion": 1,
+    "id": "every-order-reaches-every-service",
+    "title": "Every order reaches every service",
+    "packs": ["core", "aws"],
+    "provided": [
+      {
+        "id": "customers",
+        "type": "core.internet",
+        "label": "Customers",
+        "locked": true,
+        "meta": {
+          "position": {
+            "x": 0,
+            "y": 360
+          }
+        }
+      }
+    ],
+    "roles": [
+      {
+        "id": "order-store",
+        "label": "Order store",
+        "description": "The warehouse's table of orders to ship."
+      },
+      {
+        "id": "invoice-store",
+        "label": "Invoice store",
+        "description": "The invoicing's bucket of invoices."
+      }
+    ],
+    "requirements": [
+      {
+        "id": "publish-orders",
+        "type": "reachable",
+        "description": "Each order is published once: a chain of working connections leads from Customers through a Lambda function to an SNS topic and ends with a send.",
+        "from": {
+          "id": "customers"
+        },
+        "to": {
+          "type": "aws.sns"
+        },
+        "via": [
+          {
+            "type": "aws.lambda"
+          }
+        ],
+        "action": "send"
+      },
+      {
+        "id": "ship-orders",
+        "type": "reachable",
+        "from": {
+          "id": "customers"
+        },
+        "to": {
+          "role": "order-store"
+        },
+        "via": [
+          {
+            "type": "aws.sns"
+          },
+          {
+            "type": "aws.sqs"
+          },
+          {
+            "type": "aws.lambda"
+          }
+        ],
+        "viaEvery": true,
+        "everyMessage": true,
+        "action": "write",
+        "description": "The warehouse gets every order: every chain of working connections from Customers to the order store passes an SNS topic, then a queue and a Lambda function, and no queue on the way gives an order to only one of several receivers."
+      },
+      {
+        "id": "invoice-orders",
+        "type": "reachable",
+        "from": {
+          "id": "customers"
+        },
+        "to": {
+          "role": "invoice-store"
+        },
+        "via": [
+          {
+            "type": "aws.sns"
+          },
+          {
+            "type": "aws.sqs"
+          },
+          {
+            "type": "aws.lambda"
+          }
+        ],
+        "viaEvery": true,
+        "everyMessage": true,
+        "action": "write",
+        "description": "The invoicing gets every order: every chain of working connections from Customers to the invoice store passes an SNS topic, then a queue and a Lambda function, and no queue on the way gives an order to only one of several receivers."
+      }
+    ]
+  },
+  "walkthrough": {
+    "problems": [
+      {
+        "text": "Each order is published once.",
+        "requirements": ["publish-orders"],
+        "step": 1
+      },
+      {
+        "text": "The warehouse gets every order, at its own pace.",
+        "requirements": ["ship-orders"],
+        "step": 2
+      },
+      {
+        "text": "The invoicing gets every order too.",
+        "requirements": ["invoice-orders"],
+        "step": 3
+      }
+    ],
+    "steps": [
+      {
+        "title": "Publish each order to a topic",
+        "explanation": [
+          "A public API Gateway API routes /orders to a Lambda function, whose execution role may send to an SNS topic. The function publishes each order once, and the topic delivers it to every subscriber.",
+          "Add the warehouse's orders table and the invoicing's bucket, and give them their roles. Nothing reaches them yet."
+        ],
+        "concepts": ["publish-subscribe", "execution-role"],
+        "solution": {
+          "schemaVersion": 1,
+          "packs": ["core", "aws"],
+          "components": [
+            {
+              "id": "customers",
+              "type": "core.internet",
+              "label": "Customers",
+              "meta": {
+                "position": {
+                  "x": 0,
+                  "y": 360
+                }
+              }
+            },
+            {
+              "id": "orders-api",
+              "type": "aws.api-gateway",
+              "label": "Orders API",
+              "properties": {
+                "routes": [
+                  {
+                    "path": "/orders",
+                    "target": "accept-order"
+                  }
+                ]
+              },
+              "meta": {
+                "position": {
+                  "x": 320,
+                  "y": 360
+                }
+              }
+            },
+            {
+              "id": "accept-order",
+              "type": "aws.lambda",
+              "label": "Accept order",
+              "properties": {
+                "permissions": [
+                  {
+                    "resource": "order-topic",
+                    "access": "send"
+                  }
+                ]
+              },
+              "meta": {
+                "position": {
+                  "x": 640,
+                  "y": 360
+                }
+              }
+            },
+            {
+              "id": "order-topic",
+              "type": "aws.sns",
+              "label": "Order topic",
+              "meta": {
+                "position": {
+                  "x": 960,
+                  "y": 360
+                }
+              }
+            },
+            {
+              "id": "orders",
+              "type": "aws.dynamodb",
+              "label": "Orders table",
+              "roles": ["order-store"],
+              "meta": {
+                "position": {
+                  "x": 1600,
+                  "y": 20
+                }
+              }
+            },
+            {
+              "id": "invoices",
+              "type": "aws.s3",
+              "label": "Invoices",
+              "roles": ["invoice-store"],
+              "meta": {
+                "position": {
+                  "x": 1600,
+                  "y": 700
+                }
+              }
+            }
+          ],
+          "intents": [
+            {
+              "id": "customers-to-orders-api",
+              "from": "customers",
+              "to": "orders-api",
+              "action": "invoke",
+              "port": "https"
+            },
+            {
+              "id": "orders-api-to-accept-order",
+              "from": "orders-api",
+              "to": "accept-order",
+              "action": "invoke"
+            },
+            {
+              "id": "accept-order-to-order-topic",
+              "from": "accept-order",
+              "to": "order-topic",
+              "action": "send"
+            }
+          ]
+        }
+      },
+      {
+        "title": "Give the warehouse its own queue",
+        "explanation": [
+          "Subscribe a queue to the topic: the topic sends every order to it, and the queue keeps the orders until the warehouse's function takes them, also when the function is slow or failing.",
+          "The function receives from the queue and writes the orders table. Its execution role may receive from the queue and write the table."
+        ],
+        "concepts": ["message-queue", "subscription"],
+        "solution": {
+          "schemaVersion": 1,
+          "packs": ["core", "aws"],
+          "components": [
+            {
+              "id": "customers",
+              "type": "core.internet",
+              "label": "Customers",
+              "meta": {
+                "position": {
+                  "x": 0,
+                  "y": 360
+                }
+              }
+            },
+            {
+              "id": "orders-api",
+              "type": "aws.api-gateway",
+              "label": "Orders API",
+              "properties": {
+                "routes": [
+                  {
+                    "path": "/orders",
+                    "target": "accept-order"
+                  }
+                ]
+              },
+              "meta": {
+                "position": {
+                  "x": 320,
+                  "y": 360
+                }
+              }
+            },
+            {
+              "id": "accept-order",
+              "type": "aws.lambda",
+              "label": "Accept order",
+              "properties": {
+                "permissions": [
+                  {
+                    "resource": "order-topic",
+                    "access": "send"
+                  }
+                ]
+              },
+              "meta": {
+                "position": {
+                  "x": 640,
+                  "y": 360
+                }
+              }
+            },
+            {
+              "id": "order-topic",
+              "type": "aws.sns",
+              "label": "Order topic",
+              "properties": {
+                "subscriptions": [
+                  {
+                    "target": "warehouse-queue"
+                  }
+                ]
+              },
+              "meta": {
+                "position": {
+                  "x": 960,
+                  "y": 360
+                }
+              }
+            },
+            {
+              "id": "warehouse-queue",
+              "type": "aws.sqs",
+              "label": "Warehouse queue",
+              "meta": {
+                "position": {
+                  "x": 1280,
+                  "y": 180
+                }
+              }
+            },
+            {
+              "id": "ship-order",
+              "type": "aws.lambda",
+              "label": "Ship order",
+              "properties": {
+                "permissions": [
+                  {
+                    "resource": "warehouse-queue",
+                    "access": "receive"
+                  },
+                  {
+                    "resource": "orders",
+                    "access": "write"
+                  }
+                ]
+              },
+              "meta": {
+                "position": {
+                  "x": 960,
+                  "y": 20
+                }
+              }
+            },
+            {
+              "id": "orders",
+              "type": "aws.dynamodb",
+              "label": "Orders table",
+              "roles": ["order-store"],
+              "meta": {
+                "position": {
+                  "x": 1600,
+                  "y": 20
+                }
+              }
+            },
+            {
+              "id": "invoices",
+              "type": "aws.s3",
+              "label": "Invoices",
+              "roles": ["invoice-store"],
+              "meta": {
+                "position": {
+                  "x": 1600,
+                  "y": 700
+                }
+              }
+            }
+          ],
+          "intents": [
+            {
+              "id": "customers-to-orders-api",
+              "from": "customers",
+              "to": "orders-api",
+              "action": "invoke",
+              "port": "https"
+            },
+            {
+              "id": "orders-api-to-accept-order",
+              "from": "orders-api",
+              "to": "accept-order",
+              "action": "invoke"
+            },
+            {
+              "id": "accept-order-to-order-topic",
+              "from": "accept-order",
+              "to": "order-topic",
+              "action": "send"
+            },
+            {
+              "id": "order-topic-to-warehouse-queue",
+              "from": "order-topic",
+              "to": "warehouse-queue",
+              "action": "send"
+            },
+            {
+              "id": "ship-order-to-warehouse-queue",
+              "from": "ship-order",
+              "to": "warehouse-queue",
+              "action": "receive"
+            },
+            {
+              "id": "ship-order-to-orders",
+              "from": "ship-order",
+              "to": "orders",
+              "action": "write"
+            }
+          ]
+        }
+      },
+      {
+        "title": "Give the invoicing its own queue",
+        "explanation": [
+          "Subscribe a second queue for the invoicing, with a function that receives from it and writes the invoices.",
+          "Each queue has one receiver, so each service gets every order. Two functions that receive from one queue would share its orders: each order would reach only one of them."
+        ],
+        "concepts": ["fan-out", "decoupling"],
+        "solution": {
+          "schemaVersion": 1,
+          "packs": ["core", "aws"],
+          "components": [
+            {
+              "id": "customers",
+              "type": "core.internet",
+              "label": "Customers",
+              "meta": {
+                "position": {
+                  "x": 0,
+                  "y": 360
+                }
+              }
+            },
+            {
+              "id": "orders-api",
+              "type": "aws.api-gateway",
+              "label": "Orders API",
+              "properties": {
+                "routes": [
+                  {
+                    "path": "/orders",
+                    "target": "accept-order"
+                  }
+                ]
+              },
+              "meta": {
+                "position": {
+                  "x": 320,
+                  "y": 360
+                }
+              }
+            },
+            {
+              "id": "accept-order",
+              "type": "aws.lambda",
+              "label": "Accept order",
+              "properties": {
+                "permissions": [
+                  {
+                    "resource": "order-topic",
+                    "access": "send"
+                  }
+                ]
+              },
+              "meta": {
+                "position": {
+                  "x": 640,
+                  "y": 360
+                }
+              }
+            },
+            {
+              "id": "order-topic",
+              "type": "aws.sns",
+              "label": "Order topic",
+              "properties": {
+                "subscriptions": [
+                  {
+                    "target": "warehouse-queue"
+                  },
+                  {
+                    "target": "invoicing-queue"
+                  }
+                ]
+              },
+              "meta": {
+                "position": {
+                  "x": 960,
+                  "y": 360
+                }
+              }
+            },
+            {
+              "id": "warehouse-queue",
+              "type": "aws.sqs",
+              "label": "Warehouse queue",
+              "meta": {
+                "position": {
+                  "x": 1280,
+                  "y": 180
+                }
+              }
+            },
+            {
+              "id": "ship-order",
+              "type": "aws.lambda",
+              "label": "Ship order",
+              "properties": {
+                "permissions": [
+                  {
+                    "resource": "warehouse-queue",
+                    "access": "receive"
+                  },
+                  {
+                    "resource": "orders",
+                    "access": "write"
+                  }
+                ]
+              },
+              "meta": {
+                "position": {
+                  "x": 960,
+                  "y": 20
+                }
+              }
+            },
+            {
+              "id": "invoicing-queue",
+              "type": "aws.sqs",
+              "label": "Invoicing queue",
+              "meta": {
+                "position": {
+                  "x": 1280,
+                  "y": 540
+                }
+              }
+            },
+            {
+              "id": "invoice-order",
+              "type": "aws.lambda",
+              "label": "Invoice order",
+              "properties": {
+                "permissions": [
+                  {
+                    "resource": "invoicing-queue",
+                    "access": "receive"
+                  },
+                  {
+                    "resource": "invoices",
+                    "access": "write"
+                  }
+                ]
+              },
+              "meta": {
+                "position": {
+                  "x": 960,
+                  "y": 700
+                }
+              }
+            },
+            {
+              "id": "orders",
+              "type": "aws.dynamodb",
+              "label": "Orders table",
+              "roles": ["order-store"],
+              "meta": {
+                "position": {
+                  "x": 1600,
+                  "y": 20
+                }
+              }
+            },
+            {
+              "id": "invoices",
+              "type": "aws.s3",
+              "label": "Invoices",
+              "roles": ["invoice-store"],
+              "meta": {
+                "position": {
+                  "x": 1600,
+                  "y": 700
+                }
+              }
+            }
+          ],
+          "intents": [
+            {
+              "id": "customers-to-orders-api",
+              "from": "customers",
+              "to": "orders-api",
+              "action": "invoke",
+              "port": "https"
+            },
+            {
+              "id": "orders-api-to-accept-order",
+              "from": "orders-api",
+              "to": "accept-order",
+              "action": "invoke"
+            },
+            {
+              "id": "accept-order-to-order-topic",
+              "from": "accept-order",
+              "to": "order-topic",
+              "action": "send"
+            },
+            {
+              "id": "order-topic-to-warehouse-queue",
+              "from": "order-topic",
+              "to": "warehouse-queue",
+              "action": "send"
+            },
+            {
+              "id": "order-topic-to-invoicing-queue",
+              "from": "order-topic",
+              "to": "invoicing-queue",
+              "action": "send"
+            },
+            {
+              "id": "ship-order-to-warehouse-queue",
+              "from": "ship-order",
+              "to": "warehouse-queue",
+              "action": "receive"
+            },
+            {
+              "id": "ship-order-to-orders",
+              "from": "ship-order",
+              "to": "orders",
+              "action": "write"
+            },
+            {
+              "id": "invoice-order-to-invoicing-queue",
+              "from": "invoice-order",
+              "to": "invoicing-queue",
+              "action": "receive"
+            },
+            {
+              "id": "invoice-order-to-invoices",
+              "from": "invoice-order",
+              "to": "invoices",
+              "action": "write"
+            }
+          ]
+        }
+      }
+    ],
+    "mistakes": [
+      {
+        "title": "One queue for both services",
+        "explanation": "Both functions receive from one queue, and a queue gives each message to one receiver only: each order reaches the warehouse or the invoicing, not both. Give each service a queue of its own and subscribe both to the topic.",
+        "solution": {
+          "schemaVersion": 1,
+          "packs": ["core", "aws"],
+          "components": [
+            {
+              "id": "customers",
+              "type": "core.internet",
+              "label": "Customers",
+              "meta": {
+                "position": {
+                  "x": 0,
+                  "y": 360
+                }
+              }
+            },
+            {
+              "id": "orders-api",
+              "type": "aws.api-gateway",
+              "label": "Orders API",
+              "properties": {
+                "routes": [
+                  {
+                    "path": "/orders",
+                    "target": "accept-order"
+                  }
+                ]
+              },
+              "meta": {
+                "position": {
+                  "x": 320,
+                  "y": 360
+                }
+              }
+            },
+            {
+              "id": "accept-order",
+              "type": "aws.lambda",
+              "label": "Accept order",
+              "properties": {
+                "permissions": [
+                  {
+                    "resource": "order-topic",
+                    "access": "send"
+                  }
+                ]
+              },
+              "meta": {
+                "position": {
+                  "x": 640,
+                  "y": 360
+                }
+              }
+            },
+            {
+              "id": "order-topic",
+              "type": "aws.sns",
+              "label": "Order topic",
+              "properties": {
+                "subscriptions": [
+                  {
+                    "target": "warehouse-queue"
+                  }
+                ]
+              },
+              "meta": {
+                "position": {
+                  "x": 960,
+                  "y": 360
+                }
+              }
+            },
+            {
+              "id": "warehouse-queue",
+              "type": "aws.sqs",
+              "label": "Order queue",
+              "meta": {
+                "position": {
+                  "x": 1280,
+                  "y": 180
+                }
+              }
+            },
+            {
+              "id": "ship-order",
+              "type": "aws.lambda",
+              "label": "Ship order",
+              "properties": {
+                "permissions": [
+                  {
+                    "resource": "warehouse-queue",
+                    "access": "receive"
+                  },
+                  {
+                    "resource": "orders",
+                    "access": "write"
+                  }
+                ]
+              },
+              "meta": {
+                "position": {
+                  "x": 960,
+                  "y": 20
+                }
+              }
+            },
+            {
+              "id": "invoice-order",
+              "type": "aws.lambda",
+              "label": "Invoice order",
+              "properties": {
+                "permissions": [
+                  {
+                    "resource": "warehouse-queue",
+                    "access": "receive"
+                  },
+                  {
+                    "resource": "invoices",
+                    "access": "write"
+                  }
+                ]
+              },
+              "meta": {
+                "position": {
+                  "x": 960,
+                  "y": 700
+                }
+              }
+            },
+            {
+              "id": "orders",
+              "type": "aws.dynamodb",
+              "label": "Orders table",
+              "roles": ["order-store"],
+              "meta": {
+                "position": {
+                  "x": 1600,
+                  "y": 20
+                }
+              }
+            },
+            {
+              "id": "invoices",
+              "type": "aws.s3",
+              "label": "Invoices",
+              "roles": ["invoice-store"],
+              "meta": {
+                "position": {
+                  "x": 1600,
+                  "y": 700
+                }
+              }
+            }
+          ],
+          "intents": [
+            {
+              "id": "customers-to-orders-api",
+              "from": "customers",
+              "to": "orders-api",
+              "action": "invoke",
+              "port": "https"
+            },
+            {
+              "id": "orders-api-to-accept-order",
+              "from": "orders-api",
+              "to": "accept-order",
+              "action": "invoke"
+            },
+            {
+              "id": "accept-order-to-order-topic",
+              "from": "accept-order",
+              "to": "order-topic",
+              "action": "send"
+            },
+            {
+              "id": "order-topic-to-warehouse-queue",
+              "from": "order-topic",
+              "to": "warehouse-queue",
+              "action": "send"
+            },
+            {
+              "id": "ship-order-to-warehouse-queue",
+              "from": "ship-order",
+              "to": "warehouse-queue",
+              "action": "receive"
+            },
+            {
+              "id": "ship-order-to-orders",
+              "from": "ship-order",
+              "to": "orders",
+              "action": "write"
+            },
+            {
+              "id": "invoice-order-to-warehouse-queue",
+              "from": "invoice-order",
+              "to": "warehouse-queue",
+              "action": "receive"
+            },
+            {
+              "id": "invoice-order-to-invoices",
+              "from": "invoice-order",
+              "to": "invoices",
+              "action": "write"
+            }
+          ]
+        }
+      },
+      {
+        "title": "The topic calls the invoicing directly",
+        "explanation": "The topic invokes the invoicing's function without a queue. When the function is slow or failing, its orders have nowhere to wait. Put a queue between the topic and the function.",
+        "solution": {
+          "schemaVersion": 1,
+          "packs": ["core", "aws"],
+          "components": [
+            {
+              "id": "customers",
+              "type": "core.internet",
+              "label": "Customers",
+              "meta": {
+                "position": {
+                  "x": 0,
+                  "y": 360
+                }
+              }
+            },
+            {
+              "id": "orders-api",
+              "type": "aws.api-gateway",
+              "label": "Orders API",
+              "properties": {
+                "routes": [
+                  {
+                    "path": "/orders",
+                    "target": "accept-order"
+                  }
+                ]
+              },
+              "meta": {
+                "position": {
+                  "x": 320,
+                  "y": 360
+                }
+              }
+            },
+            {
+              "id": "accept-order",
+              "type": "aws.lambda",
+              "label": "Accept order",
+              "properties": {
+                "permissions": [
+                  {
+                    "resource": "order-topic",
+                    "access": "send"
+                  }
+                ]
+              },
+              "meta": {
+                "position": {
+                  "x": 640,
+                  "y": 360
+                }
+              }
+            },
+            {
+              "id": "order-topic",
+              "type": "aws.sns",
+              "label": "Order topic",
+              "properties": {
+                "subscriptions": [
+                  {
+                    "target": "warehouse-queue"
+                  },
+                  {
+                    "target": "invoice-order"
+                  }
+                ]
+              },
+              "meta": {
+                "position": {
+                  "x": 960,
+                  "y": 360
+                }
+              }
+            },
+            {
+              "id": "warehouse-queue",
+              "type": "aws.sqs",
+              "label": "Warehouse queue",
+              "meta": {
+                "position": {
+                  "x": 1280,
+                  "y": 180
+                }
+              }
+            },
+            {
+              "id": "ship-order",
+              "type": "aws.lambda",
+              "label": "Ship order",
+              "properties": {
+                "permissions": [
+                  {
+                    "resource": "warehouse-queue",
+                    "access": "receive"
+                  },
+                  {
+                    "resource": "orders",
+                    "access": "write"
+                  }
+                ]
+              },
+              "meta": {
+                "position": {
+                  "x": 960,
+                  "y": 20
+                }
+              }
+            },
+            {
+              "id": "invoice-order",
+              "type": "aws.lambda",
+              "label": "Invoice order",
+              "properties": {
+                "permissions": [
+                  {
+                    "resource": "invoices",
+                    "access": "write"
+                  }
+                ]
+              },
+              "meta": {
+                "position": {
+                  "x": 960,
+                  "y": 700
+                }
+              }
+            },
+            {
+              "id": "orders",
+              "type": "aws.dynamodb",
+              "label": "Orders table",
+              "roles": ["order-store"],
+              "meta": {
+                "position": {
+                  "x": 1600,
+                  "y": 20
+                }
+              }
+            },
+            {
+              "id": "invoices",
+              "type": "aws.s3",
+              "label": "Invoices",
+              "roles": ["invoice-store"],
+              "meta": {
+                "position": {
+                  "x": 1600,
+                  "y": 700
+                }
+              }
+            }
+          ],
+          "intents": [
+            {
+              "id": "customers-to-orders-api",
+              "from": "customers",
+              "to": "orders-api",
+              "action": "invoke",
+              "port": "https"
+            },
+            {
+              "id": "orders-api-to-accept-order",
+              "from": "orders-api",
+              "to": "accept-order",
+              "action": "invoke"
+            },
+            {
+              "id": "accept-order-to-order-topic",
+              "from": "accept-order",
+              "to": "order-topic",
+              "action": "send"
+            },
+            {
+              "id": "order-topic-to-warehouse-queue",
+              "from": "order-topic",
+              "to": "warehouse-queue",
+              "action": "send"
+            },
+            {
+              "id": "order-topic-to-invoice-order",
+              "from": "order-topic",
+              "to": "invoice-order",
+              "action": "invoke"
+            },
+            {
+              "id": "ship-order-to-warehouse-queue",
+              "from": "ship-order",
+              "to": "warehouse-queue",
+              "action": "receive"
+            },
+            {
+              "id": "ship-order-to-orders",
+              "from": "ship-order",
+              "to": "orders",
+              "action": "write"
+            },
+            {
+              "id": "invoice-order-to-invoices",
+              "from": "invoice-order",
+              "to": "invoices",
+              "action": "write"
+            }
+          ]
+        }
+      },
+      {
+        "title": "Sending to each queue instead of publishing",
+        "explanation": "The accepting function sends each order to both queues itself. If the second send fails, one service misses the order, and every new service means changing the function. Publish once to the topic and subscribe the queues.",
+        "solution": {
+          "schemaVersion": 1,
+          "packs": ["core", "aws"],
+          "components": [
+            {
+              "id": "customers",
+              "type": "core.internet",
+              "label": "Customers",
+              "meta": {
+                "position": {
+                  "x": 0,
+                  "y": 360
+                }
+              }
+            },
+            {
+              "id": "orders-api",
+              "type": "aws.api-gateway",
+              "label": "Orders API",
+              "properties": {
+                "routes": [
+                  {
+                    "path": "/orders",
+                    "target": "accept-order"
+                  }
+                ]
+              },
+              "meta": {
+                "position": {
+                  "x": 320,
+                  "y": 360
+                }
+              }
+            },
+            {
+              "id": "accept-order",
+              "type": "aws.lambda",
+              "label": "Accept order",
+              "properties": {
+                "permissions": [
+                  {
+                    "resource": "warehouse-queue",
+                    "access": "send"
+                  },
+                  {
+                    "resource": "invoicing-queue",
+                    "access": "send"
+                  }
+                ]
+              },
+              "meta": {
+                "position": {
+                  "x": 640,
+                  "y": 360
+                }
+              }
+            },
+            {
+              "id": "warehouse-queue",
+              "type": "aws.sqs",
+              "label": "Warehouse queue",
+              "meta": {
+                "position": {
+                  "x": 1280,
+                  "y": 180
+                }
+              }
+            },
+            {
+              "id": "ship-order",
+              "type": "aws.lambda",
+              "label": "Ship order",
+              "properties": {
+                "permissions": [
+                  {
+                    "resource": "warehouse-queue",
+                    "access": "receive"
+                  },
+                  {
+                    "resource": "orders",
+                    "access": "write"
+                  }
+                ]
+              },
+              "meta": {
+                "position": {
+                  "x": 960,
+                  "y": 20
+                }
+              }
+            },
+            {
+              "id": "invoicing-queue",
+              "type": "aws.sqs",
+              "label": "Invoicing queue",
+              "meta": {
+                "position": {
+                  "x": 1280,
+                  "y": 540
+                }
+              }
+            },
+            {
+              "id": "invoice-order",
+              "type": "aws.lambda",
+              "label": "Invoice order",
+              "properties": {
+                "permissions": [
+                  {
+                    "resource": "invoicing-queue",
+                    "access": "receive"
+                  },
+                  {
+                    "resource": "invoices",
+                    "access": "write"
+                  }
+                ]
+              },
+              "meta": {
+                "position": {
+                  "x": 960,
+                  "y": 700
+                }
+              }
+            },
+            {
+              "id": "orders",
+              "type": "aws.dynamodb",
+              "label": "Orders table",
+              "roles": ["order-store"],
+              "meta": {
+                "position": {
+                  "x": 1600,
+                  "y": 20
+                }
+              }
+            },
+            {
+              "id": "invoices",
+              "type": "aws.s3",
+              "label": "Invoices",
+              "roles": ["invoice-store"],
+              "meta": {
+                "position": {
+                  "x": 1600,
+                  "y": 700
+                }
+              }
+            }
+          ],
+          "intents": [
+            {
+              "id": "customers-to-orders-api",
+              "from": "customers",
+              "to": "orders-api",
+              "action": "invoke",
+              "port": "https"
+            },
+            {
+              "id": "orders-api-to-accept-order",
+              "from": "orders-api",
+              "to": "accept-order",
+              "action": "invoke"
+            },
+            {
+              "id": "accept-order-to-warehouse-queue",
+              "from": "accept-order",
+              "to": "warehouse-queue",
+              "action": "send"
+            },
+            {
+              "id": "accept-order-to-invoicing-queue",
+              "from": "accept-order",
+              "to": "invoicing-queue",
+              "action": "send"
+            },
+            {
+              "id": "ship-order-to-warehouse-queue",
+              "from": "ship-order",
+              "to": "warehouse-queue",
+              "action": "receive"
+            },
+            {
+              "id": "ship-order-to-orders",
+              "from": "ship-order",
+              "to": "orders",
+              "action": "write"
+            },
+            {
+              "id": "invoice-order-to-invoicing-queue",
+              "from": "invoice-order",
+              "to": "invoicing-queue",
+              "action": "receive"
+            },
+            {
+              "id": "invoice-order-to-invoices",
+              "from": "invoice-order",
+              "to": "invoices",
+              "action": "write"
+            }
+          ]
+        }
+      }
+    ]
+  }
+}

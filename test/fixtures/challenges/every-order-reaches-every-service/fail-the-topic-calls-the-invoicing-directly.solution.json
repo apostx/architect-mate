@@ -1,0 +1,216 @@
+{
+  "schemaVersion": 1,
+  "packs": ["core", "aws"],
+  "components": [
+    {
+      "id": "customers",
+      "type": "core.internet",
+      "label": "Customers",
+      "meta": {
+        "position": {
+          "x": 0,
+          "y": 360
+        }
+      }
+    },
+    {
+      "id": "orders-api",
+      "type": "aws.api-gateway",
+      "label": "Orders API",
+      "properties": {
+        "routes": [
+          {
+            "path": "/orders",
+            "target": "accept-order"
+          }
+        ]
+      },
+      "meta": {
+        "position": {
+          "x": 320,
+          "y": 360
+        }
+      }
+    },
+    {
+      "id": "accept-order",
+      "type": "aws.lambda",
+      "label": "Accept order",
+      "properties": {
+        "permissions": [
+          {
+            "resource": "order-topic",
+            "access": "send"
+          }
+        ]
+      },
+      "meta": {
+        "position": {
+          "x": 640,
+          "y": 360
+        }
+      }
+    },
+    {
+      "id": "order-topic",
+      "type": "aws.sns",
+      "label": "Order topic",
+      "properties": {
+        "subscriptions": [
+          {
+            "target": "warehouse-queue"
+          },
+          {
+            "target": "invoice-order"
+          }
+        ]
+      },
+      "meta": {
+        "position": {
+          "x": 960,
+          "y": 360
+        }
+      }
+    },
+    {
+      "id": "warehouse-queue",
+      "type": "aws.sqs",
+      "label": "Warehouse queue",
+      "meta": {
+        "position": {
+          "x": 1280,
+          "y": 180
+        }
+      }
+    },
+    {
+      "id": "ship-order",
+      "type": "aws.lambda",
+      "label": "Ship order",
+      "properties": {
+        "permissions": [
+          {
+            "resource": "warehouse-queue",
+            "access": "receive"
+          },
+          {
+            "resource": "orders",
+            "access": "write"
+          }
+        ]
+      },
+      "meta": {
+        "position": {
+          "x": 960,
+          "y": 20
+        }
+      }
+    },
+    {
+      "id": "invoice-order",
+      "type": "aws.lambda",
+      "label": "Invoice order",
+      "properties": {
+        "permissions": [
+          {
+            "resource": "invoices",
+            "access": "write"
+          }
+        ]
+      },
+      "meta": {
+        "position": {
+          "x": 960,
+          "y": 700
+        }
+      }
+    },
+    {
+      "id": "orders",
+      "type": "aws.dynamodb",
+      "label": "Orders table",
+      "roles": ["order-store"],
+      "meta": {
+        "position": {
+          "x": 1600,
+          "y": 20
+        }
+      }
+    },
+    {
+      "id": "invoices",
+      "type": "aws.s3",
+      "label": "Invoices",
+      "roles": ["invoice-store"],
+      "meta": {
+        "position": {
+          "x": 1600,
+          "y": 700
+        }
+      }
+    }
+  ],
+  "intents": [
+    {
+      "id": "customers-to-orders-api",
+      "from": "customers",
+      "to": "orders-api",
+      "action": "invoke",
+      "port": "https"
+    },
+    {
+      "id": "orders-api-to-accept-order",
+      "from": "orders-api",
+      "to": "accept-order",
+      "action": "invoke"
+    },
+    {
+      "id": "accept-order-to-order-topic",
+      "from": "accept-order",
+      "to": "order-topic",
+      "action": "send"
+    },
+    {
+      "id": "order-topic-to-warehouse-queue",
+      "from": "order-topic",
+      "to": "warehouse-queue",
+      "action": "send"
+    },
+    {
+      "id": "order-topic-to-invoice-order",
+      "from": "order-topic",
+      "to": "invoice-order",
+      "action": "invoke"
+    },
+    {
+      "id": "ship-order-to-warehouse-queue",
+      "from": "ship-order",
+      "to": "warehouse-queue",
+      "action": "receive"
+    },
+    {
+      "id": "ship-order-to-orders",
+      "from": "ship-order",
+      "to": "orders",
+      "action": "write"
+    },
+    {
+      "id": "invoice-order-to-invoices",
+      "from": "invoice-order",
+      "to": "invoices",
+      "action": "write"
+    }
+  ],
+  "meta": {
+    "note": "Typical mistake: the topic calls the invoicing directly. The topic invokes the invoicing's function without a queue. When the function is slow or failing, its orders have nowhere to wait. Put a queue between the topic and the function.",
+    "expected": {
+      "status": "evaluated",
+      "verdict": "fail",
+      "requirements": {
+        "publish-orders": "pass",
+        "ship-orders": "pass",
+        "invoice-orders": "fail"
+      }
+    }
+  }
+}
