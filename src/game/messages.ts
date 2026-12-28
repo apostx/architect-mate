@@ -180,12 +180,7 @@ function describeValue(
       .map((id) => connectionLabel(context, id))
       .join(", ");
   }
-  if (name === "components") {
-    return value
-      .split(", ")
-      .map((id) => componentLabel(context, id))
-      .join(", ");
-  }
+  if (name === "components") return labelList(value, (id) => componentLabel(context, id));
   if (name === "role") return roleLabel(context, value);
   if (name === "property") return propertyTitle(context, value);
   if (name === "control") return inSentence(context.registry.getControl(value)?.label ?? value);
@@ -196,14 +191,24 @@ function describeValue(
     return connectionLabel(context, value);
   }
   // Other lists of components, such as the receivers of a queue (MESSAGES_SPLIT).
-  const parts = value.split(", ");
-  if (
-    parts.length > 1 &&
-    parts.every((part) => context.solution.components.some((component) => component.id === part))
-  ) {
-    return parts.map((id) => componentLabel(context, id)).join(", ");
+  const isComponent = (id: string) =>
+    context.solution.components.some((component) => component.id === id);
+  const items = value.split(LIST_SEPARATOR).filter((_, index) => index % 2 === 0);
+  if (items.length > 1 && items.every(isComponent)) {
+    return labelList(value, (id) => componentLabel(context, id));
   }
   return value;
+}
+
+/** Separators of the library's lists of ids: "a, b" or "a, b and c". Ids contain no spaces. */
+const LIST_SEPARATOR = /(, | and )/;
+
+/** A list of ids with each id replaced by its label, keeping the list's separators. */
+function labelList(value: string, label: (id: string) => string): string {
+  return value
+    .split(LIST_SEPARATOR)
+    .map((part, index) => (index % 2 === 0 ? label(part) : part))
+    .join("");
 }
 
 /**

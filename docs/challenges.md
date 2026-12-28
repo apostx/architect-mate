@@ -1,6 +1,6 @@
 # Challenges
 
-> **Status:** 2026-12-28 · C1 to C16, C18, C19, C20, C21 and C22 are implemented, with guided walkthroughs, and checked with SolutionValidator 0.42.0. The others are candidates: C17 is blocked ([#101](https://github.com/apostx/solution-validator/issues/101)), and iterations 25 to 29 of the [roadmap](roadmap.md) plan C23 to C27.
+> **Status:** 2026-12-28 · C1 to C16, C18, C19, C20, C21 and C22 are implemented, with guided walkthroughs, and checked with SolutionValidator 0.44.0. The others are candidates: C17 is blocked ([#101](https://github.com/apostx/solution-validator/issues/101)), and iterations 25 to 29 of the [roadmap](roadmap.md) plan C23 to C27.
 
 This document records the direction for challenge content ([design.md §9](design.md#9-challenge-content--decided-2026-11-12)), candidate challenges, and what SolutionValidator cannot check yet.
 
@@ -11,7 +11,7 @@ This document records the direction for challenge content ([design.md §9](desig
 - Later challenges may resemble system design interview problems, where SolutionValidator can check them.
 - Every requirement of a challenge maps to a SolutionValidator requirement. A challenge must not promise a check the library cannot make.
 
-## What SolutionValidator can check (v0.42.0)
+## What SolutionValidator can check (v0.44.0)
 
 Requirement types:
 
@@ -28,7 +28,7 @@ Requirement types:
 | `configured` | Every matching component has the listed controls on: encryption in transit, versioning, access logging, deletion protection (since 0.26.0). |
 | `any-of` | Passes when any of its alternatives (other requirements) passes; each alternative's result is kept (since 0.28.0). No challenge uses it yet. |
 
-Selectors pick components by provided `id`, `type`, `category`, `trait` or a `role` the player assigns. The `aws` pack (0.23.0) has API Gateway (with direct integrations to DynamoDB and S3, and authorizers), Lambda, DynamoDB, S3, SQS, SNS, EventBridge, Kinesis, Data Firehose, CloudFront (with origin access control), Route 53 records, Application Load Balancer, EC2, Auto Scaling groups, ECS services, EKS clusters, RDS (with Multi-AZ), ElastiCache, DAX, EFS, KMS keys, Secrets Manager secrets, Cognito user pools, VPC, subnets, internet, NAT and egress-only gateways, route tables, security groups, network ACLs, gateway VPC endpoints, interface VPC endpoints (since 0.32.0), VPC peering connections and transit gateways (since 0.30.0), and virtual private gateways, Site-to-Site VPN connections and Direct Connect connections to on-premises networks (since 0.31.0). Regions and cross-region copies are modeled since 0.21.0, backups since 0.23.0, and since 0.24.0 the VPC's default security group and internet gateways that carry connections only for components with public addresses. Since 0.27.0, requirements that check each matching component also return each component's result (`items`); the game shows them as rows under the requirement ([design.md §27](design.md#27-results-per-component--decided-2026-12-27)). Since 0.35.0, `configured` can also require a web application firewall (API Gateway, CloudFront, load balancers), a dead-letter queue (functions, queues) and rotation (KMS keys, secrets). Since 0.36.0, components that nothing connects to the solution get a warning (`COMPONENT_UNCONNECTED`). Since 0.40.0, security groups attached to the same component are evaluated together, so traffic passes when any of them allows it. 0.42.0 adds a Google Cloud pack, which the game does not load. Check the library's `docs/formats.md` at the installed release tag before writing a challenge ([CLAUDE.md](../CLAUDE.md#solutionvalidator-dependency)).
+Selectors pick components by provided `id`, `type`, `category`, `trait` or a `role` the player assigns. The `aws` pack (0.24.0) has API Gateway (with direct integrations to DynamoDB and S3, and authorizers), Lambda, DynamoDB, S3, SQS, SNS, EventBridge, Kinesis, Data Firehose, CloudFront (with origin access control), Route 53 records, Application Load Balancer, EC2, Auto Scaling groups, ECS services, EKS clusters, RDS (with Multi-AZ), ElastiCache, DAX, EFS, KMS keys, Secrets Manager secrets, Cognito user pools, VPC, subnets, internet, NAT and egress-only gateways, route tables, security groups, network ACLs, gateway VPC endpoints, interface VPC endpoints (since 0.32.0), VPC peering connections and transit gateways (since 0.30.0), and virtual private gateways, Site-to-Site VPN connections and Direct Connect connections to on-premises networks (since 0.31.0). Regions and cross-region copies are modeled since 0.21.0, backups since 0.23.0, and since 0.24.0 the VPC's default security group and internet gateways that carry connections only for components with public addresses. Since 0.27.0, requirements that check each matching component also return each component's result (`items`); the game shows them as rows under the requirement ([design.md §27](design.md#27-results-per-component--decided-2026-12-27)). Since 0.35.0, `configured` can also require a web application firewall (API Gateway, CloudFront, load balancers), a dead-letter queue (functions, queues) and rotation (KMS keys, secrets). Since 0.36.0, components that nothing connects to the solution get a warning (`COMPONENT_UNCONNECTED`). Since 0.40.0, security groups attached to the same component are evaluated together, so traffic passes when any of them allows it. 0.42.0 adds a Google Cloud pack, which the game does not load. Check the library's `docs/formats.md` at the installed release tag before writing a challenge ([CLAUDE.md](../CLAUDE.md#solutionvalidator-dependency)).
 
 ## Candidates
 
@@ -484,7 +484,7 @@ It replaced "Undo mistakes on the orders data", planned for iteration 13 on 2026
 | `no-delete` | `configured`, the `database` role, `deletion-protection` |
 | `week-of-backups` | `recoverable` for the `database` role, `pointInTime`, `retentionDays: 7` |
 
-A key of the shop's own is left out: no component qualifies as the customer-managed key of an RDS database ([solution-validator#124](https://github.com/apostx/solution-validator/issues/124), reported), so `encrypted` asks for encryption at rest only. TLS only has no default in the pack (it depends on the engine version), so a new database starts with it off ([design.md §26](design.md#26-number-settings--decided-2026-12-27)); unset, `tls-only` would be `undecidable` (`PROPERTY_UNSET`). Security groups are not part of the challenge; without them the application servers reach the database.
+A key of the shop's own is left out: until 0.44.0 no component qualified as the customer-managed key of an RDS database ([solution-validator#124](https://github.com/apostx/solution-validator/issues/124), resolved in 0.44.0), so `encrypted` asks for encryption at rest only. Asking for the shop's key is possible now but not planned. TLS only has no default in the pack (it depends on the engine version), so a new database starts with it off ([design.md §26](design.md#26-number-settings--decided-2026-12-27)); unset, `tls-only` would be `undecidable` (`PROPERTY_UNSET`). Security groups are not part of the challenge; without them the application servers reach the database.
 
 **Verification** ([fixtures](../test/fixtures/challenges/a-database-that-survives-a-zone-failure/)):
 - **Pass:** the reference; a retention of 35 days.
@@ -530,7 +530,7 @@ Every requirement and every connection is decidable.
 | `ha-lb` | `redundant`, every `aws.alb` |
 | `ha-app` | `redundant` for the `web-app` role |
 
-The number of tasks (`desiredCount`) is left out of the palette: SolutionValidator does not count a group's size towards redundancy, so a service with one task in two zones passes `redundant` ([solution-validator#130](https://github.com/apostx/solution-validator/issues/130), reported). The launch type is left out too, because no requirement checks it; the service runs on Fargate, the pack default.
+The number of tasks (`desiredCount`) is left out of the palette: SolutionValidator does not count a group's size towards redundancy, so a service with one task in two zones passed `redundant` ([solution-validator#130](https://github.com/apostx/solution-validator/issues/130), resolved in 0.44.0). Offering it is possible now but not planned. The launch type is left out too, because no requirement checks it; the service runs on Fargate, the pack default.
 
 **Verification** ([fixtures](../test/fixtures/challenges/containers-in-two-zones/)):
 - **Pass:** the reference; public addresses for the tasks in the private subnets, which have no route to the internet.
@@ -554,27 +554,32 @@ Every requirement and every connection is decidable.
 
 ### C15. Keep a copy of the orders in another region
 
-**Implemented in Iteration 18** ([`src/challenges/keep-a-copy-of-the-orders-in-another-region.json`](../src/challenges/keep-a-copy-of-the-orders-in-another-region.json)), verified against SolutionValidator 0.42.0 on 2026-12-27. It is the fifteenth challenge in the list, and intermediate. It brought the region setting ([design.md §28](design.md#28-regions--decided-2026-12-27)).
+**Implemented in Iteration 18** ([`src/challenges/keep-a-copy-of-the-orders-in-another-region.json`](../src/challenges/keep-a-copy-of-the-orders-in-another-region.json)), verified against SolutionValidator 0.42.0 on 2026-12-27; the invoices bucket joined in iteration 25, verified against 0.44.0 on 2026-12-28. It is the fifteenth challenge in the list, and intermediate. It brought the region setting ([design.md §28](design.md#28-regions--decided-2026-12-27)).
 
-*The online shop keeps its orders in a DynamoDB table, written by a Lambda function behind a public HTTPS API, all in eu-west-1. The orders must survive the loss of the whole region, with a copy in a second region, and a mistake from the last week must still be undoable.*
+*The online shop keeps its orders in a DynamoDB table, written by a Lambda function behind a public HTTPS API, which also stores an invoice for each order in an S3 bucket, all in eu-west-1. The orders and the invoices must survive the loss of the whole region, each with a copy in a second region, and a mistake in the orders from the last week must still be undoable.*
 
 **Setup:**
 - **Palette:**
   - API Gateway (routes);
   - Lambda function (permissions);
-  - DynamoDB table (region, replica regions, point-in-time recovery), with the regions eu-west-1, eu-central-1 and us-east-1.
+  - DynamoDB table (region, replica regions, point-in-time recovery);
+  - S3 bucket (region, replicate to), whose Replicate to checklist offers only buckets.
+
+  The regions are eu-west-1, eu-central-1 and us-east-1.
 - **Provided:** Customers (`core.internet`, locked).
-- **Role:** `order-store`.
+- **Roles:** `order-store`, `invoice-store`.
 - **Analysis:** logical level, `pack-defaults`.
 - **Difficulty:** intermediate.
 
 | Requirement | SolutionValidator check |
 |---|---|
 | `place-orders` | `reachable` from Customers to the order store, `via` a Lambda function, `action: write` |
+| `store-invoices` | `reachable` from Customers to the invoice store, `via` a Lambda function, `action: write` |
 | `orders-copy` | `redundant` for the order store, `level: "region"` |
+| `invoices-copy` | `redundant` for the invoice store, `level: "region"` |
 | `orders-restore` | `recoverable` for the order store, `pointInTime`, `retentionDays: 7` |
 
-The candidate's invoices bucket is left out: S3 replication counts both ways in 0.42.0, so a bucket that only receives replication passes, and the typical mistake of setting replication on the copy would pass ([solution-validator#131](https://github.com/apostx/solution-validator/issues/131), reported). The table's global-table replicas really do go both ways.
+The invoices bucket waited for [solution-validator#131](https://github.com/apostx/solution-validator/issues/131): until 0.44.0 S3 replication counted both ways, so setting replication on the copy passed. It is one-way now, while the table's global-table replicas really do go both ways. The pack does not ask for versioning, which S3 needs for replication, so the challenge does not either.
 
 **Verification** ([fixtures](../test/fixtures/challenges/keep-a-copy-of-the-orders-in-another-region/)):
 - **Pass:**
@@ -585,18 +590,21 @@ The candidate's invoices bucket is left out: S3 replication counts both ways in 
   - the replica in the table's own region (`orders-copy`);
   - a second table in another region instead of a replica (`orders-copy`);
   - no replica (`orders-copy`);
+  - replication set on the copy instead of the invoices bucket (`invoices-copy`);
+  - a second bucket that nothing replicates to (`invoices-copy`);
+  - the bucket's copy in its own region (`invoices-copy`);
   - no point-in-time recovery, with the replica as the only backup (`orders-restore`);
   - no write permission, and no connection from the function to the table (`place-orders`).
 - **Incomplete:** no order store yet.
 
 Every requirement and every connection is decidable: a table the player adds gets the first region. A table without a region would make `orders-copy` `undecidable` (`REGION_UNKNOWN`).
 
-The evidence of a table in one region repeats itself ("… are in one region." and "… are in one region (eu-west-1).", [solution-validator#132](https://github.com/apostx/solution-validator/issues/132), reported); the verdict is right.
+Since 0.44.0 the evidence of a store in one region no longer repeats itself ([solution-validator#132](https://github.com/apostx/solution-validator/issues/132)).
 
 **Walkthrough:**
-- **Three steps:** let customers place orders; keep a replica in another region; turn on point-in-time recovery.
-- **Three typical mistakes:** the replica in the table's own region, a second table instead of a replica, the replica as the only backup.
-- **Glossary:** region and global table.
+- **Four steps:** let customers place orders; keep a replica in another region; replicate the invoices to another region; turn on point-in-time recovery.
+- **Four typical mistakes:** the replica in the table's own region, a second table instead of a replica, the replica as the only backup, replication set on the copy.
+- **Glossary:** region, global table and bucket replication.
 
 ### C16. Survive a region outage
 
@@ -909,7 +917,7 @@ Every requirement and every connection is decidable.
 
 - `reachable` on the NFS port.
 - `redundant` (a regional EFS file system), `encrypted`, and `recoverable` (automatic backups).
-- A customer-managed key cannot be required for EFS ([solution-validator#124](https://github.com/apostx/solution-validator/issues/124)), so `encrypted` does not ask for one.
+- Since 0.44.0 a KMS key qualifies as an EFS file system's key ([solution-validator#124](https://github.com/apostx/solution-validator/issues/124)), so `encrypted` can ask for the shop's own key.
 - Checked briefly: passes.
 
 ### C24. Route order events with EventBridge (candidate)
