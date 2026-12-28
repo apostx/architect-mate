@@ -287,6 +287,16 @@
       "id": "shared-file-system",
       "term": "Shared file system",
       "definition": "A file system that many servers or containers mount at the same time, over NFS for EFS, so that they all see the same files. EFS reaches the servers through a mount target in each subnet, and a Regional file system keeps the files in several availability zones."
+    },
+    {
+      "id": "event-bus",
+      "term": "Event bus",
+      "definition": "A service that receives events from publishers and delivers each one to the targets of the rules it matches. Publishers do not know the targets, so a new consumer needs only a new rule. In AWS this is EventBridge."
+    },
+    {
+      "id": "event-rule",
+      "term": "Event rule",
+      "definition": "A rule on an event bus: a pattern that events must match, such as their type, and the targets that get each match. Every rule gets every event, so two rules with the same pattern both deliver it."
     }
   ]
 }

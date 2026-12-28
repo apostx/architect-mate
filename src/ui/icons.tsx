@@ -140,6 +140,12 @@ const PATHS: Record<string, ReactNode> = {
     </>
   ),
   folder: <path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" />,
+  hub: (
+    <>
+      <circle cx="12" cy="12" r="3" />
+      <path d="M12 3v6M12 15v6M3 12h6M15 12h6" />
+    </>
+  ),
   bolt: <path d="M13 3 5 14h6l-1 7 8-11h-6l1-7z" />,
 };
 
@@ -172,6 +178,7 @@ const TYPE_ICONS: Record<string, IconName> = {
   "aws.secret": "lock",
   "aws.elasticache": "bolt",
   "aws.efs": "folder",
+  "aws.eventbridge": "hub",
 };
 
 const CATEGORY_ICONS: Record<string, IconName> = {

@@ -1,0 +1,193 @@
+{
+  "schemaVersion": 1,
+  "packs": ["core", "aws"],
+  "components": [
+    {
+      "id": "customers",
+      "type": "core.internet",
+      "label": "Customers",
+      "meta": {
+        "position": {
+          "x": 0,
+          "y": 300
+        }
+      }
+    },
+    {
+      "id": "orders-api",
+      "type": "aws.api-gateway",
+      "label": "Orders API",
+      "properties": {
+        "routes": [
+          {
+            "path": "/orders",
+            "target": "accept-order"
+          }
+        ]
+      },
+      "meta": {
+        "position": {
+          "x": 320,
+          "y": 300
+        }
+      }
+    },
+    {
+      "id": "accept-order",
+      "type": "aws.lambda",
+      "label": "Accept order",
+      "properties": {
+        "permissions": [
+          {
+            "resource": "order-events",
+            "access": "send"
+          }
+        ]
+      },
+      "meta": {
+        "position": {
+          "x": 640,
+          "y": 300
+        }
+      }
+    },
+    {
+      "id": "order-events",
+      "type": "aws.eventbridge",
+      "label": "Order events",
+      "properties": {
+        "rules": [
+          {
+            "target": "ship-order",
+            "filter": "{\"detail-type\": [\"OrderPlaced\"]}"
+          }
+        ]
+      },
+      "meta": {
+        "position": {
+          "x": 960,
+          "y": 300
+        }
+      }
+    },
+    {
+      "id": "ship-order",
+      "type": "aws.lambda",
+      "label": "Ship order",
+      "properties": {
+        "permissions": [
+          {
+            "resource": "orders",
+            "access": "write"
+          }
+        ]
+      },
+      "meta": {
+        "position": {
+          "x": 1280,
+          "y": 160
+        }
+      }
+    },
+    {
+      "id": "invoice-order",
+      "type": "aws.lambda",
+      "label": "Invoice order",
+      "properties": {
+        "permissions": [
+          {
+            "resource": "invoices",
+            "access": "write"
+          }
+        ]
+      },
+      "meta": {
+        "position": {
+          "x": 1280,
+          "y": 440
+        }
+      }
+    },
+    {
+      "id": "orders",
+      "type": "aws.dynamodb",
+      "label": "Orders table",
+      "roles": ["order-store"],
+      "meta": {
+        "position": {
+          "x": 1600,
+          "y": 160
+        }
+      }
+    },
+    {
+      "id": "invoices",
+      "type": "aws.s3",
+      "label": "Invoices",
+      "roles": ["invoice-store"],
+      "meta": {
+        "position": {
+          "x": 1600,
+          "y": 440
+        }
+      }
+    }
+  ],
+  "intents": [
+    {
+      "id": "customers-to-orders-api",
+      "from": "customers",
+      "to": "orders-api",
+      "action": "invoke",
+      "port": "https"
+    },
+    {
+      "id": "orders-api-to-accept-order",
+      "from": "orders-api",
+      "to": "accept-order",
+      "action": "invoke"
+    },
+    {
+      "id": "accept-order-to-order-events",
+      "from": "accept-order",
+      "to": "order-events",
+      "action": "send"
+    },
+    {
+      "id": "order-events-to-ship-order",
+      "from": "order-events",
+      "to": "ship-order",
+      "action": "invoke"
+    },
+    {
+      "id": "order-events-to-invoice-order",
+      "from": "order-events",
+      "to": "invoice-order",
+      "action": "invoke"
+    },
+    {
+      "id": "ship-order-to-orders",
+      "from": "ship-order",
+      "to": "orders",
+      "action": "write"
+    },
+    {
+      "id": "invoice-order-to-invoices",
+      "from": "invoice-order",
+      "to": "invoices",
+      "action": "write"
+    }
+  ],
+  "meta": {
+    "note": "The bus has a connection to Invoice order, but no rule for it.",
+    "expected": {
+      "status": "evaluated",
+      "verdict": "fail",
+      "requirements": {
+        "publish-events": "pass",
+        "ship-orders": "pass",
+        "invoice-orders": "fail"
+      }
+    }
+  }
+}
