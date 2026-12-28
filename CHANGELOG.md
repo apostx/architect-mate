@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.23.0](https://github.com/apostx/architect-mate/compare/v0.22.0...v0.23.0) (2026-12-28)
+
+
+### Features
+
+* add the challenge Never lose a failed order (C21) ([5580b3c](https://github.com/apostx/architect-mate/commit/5580b3cb485b2b248d6dcf6808da7fe2b3f1e1fb))
+
 ## [0.22.0](https://github.com/apostx/architect-mate/compare/v0.21.0...v0.22.0) (2026-12-28)
 
 
