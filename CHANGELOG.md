@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.30.0](https://github.com/apostx/architect-mate/compare/v0.29.0...v0.30.0) (2026-12-28)
+
+
+### Features
+
+* undo and redo changes to the design ([f453838](https://github.com/apostx/architect-mate/commit/f4538386767d53a730148ddbe8f7e20632603a5a))
+
 ## [0.29.0](https://github.com/apostx/architect-mate/compare/v0.28.0...v0.29.0) (2026-12-28)
 
 
