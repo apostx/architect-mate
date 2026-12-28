@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.24.0](https://github.com/apostx/architect-mate/compare/v0.23.0...v0.24.0) (2026-12-28)
+
+
+### Features
+
+* add the challenge Keep sessions in a shared cache (C22) ([91233b1](https://github.com/apostx/architect-mate/commit/91233b1371b284667a6bddb1ced35727f21fac8c))
+
 ## [0.23.0](https://github.com/apostx/architect-mate/compare/v0.22.0...v0.23.0) (2026-12-28)
 
 
