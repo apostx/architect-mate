@@ -1,6 +1,6 @@
 # Challenges
 
-> **Status:** 2026-12-28 · C1 to C16, C18, C19, C20, C21, C22, C23, C24 and C25 are implemented, with guided walkthroughs, and checked with SolutionValidator 0.44.0. The others are candidates: C17 is blocked ([#101](https://github.com/apostx/solution-validator/issues/101)), and iterations 28 to 29 of the [roadmap](roadmap.md) plan C26 to C27.
+> **Status:** 2026-12-28 · C1 to C16, C18, C19, C20, C21, C22, C23, C24, C25 and C26 are implemented, with guided walkthroughs, and checked with SolutionValidator 0.44.0. The others are candidates: C17 is blocked ([#101](https://github.com/apostx/solution-validator/issues/101)), and iterations 29 to 29 of the [roadmap](roadmap.md) plan C27 to C27.
 
 This document records the direction for challenge content ([design.md §9](design.md#9-challenge-content--decided-2026-11-12)), candidate challenges, and what SolutionValidator cannot check yet.
 
@@ -1055,18 +1055,50 @@ Every requirement and every connection is decidable.
 - **Three typical mistakes:** backups kept for a week, copies in the stores' own region, point-in-time recovery instead of the plan.
 - **Glossary:** backup plan (new).
 
-### C26. Read a secret without the internet (candidate)
+### C26. Read a secret without the internet
 
-*A function in a private subnet reads the payment key. The subnet has no route to the internet; an interface VPC endpoint for Secrets Manager reaches the secret privately.*
+**Implemented in Iteration 28** ([`src/challenges/read-a-secret-without-the-internet.json`](../src/challenges/read-a-secret-without-the-internet.json)), verified against SolutionValidator 0.44.0 on 2026-12-28. It is the twenty-fifth challenge in the list. Its editor design is [design.md §30](design.md#30-interface-endpoints--decided-2026-12-28).
 
-- `reachable` with `private` (since 0.29.0) from the function to the secret.
-- The endpoint's security group must allow HTTPS from the function, and private DNS must be on.
-- Typical mistakes:
-  - no private DNS;
-  - a closed security group;
-  - a NAT gateway instead, whose chain goes through the internet.
-- Interface endpoints are not built in the editor yet ([design.md §25](design.md#25-gateway-endpoints--decided-2026-12-27)), so the iteration starts with designs.
-- Checked briefly: passes with the endpoint, and fails without it, without private DNS, or with a closed security group.
+*The shop's checkout runs as a Lambda function behind a public HTTPS API, attached to a private subnet of the shop's VPC, and reads the payment provider's API key from Secrets Manager. The private subnet has no route to the internet, and the key must reach the function without crossing the internet.*
+
+**Setup:**
+- **Palette:**
+  - VPC, subnet, route table and security group;
+  - interface VPC endpoint (its services, a checklist of secrets, and private DNS);
+  - internet gateway and NAT gateway, for the typical mistake;
+  - API Gateway, Lambda function and Secrets Manager secret.
+- **Provided:** Customers (`core.internet`, locked).
+- **Roles:** `checkout`, `payment-key`.
+- **Analysis:** logical level, `pack-defaults`.
+- **Difficulty:** advanced.
+
+| Requirement | SolutionValidator check |
+|---|---|
+| `take-checkouts` | `reachable` from Customers to the checkout, `via` an API Gateway API |
+| `read-key` | `reachable` from the checkout to the payment key, `action: "read"` |
+| `avoid-the-internet` | the same with `private: true` |
+
+The function connects to the secret directly. The endpoint makes the connection work when it is in the function's subnet, reaches the secret, has private DNS on, and lets in the function's security group on HTTPS. A NAT gateway instead makes it work too, but through the internet (`PATH_THROUGH_INTERNET`).
+
+**Verification** ([fixtures](../test/fixtures/challenges/read-a-secret-without-the-internet/)):
+- **Pass:**
+  - the reference;
+  - an endpoint open to anyone in the VPC on HTTPS.
+- **Fail:**
+  - a NAT gateway instead (`avoid-the-internet`);
+  - private DNS off;
+  - the endpoint lets nobody in, or lets the function in on PostgreSQL;
+  - the endpoint reaches nothing;
+  - no endpoint;
+  - the function may not read the key.
+- **Incomplete:** no payment key yet.
+
+Every requirement and every connection is decidable.
+
+**Walkthrough:**
+- **Two steps:** run the checkout in a private subnet; reach Secrets Manager through an interface endpoint.
+- **Three typical mistakes:** a NAT gateway instead, private DNS off, the endpoint lets nobody in.
+- **Glossary:** interface endpoint and private DNS (new).
 
 ### C27. Connect two VPCs (candidate)
 

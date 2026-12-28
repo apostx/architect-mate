@@ -17,6 +17,7 @@ import onlySignedInCustomersSeeTheirOrders from "./only-signed-in-customers-see-
 import privateAccessToObjectStorage from "./private-access-to-object-storage.json";
 import privateServersDownloadUpdates from "./private-servers-download-updates.json";
 import protectTheOrdersData from "./protect-the-orders-data.json";
+import readASecretWithoutTheInternet from "./read-a-secret-without-the-internet.json";
 import routeOrderEventsWithEventbridge from "./route-order-events-with-eventbridge.json";
 import serverlessOrdersApi from "./serverless-orders-api.json";
 import shareFilesBetweenServersInTwoZones from "./share-files-between-servers-in-two-zones.json";
@@ -53,6 +54,7 @@ export const CHALLENGE_FILES: readonly unknown[] = [
   shareFilesBetweenServersInTwoZones,
   routeOrderEventsWithEventbridge,
   oneBackupPlanForEveryStore,
+  readASecretWithoutTheInternet,
 ];
 
 /**

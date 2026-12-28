@@ -302,6 +302,16 @@
       "id": "backup-plan",
       "term": "Backup plan",
       "definition": "A plan of AWS Backup: it backs up the resources it selects on a schedule, keeps each recovery point for a number of days, and can copy it to backup vaults in other regions. One plan gives many stores the same rules."
+    },
+    {
+      "id": "interface-endpoint",
+      "term": "Interface endpoint",
+      "definition": "A VPC endpoint (AWS PrivateLink) that gives an AWS service, such as Secrets Manager or SQS, private addresses in a VPC's subnets. Clients reach it through a security group, and the traffic stays inside AWS's network. A gateway endpoint does the same for S3 and DynamoDB through routes."
+    },
+    {
+      "id": "private-dns",
+      "term": "Private DNS",
+      "definition": "A setting of an interface endpoint: the service's usual name, such as secretsmanager.eu-west-1.amazonaws.com, resolves to the endpoint's private address inside the VPC. Clients then use the endpoint without any change; without it, they must call the endpoint by its own name."
     }
   ]
 }

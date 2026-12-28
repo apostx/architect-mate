@@ -30,6 +30,7 @@ import {
   membersOf,
   paletteTypeWith,
   presentationOf,
+  privateEndpointOf,
   resizeComponent,
   routesOf,
   type Size,
@@ -230,8 +231,9 @@ export function Canvas({
     };
 
     /**
-     * The key that encrypts a card and the user pool that signs in its callers, and for a key or
-     * a user pool, what uses it (design.md §22, §23).
+     * The key that encrypts a card and the user pool that signs in its callers, for a key or a
+     * user pool what uses it, and for an interface endpoint what it reaches (design.md §22, §23,
+     * §30).
      */
     const referencesOf = (component: Component) => {
       const key = keyOf(registry, component);
@@ -239,12 +241,19 @@ export function Canvas({
       const labels = (others: readonly Component[]) => others.map((other) => label(other.id));
       const encrypted = labels(encryptedWith(solution, registry, component.id));
       const signedIn = labels(signsInFor(solution, registry, component.id));
+      const endpoint = privateEndpointOf(registry, component);
+      const reached = endpoint ? endpoint.services.map((id) => label(id)) : [];
       return {
         encryptionKey: key === undefined ? undefined : label(key),
         authorizer: authorizer === undefined ? undefined : label(authorizer),
         notes: [
           ...(encrypted.length > 0 ? [`Encrypts ${listOf(encrypted)}`] : []),
           ...(signedIn.length > 0 ? [`Signs in callers of ${listOf(signedIn)}`] : []),
+          // An interface endpoint: what it reaches and its private DNS (design.md §30).
+          ...(reached.length > 0 ? [`Reaches ${listOf(reached)}`] : []),
+          ...(endpoint?.privateDns === undefined
+            ? []
+            : [`Private DNS ${endpoint.privateDns ? "on" : "off"}`]),
         ],
       };
     };
