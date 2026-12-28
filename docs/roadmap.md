@@ -1,6 +1,6 @@
 # Roadmap
 
-> **Status:** 2026-12-27 · **Current iteration: 20 (Keep the payment key in a secret), in review**, the last of ten approved together
+> **Status:** 2026-12-28 · **Current iteration: 21 (Every order reaches every service), in progress**, the first of ten approved together on 2026-12-28
 
 Only the current iteration is a commitment. Later iterations are proposals: their scope is confirmed with the product owner before each one starts. Decisions and open questions are in [design.md](design.md).
 
@@ -26,7 +26,17 @@ Only the current iteration is a commitment. Later iterations are proposals: thei
 | 17 | Results per component | 0.17.0 | Done (released 2026-12-27) |
 | 18 | Regions and copies in another region | 0.18.0 | Done (released 2026-12-27) |
 | 19 | Survive a region outage | 0.19.0 | Done (released 2026-12-27) |
-| 20 | Keep the payment key in a secret (C17 still blocked) | 0.20.0 | In review (2026-12-27) |
+| 20 | Keep the payment key in a secret (C17 still blocked) | 0.20.0 | Done (released 2026-12-27) |
+| 21 | Every order reaches every service | 0.21.0 | In progress (2026-12-28) |
+| 22 | Shield the public API | 0.22.0 | Approved 2026-12-28 |
+| 23 | Never lose a failed order | 0.23.0 | Approved 2026-12-28 |
+| 24 | Keep sessions in a shared cache | 0.24.0 | Approved 2026-12-28 |
+| 25 | Share files between servers in two zones | 0.25.0 | Approved 2026-12-28 |
+| 26 | Route order events with EventBridge | 0.26.0 | Approved 2026-12-28 |
+| 27 | One backup plan for every store | 0.27.0 | Approved 2026-12-28 |
+| 28 | Read a secret without the internet | 0.28.0 | Approved 2026-12-28 |
+| 29 | Connect two VPCs | 0.29.0 | Approved 2026-12-28 |
+| 30 | Undo and redo | 0.30.0 | Approved 2026-12-28 |
 
 On 2026-12-24 the product owner approved iterations 2 to 5 together ("all of them can go"). The order is the developer AI's: the smallest and most independent first; the diagram style before the walkthrough and the networks, because both draw diagrams and network zones can reuse DomainMap's regions. Each iteration that changes the UI starts with designs for the product owner to choose from (design.md §8).
 
@@ -36,6 +46,15 @@ On 2026-12-27 the product owner approved the next ten iterations that the develo
 - An iteration that changes the UI starts with designs, and the product owner chooses one ([design.md §8](design.md#8-design-validation--decided-2026-11-12-procedure-proposed)).
 - A new SolutionValidator release is adopted in its own pull request within the current iteration ([CLAUDE.md](../CLAUDE.md#solutionvalidator-dependency)).
 - Each iteration ends with its release, as before.
+
+On 2026-12-28 the product owner approved the next ten iterations that the developer AI proposed, iterations 21 to 30 below, together ("Mehet", go). This includes undo and redo (iteration 30), a new UI flow that the proposal named as such. The rules of the batch of iterations 11 to 20 apply. In addition, when a SolutionValidator release resolves one of these issues, the release is adopted in its own pull request within the current iteration, and the affected challenge changes with it:
+- [#101](https://github.com/apostx/solution-validator/issues/101): C17 joins the next iteration.
+- [#131](https://github.com/apostx/solution-validator/issues/131): the invoices bucket joins C15.
+- [#133](https://github.com/apostx/solution-validator/issues/133) and [#134](https://github.com/apostx/solution-validator/issues/134): C16 lets the library decide the targets and checks that the standby works.
+
+The same day the product owner made two more decisions ("after that, ten more proposals, and their implementation can go too; for every question we can go with the recommended solution"):
+- **Iterations 31 to 40:** after iteration 30, the developer AI proposes ten more iterations, records them here and implements them under the same rules. They are approved with this decision.
+- **Recommended options:** in iterations 21 to 40, every question, including the choice between designs, is answered with the developer AI's recommended option ([design.md §8](design.md#8-design-validation--decided-2026-11-12-procedure-proposed)).
 
 ## Iteration 0 — Foundations (done)
 
@@ -236,7 +255,7 @@ The planned challenge, "Undo mistakes on the orders data", was replaced when the
 
    Done.
 
-## Iteration 20 — Keep the payment key in a secret (in review)
+## Iteration 20 — Keep the payment key in a secret (done, 0.20.0)
 
 1. **C17, "Cache the product catalog"** ([challenges.md](challenges.md#c17-cache-the-product-catalog-candidate)): a DAX cluster in two zones between the function and the catalog table, so every read passes the cache. Checked again against 0.42.0 when the iteration started: still blocked. The cluster cannot reach its table from private subnets ([#101](https://github.com/apostx/solution-validator/issues/101), open), so the iteration took the next candidate, as planned.
 2. **C18, "Keep the payment key in a secret"** ([challenges.md](challenges.md#c18-keep-the-payment-key-in-a-secret)): the payment provider's API key in a Secrets Manager secret.
@@ -246,7 +265,55 @@ The planned challenge, "Undo mistakes on the orders data", was replaced when the
 
    The candidate's database password became an API key, because a database would need a VPC and a way out to Secrets Manager. Verified against 0.42.0, with eleven fixtures, a walkthrough of three steps and three typical mistakes, and two glossary terms. Done.
 
-Out of scope for the whole batch: new modes, scoring, accounts and persistence; providers other than AWS; Lambda authorizers in the sign-in select.
+Out of scope for iterations 11 to 20: new modes, scoring, accounts and persistence; providers other than AWS; Lambda authorizers in the sign-in select.
+
+## Iteration 21 — Every order reaches every service (in progress)
+
+1. **C19, "Every order reaches every service"** ([challenges.md](challenges.md#c19-every-order-reaches-every-service-candidate)): an SNS topic delivers each order to a queue for each service. `reachable` with `everyMessage` catches the typical mistake, one queue that both services receive from. Also in this pull request: the batch recorded here, and iteration 20 marked done.
+
+## Iteration 22 — Shield the public API (approved 2026-12-28)
+
+1. **C20, "Shield the public API"** ([challenges.md](challenges.md#c20-shield-the-public-api-candidate)): a web application firewall and access logs on the public API (`configured`).
+
+## Iteration 23 — Never lose a failed order (approved 2026-12-28)
+
+1. **C21, "Never lose a failed order"** ([challenges.md](challenges.md#c21-never-lose-a-failed-order-candidate)): dead-letter queues for orders that fail (`configured` with `dead-letter-queue`).
+
+## Iteration 24 — Keep sessions in a shared cache (approved 2026-12-28)
+
+1. **C22, "Keep sessions in a shared cache"** ([challenges.md](challenges.md#c22-keep-sessions-in-a-shared-cache-candidate)): ElastiCache for Redis in two zones behind C14's containers, reachable only from them, with encryption in transit.
+
+## Iteration 25 — Share files between servers in two zones (approved 2026-12-28)
+
+1. **C23, "Share files between servers in two zones"** ([challenges.md](challenges.md#c23-share-files-between-servers-in-two-zones-candidate)): an EFS file system for an Auto Scaling group in two zones, redundant, encrypted and backed up.
+
+## Iteration 26 — Route order events with EventBridge (approved 2026-12-28)
+
+1. **C24, "Route order events with EventBridge"** ([challenges.md](challenges.md#c24-route-order-events-with-eventbridge-candidate)): an event bus with a rule for each service. The EventBridge card is new; its rules are a list like a topic's subscriptions.
+
+## Iteration 27 — One backup plan for every store (approved 2026-12-28)
+
+1. **C25, "One backup plan for every store"** ([challenges.md](challenges.md#c25-one-backup-plan-for-every-store-candidate)): one AWS Backup plan for a table and a bucket, kept 35 days and copied to another region. The plan's copy regions become a checklist of the challenge's regions, like replica regions ([design.md §28](design.md#28-regions--decided-2026-12-27)).
+
+## Iteration 28 — Read a secret without the internet (approved 2026-12-28)
+
+1. **Designs first** for interface VPC endpoints: the endpoint in subnets, its security group, the services it reaches and private DNS.
+2. **C26, "Read a secret without the internet"** ([challenges.md](challenges.md#c26-read-a-secret-without-the-internet-candidate)): a function in a private subnet reads a secret through an interface endpoint (`reachable` with `private`).
+
+## Iteration 29 — Connect two VPCs (approved 2026-12-28)
+
+1. **Designs first** for two VPCs on one canvas and the peering connection between them, with routes to the other VPC.
+2. **C27, "Connect two VPCs"** ([challenges.md](challenges.md#c27-connect-two-vpcs-candidate)): servers in one VPC read a database in another through a peering connection, with a route in each direction.
+
+## Iteration 30 — Undo and redo (approved 2026-12-28)
+
+1. **Designs first** for undo and redo in the editor:
+   - where the buttons go;
+   - the keyboard shortcuts;
+   - what one step is: adding or removing a component or a connection, a setting, a move.
+2. Within the session only: nothing is saved, because persistence is not approved. Evaluating and the walkthrough are not steps.
+
+Out of scope for iterations 21 to 30: new modes, scoring, accounts and persistence; providers other than AWS, including the Google Cloud pack of SolutionValidator 0.42.0.
 
 ## Later (not scheduled; each item needs approval)
 

@@ -1,6 +1,6 @@
 # Challenges
 
-> **Status:** 2026-12-27 · C1 to C16 and C18 are implemented, with guided walkthroughs, and checked with SolutionValidator 0.42.0. The others are candidates; C17 is blocked ([#101](https://github.com/apostx/solution-validator/issues/101)).
+> **Status:** 2026-12-27 · C1 to C16 and C18 are implemented, with guided walkthroughs, and checked with SolutionValidator 0.42.0. The others are candidates: C17 is blocked ([#101](https://github.com/apostx/solution-validator/issues/101)), and iterations 21 to 29 of the [roadmap](roadmap.md) plan C19 to C27.
 
 This document records the direction for challenge content ([design.md §9](design.md#9-challenge-content--decided-2026-11-12)), candidate challenges, and what SolutionValidator cannot check yet.
 
@@ -28,7 +28,7 @@ Requirement types:
 | `configured` | Every matching component has the listed controls on: encryption in transit, versioning, access logging, deletion protection (since 0.26.0). |
 | `any-of` | Passes when any of its alternatives (other requirements) passes; each alternative's result is kept (since 0.28.0). No challenge uses it yet. |
 
-Selectors pick components by provided `id`, `type`, `category`, `trait` or a `role` the player assigns. The `aws` pack (0.23.0) has API Gateway (with direct integrations to DynamoDB and S3, and authorizers), Lambda, DynamoDB, S3, SQS, SNS, EventBridge, Kinesis, Data Firehose, CloudFront (with origin access control), Route 53 records, Application Load Balancer, EC2, Auto Scaling groups, ECS services, EKS clusters, RDS (with Multi-AZ), ElastiCache, DAX, EFS, KMS keys, Secrets Manager secrets, Cognito user pools, VPC, subnets, internet, NAT and egress-only gateways, route tables, security groups, network ACLs, gateway VPC endpoints, interface VPC endpoints (since 0.32.0), VPC peering connections and transit gateways (since 0.30.0), and virtual private gateways, Site-to-Site VPN connections and Direct Connect connections to on-premises networks (since 0.31.0). Regions and cross-region copies are modeled since 0.21.0, backups since 0.23.0, and since 0.24.0 the VPC's default security group and internet gateways that carry connections only for components with public addresses. Since 0.27.0, requirements that check each matching component also return each component's result (`items`); the game does not show them yet. Since 0.35.0, `configured` can also require a web application firewall (API Gateway, CloudFront, load balancers), a dead-letter queue (functions, queues) and rotation (KMS keys, secrets). Since 0.36.0, components that nothing connects to the solution get a warning (`COMPONENT_UNCONNECTED`). Since 0.40.0, security groups attached to the same component are evaluated together, so traffic passes when any of them allows it. 0.42.0 adds a Google Cloud pack, which the game does not load. Check the library's `docs/formats.md` at the installed release tag before writing a challenge ([CLAUDE.md](../CLAUDE.md#solutionvalidator-dependency)).
+Selectors pick components by provided `id`, `type`, `category`, `trait` or a `role` the player assigns. The `aws` pack (0.23.0) has API Gateway (with direct integrations to DynamoDB and S3, and authorizers), Lambda, DynamoDB, S3, SQS, SNS, EventBridge, Kinesis, Data Firehose, CloudFront (with origin access control), Route 53 records, Application Load Balancer, EC2, Auto Scaling groups, ECS services, EKS clusters, RDS (with Multi-AZ), ElastiCache, DAX, EFS, KMS keys, Secrets Manager secrets, Cognito user pools, VPC, subnets, internet, NAT and egress-only gateways, route tables, security groups, network ACLs, gateway VPC endpoints, interface VPC endpoints (since 0.32.0), VPC peering connections and transit gateways (since 0.30.0), and virtual private gateways, Site-to-Site VPN connections and Direct Connect connections to on-premises networks (since 0.31.0). Regions and cross-region copies are modeled since 0.21.0, backups since 0.23.0, and since 0.24.0 the VPC's default security group and internet gateways that carry connections only for components with public addresses. Since 0.27.0, requirements that check each matching component also return each component's result (`items`); the game shows them as rows under the requirement ([design.md §27](design.md#27-results-per-component--decided-2026-12-27)). Since 0.35.0, `configured` can also require a web application firewall (API Gateway, CloudFront, load balancers), a dead-letter queue (functions, queues) and rotation (KMS keys, secrets). Since 0.36.0, components that nothing connects to the solution get a warning (`COMPONENT_UNCONNECTED`). Since 0.40.0, security groups attached to the same component are evaluated together, so traffic passes when any of them allows it. 0.42.0 adds a Google Cloud pack, which the game does not load. Check the library's `docs/formats.md` at the installed release tag before writing a challenge ([CLAUDE.md](../CLAUDE.md#solutionvalidator-dependency)).
 
 ## Candidates
 
@@ -710,6 +710,84 @@ Every requirement and every connection is decidable.
 - **Three steps:** read the key from a secret; encrypt it with the shop's key; rotate it automatically.
 - **Three typical mistakes:** no permission on the KMS key, rotating the KMS key instead, a key the secret does not use.
 - **Glossary:** secret and secret rotation.
+
+### C19. Every order reaches every service (candidate)
+
+*The warehouse and the invoicing both need every order, and each works at its own pace: when one is slow or down, its orders wait in a queue of its own. The accepting function publishes each order once to an SNS topic, which delivers it to a queue for each service.*
+
+- `reachable` to each service's store with `via` the topic and a queue, `viaEvery`, and `everyMessage` (since 0.41.0).
+- Typical mistake: one queue that both services' functions receive from. Each order then reaches only one of them (`MESSAGES_SPLIT`).
+- Checked briefly against 0.42.0 on 2026-12-28: one queue with two consumers fails, and a topic with a queue for each consumer passes. To be verified in full at the start of its iteration, like every candidate below.
+
+### C20. Shield the public API (candidate)
+
+*Bots probe the shop's public API. A web application firewall filters the requests, and access logs record each one.*
+
+- `configured` with `web-application-firewall` and `access-logging` for the API (since 0.35.0), with C1's `reachable`.
+- Checked briefly: the controls on pass, off fail (`CONTROL_OFF`).
+
+### C21. Never lose a failed order (candidate)
+
+*Some orders fail in processing. Instead of being dropped after the retries, they go to a dead-letter queue for a person to look at.*
+
+- `configured` with `dead-letter-queue`. A queue's dead-letter queue covers the messages its consumer fails on; a function's covers only asynchronous invocations, such as those of a topic. The challenge asks for the one that applies.
+- Checked briefly: on passes, off fails.
+
+### C22. Keep sessions in a shared cache (candidate)
+
+*C14's containers keep the shoppers' sessions in memory, so a shopper sent to another container loses the cart. An ElastiCache for Redis cluster in both zones keeps the sessions for every container.*
+
+- `reachable` from Visitors to the session store through the load balancer and the containers, on the Redis port, which the cache's security group allows only from the containers.
+- `redundant` (Multi-AZ), and `configured` with `encryption-in-transit` for the cache.
+- Checked briefly: passes with a security group on the Redis port.
+
+### C23. Share files between servers in two zones (candidate)
+
+*The web servers of an Auto Scaling group in two zones keep the shop's uploaded product images on a shared file system.*
+
+- `reachable` on the NFS port.
+- `redundant` (a regional EFS file system), `encrypted`, and `recoverable` (automatic backups).
+- A customer-managed key cannot be required for EFS ([solution-validator#124](https://github.com/apostx/solution-validator/issues/124)), so `encrypted` does not ask for one.
+- Checked briefly: passes.
+
+### C24. Route order events with EventBridge (candidate)
+
+*Each order becomes an event on an EventBridge bus. One rule sends it to the warehouse's function, and another to the invoicing's.*
+
+- `reachable` with `via` the bus, `viaEvery` and `everyMessage` to each store. A missing rule fails the store it would reach.
+- A new EventBridge card. Its rules are a list of a target and a filter; the filter is informational in the pack.
+- Checked briefly: two rules pass, and one rule fails the other store.
+
+### C25. One backup plan for every store (candidate)
+
+*The orders table and the invoices bucket are backed up by one AWS Backup plan. The backups are kept 35 days and copied to a second region.*
+
+- `recoverable` with `retentionDays: 35` and `otherRegion: true` for both stores, through the plan's resources (since 0.23.0).
+- Editor: the plan's copy regions are a checklist of the challenge's regions, like replica regions ([design.md §28](design.md#28-regions--decided-2026-12-27)).
+- Checked briefly: a plan that covers only the table fails the bucket.
+
+### C26. Read a secret without the internet (candidate)
+
+*A function in a private subnet reads the payment key. The subnet has no route to the internet; an interface VPC endpoint for Secrets Manager reaches the secret privately.*
+
+- `reachable` with `private` (since 0.29.0) from the function to the secret.
+- The endpoint's security group must allow HTTPS from the function, and private DNS must be on.
+- Typical mistakes:
+  - no private DNS;
+  - a closed security group;
+  - a NAT gateway instead, whose chain goes through the internet.
+- Interface endpoints are not built in the editor yet ([design.md §25](design.md#25-gateway-endpoints--decided-2026-12-27)), so the iteration starts with designs.
+- Checked briefly: passes with the endpoint, and fails without it, without private DNS, or with a closed security group.
+
+### C27. Connect two VPCs (candidate)
+
+*The reporting team's servers, in a VPC of their own, read the shop's database. A VPC peering connection joins the two VPCs, with a route in each direction.*
+
+- `reachable` on the database port across the peering connection.
+- `not-reachable` from the internet to the database.
+- Typical mistake: a route in one direction only.
+- Two VPCs on one canvas and the peering connection between them need designs.
+- Checked briefly: passes with routes both ways, and fails with one way or without the peering connection.
 
 ## Gaps: topics SolutionValidator cannot check yet
 
