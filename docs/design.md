@@ -34,7 +34,7 @@ The Domain Map viewer has more UI experience to reuse (navigation, zoom, layout)
 
 The product owner chose to depend on a release of the library rather than waiting for an npm package. Until 0.13.0 the game installed the source tarball of the release tag from `codeload.github.com` and compiled the library from source, because an npm `github:` dependency does not build it (`dist` is not committed).
 
-Since 0.14.0 every SolutionValidator release has its built package attached ([solution-validator#29](https://github.com/apostx/solution-validator/issues/29)). With the upgrade to 0.17.0 (approved by the product owner on 2026-12-24), the game installs that release asset and imports the built library; the Vite aliases and TypeScript paths to the source are gone. Upgraded to 0.22.0 on 2026-12-24 (Iteration 5 starts on it) to 0.26.0 on 2026-12-25 (Iteration 7) to 0.28.0 on 2026-12-25 (Iteration 8) to 0.30.0 on 2026-12-26 (Iteration 10), to 0.31.0 on 2026-12-27 (Iteration 13), to 0.39.0 on 2026-12-27 (Iteration 15) and to 0.42.0 on 2026-12-27 (Iteration 16). The lockfile pins the asset's integrity hash. See [CLAUDE.md](../CLAUDE.md#solutionvalidator-dependency) for the upgrade procedure.
+Since 0.14.0 every SolutionValidator release has its built package attached ([solution-validator#29](https://github.com/apostx/solution-validator/issues/29)). With the upgrade to 0.17.0 (approved by the product owner on 2026-12-24), the game installs that release asset and imports the built library; the Vite aliases and TypeScript paths to the source are gone. Upgraded to 0.22.0 on 2026-12-24 (Iteration 5 starts on it) to 0.26.0 on 2026-12-25 (Iteration 7) to 0.28.0 on 2026-12-25 (Iteration 8) to 0.30.0 on 2026-12-26 (Iteration 10), to 0.31.0 on 2026-12-27 (Iteration 13), to 0.39.0 on 2026-12-27 (Iteration 15), to 0.42.0 on 2026-12-27 (Iteration 16) and to 0.44.0 on 2026-12-28 (Iteration 25). The lockfile pins the asset's integrity hash. See [CLAUDE.md](../CLAUDE.md#solutionvalidator-dependency) for the upgrade procedure.
 
 When SolutionValidator is published to npm, switch to the npm package.
 
@@ -339,7 +339,9 @@ The product owner chose **variant A, "the region as a setting, shown on the card
 
 **C15, "Keep a copy of the orders in another region"** ([challenges.md](challenges.md#c15-keep-a-copy-of-the-orders-in-another-region)), uses it.
 
-**Not built:** copies through other components (S3 replication's `replicateTo`, a read replica's `replicaOf`), which need no new control but no challenge uses yet: S3 replication counts both ways in 0.42.0, so a bucket that only receives replication passes ([solution-validator#131](https://github.com/apostx/solution-validator/issues/131)). Regions of components in zones (a VPC's region) and region lanes on the canvas (variant B) are not built either.
+**Copies through other components:** S3 replication's `replicateTo` is a list of references, a checklist (§25), and needs no new control. Since SolutionValidator 0.44.0 it is one-way ([solution-validator#131](https://github.com/apostx/solution-validator/issues/131)), and C15 uses it (iteration 25).
+
+**Not built:** a read replica's `replicaOf`. Regions of components in zones (a VPC's region) and region lanes on the canvas (variant B) are not built either.
 
 ## 29. Failover records — Decided (2026-12-27)
 

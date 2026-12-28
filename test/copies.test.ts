@@ -94,13 +94,13 @@ describe("C15, Keep a copy of the orders in another region", () => {
       "orders-copy": [
         "Orders table and any copies of it are in one region.",
         "Orders table keeps copies in eu-west-1.",
-        "Orders table and any copies of it are in one region (eu-west-1).",
+        "Region of Orders table and any copies of it: eu-west-1.",
       ],
     });
     expect(failures("A second table instead of a replica")).toEqual({
       "orders-copy": [
         "Orders table and any copies of it are in one region.",
-        "Orders table and any copies of it are in one region (eu-west-1).",
+        "Region of Orders table and any copies of it: eu-west-1.",
       ],
     });
     expect(failures("The replica as the only backup")).toEqual({

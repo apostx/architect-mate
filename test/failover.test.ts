@@ -75,15 +75,15 @@ describe("C16, Survive a region outage", () => {
       ],
       // The wording of the library's message (solution-validator#135).
       "code-two-regions": [
-        "Together, Place order, Standby function run in eu-west-1 only.",
-        "Place order and any copies of it are in one region (eu-west-1).",
-        "Standby function and any copies of it are in one region (eu-west-1).",
+        "Together, the selected components (Place order and Standby function) run in eu-west-1 only.",
+        "Region of Place order and any copies of it: eu-west-1.",
+        "Region of Standby function and any copies of it: eu-west-1.",
       ],
     });
     expect(failures("One function for both APIs")).toEqual({
       "code-two-regions": [
-        "Together, Place order run in eu-west-1 only.",
-        "Place order and any copies of it are in one region (eu-west-1).",
+        "Together, the selected components (Place order) run in eu-west-1 only.",
+        "Region of Place order and any copies of it: eu-west-1.",
       ],
     });
   });
