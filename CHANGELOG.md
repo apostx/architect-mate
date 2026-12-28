@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.27.0](https://github.com/apostx/architect-mate/compare/v0.26.0...v0.27.0) (2026-12-28)
+
+
+### Features
+
+* add the challenge One backup plan for every store (C25) ([a498040](https://github.com/apostx/architect-mate/commit/a498040092f72fdfc8d6db0260db04abca4aa6b9))
+
 ## [0.26.0](https://github.com/apostx/architect-mate/compare/v0.25.0...v0.26.0) (2026-12-28)
 
 
