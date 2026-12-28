@@ -1,9 +1,10 @@
 import { ReactFlowProvider, useReactFlow } from "@xyflow/react";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { IntentVerdict, Registry, Solution, Verdict } from "solution-validator";
 import type { Challenge, Position } from "../challenges/challenge";
 import type { GlossaryTerm } from "../challenges/glossary";
 import { type Evaluation, evaluate } from "../game/evaluate";
+import { canRedo, canUndo, record, redo, startHistory, undo } from "../game/history";
 import { componentLabel, type MessageContext } from "../game/messages";
 import {
   assignFailureDomain,
@@ -92,7 +93,16 @@ function ChallengeWorkspace({ challenge, registry, glossary, onBack }: Challenge
   const flow = useReactFlow();
   const canvasRef = useRef<HTMLDivElement>(null);
   const locked = useMemo(() => lockedIds(challenge), [challenge]);
-  const [solution, setSolution] = useState(() => initialSolution(challenge));
+  // The design and its steps, for Undo and Redo within the session (design.md §32).
+  const [history, setHistory] = useState(() => startHistory(initialSolution(challenge)));
+  const solution = history.present;
+  const setSolution = useCallback(
+    (next: Solution | ((current: Solution) => Solution)) =>
+      setHistory((current) =>
+        record(current, typeof next === "function" ? next(current.present) : next),
+      ),
+    [],
+  );
   const [selection, setSelection] = useState<Selection>(null);
   const [evaluation, setEvaluation] = useState<EvaluationState | null>(null);
   const [briefOpen, setBriefOpen] = useState(true);
@@ -183,6 +193,35 @@ function ChallengeWorkspace({ challenge, registry, glossary, onBack }: Challenge
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [pending, notice, leaving]);
+
+  function undoStep() {
+    setPending(null);
+    setHistory(undo);
+  }
+
+  function redoStep() {
+    setPending(null);
+    setHistory(redo);
+  }
+
+  // Ctrl+Z, and Ctrl+Shift+Z or Ctrl+Y (⌘ on a Mac), outside text fields, which keep their own
+  // undo. The walkthrough shows a reference: the player's design does not change there.
+  useEffect(() => {
+    if (walk) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (!(event.ctrlKey || event.metaKey) || event.altKey || isTextField(event.target)) return;
+      const key = event.key.toLowerCase();
+      if (key === "z" && !event.shiftKey) {
+        event.preventDefault();
+        undoStep();
+      } else if ((key === "z" && event.shiftKey) || (key === "y" && !event.shiftKey)) {
+        event.preventDefault();
+        redoStep();
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  });
 
   /** The design is not saved, so leaving after a change asks first (design.md §19). */
   function back() {
@@ -309,6 +348,31 @@ function ChallengeWorkspace({ challenge, registry, glossary, onBack }: Challenge
         <h1 className="challenge-title">{challenge.title}</h1>
         <span className="tag">{challenge.difficulty}</span>
         <span className="topbar-spacer" />
+        <span className="history-buttons">
+          <button
+            type="button"
+            className="secondary-button icon-only"
+            aria-label="Undo"
+            title={`Undo (${SHORTCUTS.undo})`}
+            aria-keyshortcuts={SHORTCUTS.undoKeys}
+            disabled={walk !== null || !canUndo(history)}
+            onClick={undoStep}
+          >
+            <Icon name="undo" size={18} strokeWidth={2} />
+          </button>
+          <button
+            type="button"
+            className="secondary-button icon-only"
+            aria-label="Redo"
+            title={`Redo (${SHORTCUTS.redo})`}
+            aria-keyshortcuts={SHORTCUTS.redoKeys}
+            disabled={walk !== null || !canRedo(history)}
+            onClick={redoStep}
+          >
+            <Icon name="redo" size={18} strokeWidth={2} />
+          </button>
+        </span>
+        <span className="topbar-divider" aria-hidden="true" />
         <button
           type="button"
           className="secondary-button"
@@ -558,4 +622,25 @@ function ChallengeWorkspace({ challenge, registry, glossary, onBack }: Challenge
       )}
     </div>
   );
+}
+
+const MAC = typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.userAgent);
+
+/** The shortcuts of Undo and Redo, as the platform writes them (design.md §32). */
+const SHORTCUTS = MAC
+  ? { undo: "⌘Z", redo: "⇧⌘Z", undoKeys: "Meta+Z", redoKeys: "Meta+Shift+Z" }
+  : {
+      undo: "Ctrl+Z",
+      redo: "Ctrl+Shift+Z",
+      undoKeys: "Control+Z",
+      redoKeys: "Control+Shift+Z Control+Y",
+    };
+
+const TEXT_INPUTS = new Set(["text", "number", "search", "email", "url", "tel", "password"]);
+
+/** Whether a key goes to a field that edits text, which has its own undo. */
+function isTextField(target: EventTarget | null): boolean {
+  if (!(target instanceof HTMLElement)) return false;
+  if (target.isContentEditable || target instanceof HTMLTextAreaElement) return true;
+  return target instanceof HTMLInputElement && TEXT_INPUTS.has(target.type);
 }
