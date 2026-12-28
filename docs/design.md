@@ -65,6 +65,8 @@ Everything in the repository and the product is in English: code, documentation,
 
 **Used in Iteration 1 (2026-11-12):** three variants of the challenge screen as a Claude Design canvas: <https://claude.ai/artifact/83pwgpueQG7z8RaG1vjsVe> (private to the product owner). The chosen one is recorded in §16. The same canvas holds the diagram styles (page 2, §18) and the challenge list variants of Iteration 2 (page 3, §19).
 
+**Delegated for iterations 21 to 40 (2026-12-28):** the product owner decided that every question in these iterations is answered with the developer AI's recommended option ("for every question we can go with the recommended solution"). Designs are still made on the design canvas, with two variants and a recommendation, as before. The recommended variant is implemented without waiting, and its section here says that it was chosen this way. The owner can still ask for a change.
+
 ## 9. Challenge content — Decided (2026-11-12)
 
 The product owner lets the developer AI write the challenges. See [challenges.md](challenges.md) for the candidates and the validation gaps.
@@ -106,7 +108,7 @@ The product owner delegated the editing interactions and the logical properties 
 - **Deleting:** the inspector's Delete button, or Delete/Backspace on the canvas. Deleting a component also deletes its connections and the references to it in other components' settings (for example a permission on a deleted table), so the solution stays valid.
 - **Evaluating:** the Evaluate button. The results drawer opens below the canvas and the view fits the whole design. An incomplete solution (a role not assigned, or errors the library reports) is not evaluated; the drawer says what is missing. Otherwise it shows the overall result, each requirement's verdict with the library's evidence, and every connection's verdict with the evidence of the checks that did not pass; the connections on the canvas take their verdict's color (pass solid, fail dashed, undecidable dotted). After any change other than moving a component, the results are kept but marked as outdated and the canvas colors are removed, until the next evaluation.
 - **Wording:** evidence is rendered from the library's codes and parameters with the player's names, and says "connection" and "permission" where the library says "intent" and "grant" (`src/game/messages.ts`). No reason is added that the library did not give.
-- **Not built:** undo, saving the design (persistence is not approved), keyboard-only connecting.
+- **Not built:** undo (planned for iteration 30 of the [roadmap](roadmap.md), within the session), saving the design (persistence is not approved), keyboard-only connecting.
 
 ## 15. Challenge file format — Decided (2026-11-12): delegated
 
