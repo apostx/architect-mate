@@ -1,6 +1,6 @@
 # Challenges
 
-> **Status:** 2026-12-28 · C1 to C16, C18, C19 and C20 are implemented, with guided walkthroughs, and checked with SolutionValidator 0.42.0. The others are candidates: C17 is blocked ([#101](https://github.com/apostx/solution-validator/issues/101)), and iterations 23 to 29 of the [roadmap](roadmap.md) plan C21 to C27.
+> **Status:** 2026-12-28 · C1 to C16, C18, C19, C20 and C21 are implemented, with guided walkthroughs, and checked with SolutionValidator 0.42.0. The others are candidates: C17 is blocked ([#101](https://github.com/apostx/solution-validator/issues/101)), and iterations 24 to 29 of the [roadmap](roadmap.md) plan C22 to C27.
 
 This document records the direction for challenge content ([design.md §9](design.md#9-challenge-content--decided-2026-11-12)), candidate challenges, and what SolutionValidator cannot check yet.
 
@@ -808,12 +808,55 @@ Every requirement and every connection is decidable.
 - **Three typical mistakes:** logs without a firewall, a firewall without logs, a second API without protection.
 - **Glossary:** web application firewall (new).
 
-### C21. Never lose a failed order (candidate)
+### C21. Never lose a failed order
 
-*Some orders fail in processing. Instead of being dropped after the retries, they go to a dead-letter queue for a person to look at.*
+**Implemented in Iteration 23** ([`src/challenges/never-lose-a-failed-order.json`](../src/challenges/never-lose-a-failed-order.json)), verified against SolutionValidator 0.42.0 on 2026-12-28. It is the twentieth challenge in the list. It needed no new editor controls: the dead-letter queue is a checkbox on queues and functions.
 
-- `configured` with `dead-letter-queue`. A queue's dead-letter queue covers the messages its consumer fails on; a function's covers only asynchronous invocations, such as those of a topic. The challenge asks for the one that applies.
-- Checked briefly: on passes, off fails.
+*The shop publishes each order to an SNS topic. A queue holds the orders for the function that processes them, and the topic also invokes a function that writes each customer's receipt. An order that keeps failing is retried until it expires or is dropped; the shop wants it kept for a person to look at.*
+
+A queue's dead-letter queue covers the messages its consumer fails on; a function's covers only asynchronous invocations, such as the topic's. So the challenge has one of each, and putting the setting on the wrong component is the typical mistake.
+
+**Setup:**
+- **Palette:**
+  - API Gateway (routes);
+  - Lambda function (permissions, dead-letter queue);
+  - SNS topic (subscriptions);
+  - SQS queue (dead-letter queue);
+  - DynamoDB table;
+  - S3 bucket.
+- **Provided:** Customers (`core.internet`, locked).
+- **Roles:** `order-store`, `receipt-store`, `order-queue`, `receipt-sender`. The last two let `configured` check the component that needs the setting.
+- **Analysis:** logical level, `pack-defaults`.
+- **Difficulty:** intermediate.
+
+| Requirement | SolutionValidator check |
+|---|---|
+| `store-orders` | `reachable` from Customers to the order store, `via` an SNS topic, the order queue and a Lambda function, `action: write` |
+| `send-receipts` | `reachable` from Customers to the receipt store, `via` an SNS topic and the receipt sender, `action: write` |
+| `keep-failed-orders` | `configured` for the order queue, `controls: ["dead-letter-queue"]` |
+| `keep-failed-receipts` | `configured` for the receipt sender, `controls: ["dead-letter-queue"]` |
+
+The pack models a dead-letter queue as a setting, not as a component of its own, so the player does not draw it.
+
+**Verification** ([fixtures](../test/fixtures/challenges/never-lose-a-failed-order/)):
+- **Pass:**
+  - the reference;
+  - a dead-letter queue on the processing function as well, which is never used.
+- **Fail:**
+  - the dead-letter queue on the processing function instead of the queue (`keep-failed-orders`, `CONTROL_OFF`);
+  - no dead-letter queue for the receipts (`keep-failed-receipts`);
+  - the dead-letter queue on the accepting function, which the API invokes synchronously (`keep-failed-receipts`);
+  - no dead-letter queue at all (both);
+  - no subscription for the receipt function (`send-receipts`);
+  - the processing function may not receive (`store-orders`).
+- **Incomplete:** no receipt store yet.
+
+Every requirement and every connection is decidable.
+
+**Walkthrough:**
+- **Three steps:** publish the orders to a queue and a receipt function; keep the failed orders in a dead-letter queue; keep the failed receipts too.
+- **Three typical mistakes:** the dead-letter queue on the processing function, no dead-letter queue for the receipts, the dead-letter queue on the accepting function.
+- **Glossary:** dead-letter queue and asynchronous invocation (new).
 
 ### C22. Keep sessions in a shared cache (candidate)
 

@@ -1,0 +1,1459 @@
+{
+  "formatVersion": 1,
+  "difficulty": "intermediate",
+  "summary": "Dead-letter queues keep the orders and the receipts that fail in processing, instead of dropping them after the retries.",
+  "scenario": [
+    "The online shop publishes each order to an SNS topic. A queue holds the orders for the function that processes them, and the topic also invokes a function that writes each customer's receipt.",
+    "Now and then an order fails: a malformed address, a bug in a new release. Today such an order is retried until it expires or is dropped, and nobody notices. The shop wants every order that keeps failing kept somewhere a person can look at it.",
+    "How would you design it?"
+  ],
+  "analysis": {
+    "assumptions": "pack-defaults"
+  },
+  "palette": [
+    {
+      "type": "aws.api-gateway",
+      "properties": ["routes"]
+    },
+    {
+      "type": "aws.lambda",
+      "properties": ["permissions", "deadLetterQueue"]
+    },
+    {
+      "type": "aws.sns",
+      "properties": ["subscriptions"]
+    },
+    {
+      "type": "aws.sqs",
+      "properties": ["deadLetterQueue"]
+    },
+    {
+      "type": "aws.dynamodb",
+      "properties": []
+    },
+    {
+      "type": "aws.s3",
+      "properties": []
+    }
+  ],
+  "task": {
+    "schemaVersion": 1,
+    "id": "never-lose-a-failed-order",
+    "title": "Never lose a failed order",
+    "packs": ["core", "aws"],
+    "provided": [
+      {
+        "id": "customers",
+        "type": "core.internet",
+        "label": "Customers",
+        "locked": true,
+        "meta": {
+          "position": {
+            "x": 0,
+            "y": 300
+          }
+        }
+      }
+    ],
+    "roles": [
+      {
+        "id": "order-store",
+        "label": "Order store",
+        "description": "The table of processed orders."
+      },
+      {
+        "id": "receipt-store",
+        "label": "Receipt store",
+        "description": "The bucket of the receipts sent to customers."
+      },
+      {
+        "id": "order-queue",
+        "label": "Order queue",
+        "description": "The queue that holds the orders until they are processed."
+      },
+      {
+        "id": "receipt-sender",
+        "label": "Receipt sender",
+        "description": "The function that sends each customer a receipt."
+      }
+    ],
+    "requirements": [
+      {
+        "id": "store-orders",
+        "type": "reachable",
+        "description": "Orders are processed through a queue: a chain of working connections leads from Customers through an SNS topic, the order queue and a Lambda function to the order store and ends with a write.",
+        "from": {
+          "id": "customers"
+        },
+        "to": {
+          "role": "order-store"
+        },
+        "via": [
+          {
+            "type": "aws.sns"
+          },
+          {
+            "role": "order-queue"
+          },
+          {
+            "type": "aws.lambda"
+          }
+        ],
+        "action": "write"
+      },
+      {
+        "id": "send-receipts",
+        "type": "reachable",
+        "description": "Customers get receipts: a chain of working connections leads from Customers through an SNS topic and the receipt sender to the receipt store and ends with a write.",
+        "from": {
+          "id": "customers"
+        },
+        "to": {
+          "role": "receipt-store"
+        },
+        "via": [
+          {
+            "type": "aws.sns"
+          },
+          {
+            "role": "receipt-sender"
+          }
+        ],
+        "action": "write"
+      },
+      {
+        "id": "keep-failed-orders",
+        "type": "configured",
+        "description": "The order queue moves orders that fail again and again to a dead-letter queue.",
+        "select": {
+          "role": "order-queue"
+        },
+        "controls": ["dead-letter-queue"]
+      },
+      {
+        "id": "keep-failed-receipts",
+        "type": "configured",
+        "description": "The receipt sender sends the events it fails to process to a dead-letter queue.",
+        "select": {
+          "role": "receipt-sender"
+        },
+        "controls": ["dead-letter-queue"]
+      }
+    ]
+  },
+  "walkthrough": {
+    "problems": [
+      {
+        "text": "Orders are processed through a queue.",
+        "requirements": ["store-orders"],
+        "step": 1
+      },
+      {
+        "text": "Customers get receipts.",
+        "requirements": ["send-receipts"],
+        "step": 1
+      },
+      {
+        "text": "An order that keeps failing is kept, not lost.",
+        "requirements": ["keep-failed-orders"],
+        "step": 2
+      },
+      {
+        "text": "A receipt that keeps failing is kept too.",
+        "requirements": ["keep-failed-receipts"],
+        "step": 3
+      }
+    ],
+    "steps": [
+      {
+        "title": "Publish the orders to a queue and a receipt function",
+        "explanation": [
+          "The accepting function publishes each order to an SNS topic. The topic sends it to an order queue, which a processing function receives from, and invokes a function that writes the customer's receipt.",
+          "When the processing function fails on an order, the queue gives it back and the function tries again, until the message expires. When the receipt function fails, Lambda retries twice, then drops the event. Either way, a failed order is lost."
+        ],
+        "concepts": ["publish-subscribe", "message-queue"],
+        "solution": {
+          "schemaVersion": 1,
+          "packs": ["core", "aws"],
+          "components": [
+            {
+              "id": "customers",
+              "type": "core.internet",
+              "label": "Customers",
+              "meta": {
+                "position": {
+                  "x": 0,
+                  "y": 300
+                }
+              }
+            },
+            {
+              "id": "orders-api",
+              "type": "aws.api-gateway",
+              "label": "Orders API",
+              "properties": {
+                "routes": [
+                  {
+                    "path": "/orders",
+                    "target": "accept-order"
+                  }
+                ]
+              },
+              "meta": {
+                "position": {
+                  "x": 320,
+                  "y": 300
+                }
+              }
+            },
+            {
+              "id": "accept-order",
+              "type": "aws.lambda",
+              "label": "Accept order",
+              "properties": {
+                "permissions": [
+                  {
+                    "resource": "order-topic",
+                    "access": "send"
+                  }
+                ]
+              },
+              "meta": {
+                "position": {
+                  "x": 640,
+                  "y": 300
+                }
+              }
+            },
+            {
+              "id": "order-topic",
+              "type": "aws.sns",
+              "label": "Order topic",
+              "properties": {
+                "subscriptions": [
+                  {
+                    "target": "order-queue"
+                  },
+                  {
+                    "target": "send-receipt"
+                  }
+                ]
+              },
+              "meta": {
+                "position": {
+                  "x": 960,
+                  "y": 300
+                }
+              }
+            },
+            {
+              "id": "order-queue",
+              "type": "aws.sqs",
+              "label": "Order queue",
+              "roles": ["order-queue"],
+              "meta": {
+                "position": {
+                  "x": 1280,
+                  "y": 160
+                }
+              }
+            },
+            {
+              "id": "process-order",
+              "type": "aws.lambda",
+              "label": "Process order",
+              "properties": {
+                "permissions": [
+                  {
+                    "resource": "order-queue",
+                    "access": "receive"
+                  },
+                  {
+                    "resource": "orders",
+                    "access": "write"
+                  }
+                ]
+              },
+              "meta": {
+                "position": {
+                  "x": 1600,
+                  "y": 160
+                }
+              }
+            },
+            {
+              "id": "send-receipt",
+              "type": "aws.lambda",
+              "label": "Send receipt",
+              "roles": ["receipt-sender"],
+              "properties": {
+                "permissions": [
+                  {
+                    "resource": "receipts",
+                    "access": "write"
+                  }
+                ]
+              },
+              "meta": {
+                "position": {
+                  "x": 1280,
+                  "y": 440
+                }
+              }
+            },
+            {
+              "id": "orders",
+              "type": "aws.dynamodb",
+              "label": "Orders table",
+              "roles": ["order-store"],
+              "meta": {
+                "position": {
+                  "x": 1920,
+                  "y": 160
+                }
+              }
+            },
+            {
+              "id": "receipts",
+              "type": "aws.s3",
+              "label": "Receipts",
+              "roles": ["receipt-store"],
+              "meta": {
+                "position": {
+                  "x": 1600,
+                  "y": 440
+                }
+              }
+            }
+          ],
+          "intents": [
+            {
+              "id": "customers-to-orders-api",
+              "from": "customers",
+              "to": "orders-api",
+              "action": "invoke",
+              "port": "https"
+            },
+            {
+              "id": "orders-api-to-accept-order",
+              "from": "orders-api",
+              "to": "accept-order",
+              "action": "invoke"
+            },
+            {
+              "id": "accept-order-to-order-topic",
+              "from": "accept-order",
+              "to": "order-topic",
+              "action": "send"
+            },
+            {
+              "id": "order-topic-to-order-queue",
+              "from": "order-topic",
+              "to": "order-queue",
+              "action": "send"
+            },
+            {
+              "id": "order-topic-to-send-receipt",
+              "from": "order-topic",
+              "to": "send-receipt",
+              "action": "invoke"
+            },
+            {
+              "id": "process-order-to-order-queue",
+              "from": "process-order",
+              "to": "order-queue",
+              "action": "receive"
+            },
+            {
+              "id": "process-order-to-orders",
+              "from": "process-order",
+              "to": "orders",
+              "action": "write"
+            },
+            {
+              "id": "send-receipt-to-receipts",
+              "from": "send-receipt",
+              "to": "receipts",
+              "action": "write"
+            }
+          ]
+        }
+      },
+      {
+        "title": "Keep the failed orders in a dead-letter queue",
+        "explanation": [
+          "Turn on the order queue's dead-letter queue. After a number of failed receives, the queue moves the order to the dead-letter queue, where it waits for a person to look at it, instead of being retried until it expires.",
+          "The setting belongs to the queue: the processing function receives from it, and its own dead-letter queue would never get these orders."
+        ],
+        "concepts": ["dead-letter-queue"],
+        "solution": {
+          "schemaVersion": 1,
+          "packs": ["core", "aws"],
+          "components": [
+            {
+              "id": "customers",
+              "type": "core.internet",
+              "label": "Customers",
+              "meta": {
+                "position": {
+                  "x": 0,
+                  "y": 300
+                }
+              }
+            },
+            {
+              "id": "orders-api",
+              "type": "aws.api-gateway",
+              "label": "Orders API",
+              "properties": {
+                "routes": [
+                  {
+                    "path": "/orders",
+                    "target": "accept-order"
+                  }
+                ]
+              },
+              "meta": {
+                "position": {
+                  "x": 320,
+                  "y": 300
+                }
+              }
+            },
+            {
+              "id": "accept-order",
+              "type": "aws.lambda",
+              "label": "Accept order",
+              "properties": {
+                "permissions": [
+                  {
+                    "resource": "order-topic",
+                    "access": "send"
+                  }
+                ]
+              },
+              "meta": {
+                "position": {
+                  "x": 640,
+                  "y": 300
+                }
+              }
+            },
+            {
+              "id": "order-topic",
+              "type": "aws.sns",
+              "label": "Order topic",
+              "properties": {
+                "subscriptions": [
+                  {
+                    "target": "order-queue"
+                  },
+                  {
+                    "target": "send-receipt"
+                  }
+                ]
+              },
+              "meta": {
+                "position": {
+                  "x": 960,
+                  "y": 300
+                }
+              }
+            },
+            {
+              "id": "order-queue",
+              "type": "aws.sqs",
+              "label": "Order queue",
+              "roles": ["order-queue"],
+              "properties": {
+                "deadLetterQueue": true
+              },
+              "meta": {
+                "position": {
+                  "x": 1280,
+                  "y": 160
+                }
+              }
+            },
+            {
+              "id": "process-order",
+              "type": "aws.lambda",
+              "label": "Process order",
+              "properties": {
+                "permissions": [
+                  {
+                    "resource": "order-queue",
+                    "access": "receive"
+                  },
+                  {
+                    "resource": "orders",
+                    "access": "write"
+                  }
+                ]
+              },
+              "meta": {
+                "position": {
+                  "x": 1600,
+                  "y": 160
+                }
+              }
+            },
+            {
+              "id": "send-receipt",
+              "type": "aws.lambda",
+              "label": "Send receipt",
+              "roles": ["receipt-sender"],
+              "properties": {
+                "permissions": [
+                  {
+                    "resource": "receipts",
+                    "access": "write"
+                  }
+                ]
+              },
+              "meta": {
+                "position": {
+                  "x": 1280,
+                  "y": 440
+                }
+              }
+            },
+            {
+              "id": "orders",
+              "type": "aws.dynamodb",
+              "label": "Orders table",
+              "roles": ["order-store"],
+              "meta": {
+                "position": {
+                  "x": 1920,
+                  "y": 160
+                }
+              }
+            },
+            {
+              "id": "receipts",
+              "type": "aws.s3",
+              "label": "Receipts",
+              "roles": ["receipt-store"],
+              "meta": {
+                "position": {
+                  "x": 1600,
+                  "y": 440
+                }
+              }
+            }
+          ],
+          "intents": [
+            {
+              "id": "customers-to-orders-api",
+              "from": "customers",
+              "to": "orders-api",
+              "action": "invoke",
+              "port": "https"
+            },
+            {
+              "id": "orders-api-to-accept-order",
+              "from": "orders-api",
+              "to": "accept-order",
+              "action": "invoke"
+            },
+            {
+              "id": "accept-order-to-order-topic",
+              "from": "accept-order",
+              "to": "order-topic",
+              "action": "send"
+            },
+            {
+              "id": "order-topic-to-order-queue",
+              "from": "order-topic",
+              "to": "order-queue",
+              "action": "send"
+            },
+            {
+              "id": "order-topic-to-send-receipt",
+              "from": "order-topic",
+              "to": "send-receipt",
+              "action": "invoke"
+            },
+            {
+              "id": "process-order-to-order-queue",
+              "from": "process-order",
+              "to": "order-queue",
+              "action": "receive"
+            },
+            {
+              "id": "process-order-to-orders",
+              "from": "process-order",
+              "to": "orders",
+              "action": "write"
+            },
+            {
+              "id": "send-receipt-to-receipts",
+              "from": "send-receipt",
+              "to": "receipts",
+              "action": "write"
+            }
+          ]
+        }
+      },
+      {
+        "title": "Keep the failed receipts too",
+        "explanation": [
+          "The topic invokes the receipt function asynchronously: nobody waits for the answer. Turn on the function's dead-letter queue, so the events that still fail after Lambda's retries are kept instead of dropped."
+        ],
+        "concepts": ["asynchronous-invocation"],
+        "solution": {
+          "schemaVersion": 1,
+          "packs": ["core", "aws"],
+          "components": [
+            {
+              "id": "customers",
+              "type": "core.internet",
+              "label": "Customers",
+              "meta": {
+                "position": {
+                  "x": 0,
+                  "y": 300
+                }
+              }
+            },
+            {
+              "id": "orders-api",
+              "type": "aws.api-gateway",
+              "label": "Orders API",
+              "properties": {
+                "routes": [
+                  {
+                    "path": "/orders",
+                    "target": "accept-order"
+                  }
+                ]
+              },
+              "meta": {
+                "position": {
+                  "x": 320,
+                  "y": 300
+                }
+              }
+            },
+            {
+              "id": "accept-order",
+              "type": "aws.lambda",
+              "label": "Accept order",
+              "properties": {
+                "permissions": [
+                  {
+                    "resource": "order-topic",
+                    "access": "send"
+                  }
+                ]
+              },
+              "meta": {
+                "position": {
+                  "x": 640,
+                  "y": 300
+                }
+              }
+            },
+            {
+              "id": "order-topic",
+              "type": "aws.sns",
+              "label": "Order topic",
+              "properties": {
+                "subscriptions": [
+                  {
+                    "target": "order-queue"
+                  },
+                  {
+                    "target": "send-receipt"
+                  }
+                ]
+              },
+              "meta": {
+                "position": {
+                  "x": 960,
+                  "y": 300
+                }
+              }
+            },
+            {
+              "id": "order-queue",
+              "type": "aws.sqs",
+              "label": "Order queue",
+              "roles": ["order-queue"],
+              "properties": {
+                "deadLetterQueue": true
+              },
+              "meta": {
+                "position": {
+                  "x": 1280,
+                  "y": 160
+                }
+              }
+            },
+            {
+              "id": "process-order",
+              "type": "aws.lambda",
+              "label": "Process order",
+              "properties": {
+                "permissions": [
+                  {
+                    "resource": "order-queue",
+                    "access": "receive"
+                  },
+                  {
+                    "resource": "orders",
+                    "access": "write"
+                  }
+                ]
+              },
+              "meta": {
+                "position": {
+                  "x": 1600,
+                  "y": 160
+                }
+              }
+            },
+            {
+              "id": "send-receipt",
+              "type": "aws.lambda",
+              "label": "Send receipt",
+              "roles": ["receipt-sender"],
+              "properties": {
+                "permissions": [
+                  {
+                    "resource": "receipts",
+                    "access": "write"
+                  }
+                ],
+                "deadLetterQueue": true
+              },
+              "meta": {
+                "position": {
+                  "x": 1280,
+                  "y": 440
+                }
+              }
+            },
+            {
+              "id": "orders",
+              "type": "aws.dynamodb",
+              "label": "Orders table",
+              "roles": ["order-store"],
+              "meta": {
+                "position": {
+                  "x": 1920,
+                  "y": 160
+                }
+              }
+            },
+            {
+              "id": "receipts",
+              "type": "aws.s3",
+              "label": "Receipts",
+              "roles": ["receipt-store"],
+              "meta": {
+                "position": {
+                  "x": 1600,
+                  "y": 440
+                }
+              }
+            }
+          ],
+          "intents": [
+            {
+              "id": "customers-to-orders-api",
+              "from": "customers",
+              "to": "orders-api",
+              "action": "invoke",
+              "port": "https"
+            },
+            {
+              "id": "orders-api-to-accept-order",
+              "from": "orders-api",
+              "to": "accept-order",
+              "action": "invoke"
+            },
+            {
+              "id": "accept-order-to-order-topic",
+              "from": "accept-order",
+              "to": "order-topic",
+              "action": "send"
+            },
+            {
+              "id": "order-topic-to-order-queue",
+              "from": "order-topic",
+              "to": "order-queue",
+              "action": "send"
+            },
+            {
+              "id": "order-topic-to-send-receipt",
+              "from": "order-topic",
+              "to": "send-receipt",
+              "action": "invoke"
+            },
+            {
+              "id": "process-order-to-order-queue",
+              "from": "process-order",
+              "to": "order-queue",
+              "action": "receive"
+            },
+            {
+              "id": "process-order-to-orders",
+              "from": "process-order",
+              "to": "orders",
+              "action": "write"
+            },
+            {
+              "id": "send-receipt-to-receipts",
+              "from": "send-receipt",
+              "to": "receipts",
+              "action": "write"
+            }
+          ]
+        }
+      }
+    ],
+    "mistakes": [
+      {
+        "title": "The dead-letter queue on the processing function",
+        "explanation": "Process order receives from the queue, and a function's dead-letter queue covers only asynchronous invocations. The orders it fails on stay in the queue until they expire. Turn on the queue's dead-letter queue instead.",
+        "solution": {
+          "schemaVersion": 1,
+          "packs": ["core", "aws"],
+          "components": [
+            {
+              "id": "customers",
+              "type": "core.internet",
+              "label": "Customers",
+              "meta": {
+                "position": {
+                  "x": 0,
+                  "y": 300
+                }
+              }
+            },
+            {
+              "id": "orders-api",
+              "type": "aws.api-gateway",
+              "label": "Orders API",
+              "properties": {
+                "routes": [
+                  {
+                    "path": "/orders",
+                    "target": "accept-order"
+                  }
+                ]
+              },
+              "meta": {
+                "position": {
+                  "x": 320,
+                  "y": 300
+                }
+              }
+            },
+            {
+              "id": "accept-order",
+              "type": "aws.lambda",
+              "label": "Accept order",
+              "properties": {
+                "permissions": [
+                  {
+                    "resource": "order-topic",
+                    "access": "send"
+                  }
+                ]
+              },
+              "meta": {
+                "position": {
+                  "x": 640,
+                  "y": 300
+                }
+              }
+            },
+            {
+              "id": "order-topic",
+              "type": "aws.sns",
+              "label": "Order topic",
+              "properties": {
+                "subscriptions": [
+                  {
+                    "target": "order-queue"
+                  },
+                  {
+                    "target": "send-receipt"
+                  }
+                ]
+              },
+              "meta": {
+                "position": {
+                  "x": 960,
+                  "y": 300
+                }
+              }
+            },
+            {
+              "id": "order-queue",
+              "type": "aws.sqs",
+              "label": "Order queue",
+              "roles": ["order-queue"],
+              "meta": {
+                "position": {
+                  "x": 1280,
+                  "y": 160
+                }
+              }
+            },
+            {
+              "id": "process-order",
+              "type": "aws.lambda",
+              "label": "Process order",
+              "properties": {
+                "permissions": [
+                  {
+                    "resource": "order-queue",
+                    "access": "receive"
+                  },
+                  {
+                    "resource": "orders",
+                    "access": "write"
+                  }
+                ],
+                "deadLetterQueue": true
+              },
+              "meta": {
+                "position": {
+                  "x": 1600,
+                  "y": 160
+                }
+              }
+            },
+            {
+              "id": "send-receipt",
+              "type": "aws.lambda",
+              "label": "Send receipt",
+              "roles": ["receipt-sender"],
+              "properties": {
+                "permissions": [
+                  {
+                    "resource": "receipts",
+                    "access": "write"
+                  }
+                ],
+                "deadLetterQueue": true
+              },
+              "meta": {
+                "position": {
+                  "x": 1280,
+                  "y": 440
+                }
+              }
+            },
+            {
+              "id": "orders",
+              "type": "aws.dynamodb",
+              "label": "Orders table",
+              "roles": ["order-store"],
+              "meta": {
+                "position": {
+                  "x": 1920,
+                  "y": 160
+                }
+              }
+            },
+            {
+              "id": "receipts",
+              "type": "aws.s3",
+              "label": "Receipts",
+              "roles": ["receipt-store"],
+              "meta": {
+                "position": {
+                  "x": 1600,
+                  "y": 440
+                }
+              }
+            }
+          ],
+          "intents": [
+            {
+              "id": "customers-to-orders-api",
+              "from": "customers",
+              "to": "orders-api",
+              "action": "invoke",
+              "port": "https"
+            },
+            {
+              "id": "orders-api-to-accept-order",
+              "from": "orders-api",
+              "to": "accept-order",
+              "action": "invoke"
+            },
+            {
+              "id": "accept-order-to-order-topic",
+              "from": "accept-order",
+              "to": "order-topic",
+              "action": "send"
+            },
+            {
+              "id": "order-topic-to-order-queue",
+              "from": "order-topic",
+              "to": "order-queue",
+              "action": "send"
+            },
+            {
+              "id": "order-topic-to-send-receipt",
+              "from": "order-topic",
+              "to": "send-receipt",
+              "action": "invoke"
+            },
+            {
+              "id": "process-order-to-order-queue",
+              "from": "process-order",
+              "to": "order-queue",
+              "action": "receive"
+            },
+            {
+              "id": "process-order-to-orders",
+              "from": "process-order",
+              "to": "orders",
+              "action": "write"
+            },
+            {
+              "id": "send-receipt-to-receipts",
+              "from": "send-receipt",
+              "to": "receipts",
+              "action": "write"
+            }
+          ]
+        }
+      },
+      {
+        "title": "No dead-letter queue for the receipts",
+        "explanation": "The order queue keeps its failed orders, but the topic invokes Send receipt asynchronously, and the events it fails on are dropped after two retries. Turn on its dead-letter queue as well.",
+        "solution": {
+          "schemaVersion": 1,
+          "packs": ["core", "aws"],
+          "components": [
+            {
+              "id": "customers",
+              "type": "core.internet",
+              "label": "Customers",
+              "meta": {
+                "position": {
+                  "x": 0,
+                  "y": 300
+                }
+              }
+            },
+            {
+              "id": "orders-api",
+              "type": "aws.api-gateway",
+              "label": "Orders API",
+              "properties": {
+                "routes": [
+                  {
+                    "path": "/orders",
+                    "target": "accept-order"
+                  }
+                ]
+              },
+              "meta": {
+                "position": {
+                  "x": 320,
+                  "y": 300
+                }
+              }
+            },
+            {
+              "id": "accept-order",
+              "type": "aws.lambda",
+              "label": "Accept order",
+              "properties": {
+                "permissions": [
+                  {
+                    "resource": "order-topic",
+                    "access": "send"
+                  }
+                ]
+              },
+              "meta": {
+                "position": {
+                  "x": 640,
+                  "y": 300
+                }
+              }
+            },
+            {
+              "id": "order-topic",
+              "type": "aws.sns",
+              "label": "Order topic",
+              "properties": {
+                "subscriptions": [
+                  {
+                    "target": "order-queue"
+                  },
+                  {
+                    "target": "send-receipt"
+                  }
+                ]
+              },
+              "meta": {
+                "position": {
+                  "x": 960,
+                  "y": 300
+                }
+              }
+            },
+            {
+              "id": "order-queue",
+              "type": "aws.sqs",
+              "label": "Order queue",
+              "roles": ["order-queue"],
+              "properties": {
+                "deadLetterQueue": true
+              },
+              "meta": {
+                "position": {
+                  "x": 1280,
+                  "y": 160
+                }
+              }
+            },
+            {
+              "id": "process-order",
+              "type": "aws.lambda",
+              "label": "Process order",
+              "properties": {
+                "permissions": [
+                  {
+                    "resource": "order-queue",
+                    "access": "receive"
+                  },
+                  {
+                    "resource": "orders",
+                    "access": "write"
+                  }
+                ]
+              },
+              "meta": {
+                "position": {
+                  "x": 1600,
+                  "y": 160
+                }
+              }
+            },
+            {
+              "id": "send-receipt",
+              "type": "aws.lambda",
+              "label": "Send receipt",
+              "roles": ["receipt-sender"],
+              "properties": {
+                "permissions": [
+                  {
+                    "resource": "receipts",
+                    "access": "write"
+                  }
+                ]
+              },
+              "meta": {
+                "position": {
+                  "x": 1280,
+                  "y": 440
+                }
+              }
+            },
+            {
+              "id": "orders",
+              "type": "aws.dynamodb",
+              "label": "Orders table",
+              "roles": ["order-store"],
+              "meta": {
+                "position": {
+                  "x": 1920,
+                  "y": 160
+                }
+              }
+            },
+            {
+              "id": "receipts",
+              "type": "aws.s3",
+              "label": "Receipts",
+              "roles": ["receipt-store"],
+              "meta": {
+                "position": {
+                  "x": 1600,
+                  "y": 440
+                }
+              }
+            }
+          ],
+          "intents": [
+            {
+              "id": "customers-to-orders-api",
+              "from": "customers",
+              "to": "orders-api",
+              "action": "invoke",
+              "port": "https"
+            },
+            {
+              "id": "orders-api-to-accept-order",
+              "from": "orders-api",
+              "to": "accept-order",
+              "action": "invoke"
+            },
+            {
+              "id": "accept-order-to-order-topic",
+              "from": "accept-order",
+              "to": "order-topic",
+              "action": "send"
+            },
+            {
+              "id": "order-topic-to-order-queue",
+              "from": "order-topic",
+              "to": "order-queue",
+              "action": "send"
+            },
+            {
+              "id": "order-topic-to-send-receipt",
+              "from": "order-topic",
+              "to": "send-receipt",
+              "action": "invoke"
+            },
+            {
+              "id": "process-order-to-order-queue",
+              "from": "process-order",
+              "to": "order-queue",
+              "action": "receive"
+            },
+            {
+              "id": "process-order-to-orders",
+              "from": "process-order",
+              "to": "orders",
+              "action": "write"
+            },
+            {
+              "id": "send-receipt-to-receipts",
+              "from": "send-receipt",
+              "to": "receipts",
+              "action": "write"
+            }
+          ]
+        }
+      },
+      {
+        "title": "The dead-letter queue on the accepting function",
+        "explanation": "The API invokes Accept order synchronously: when it fails, the customer gets the error and can try again, and its dead-letter queue never gets a message. The receipt function, which the topic invokes asynchronously, needs it.",
+        "solution": {
+          "schemaVersion": 1,
+          "packs": ["core", "aws"],
+          "components": [
+            {
+              "id": "customers",
+              "type": "core.internet",
+              "label": "Customers",
+              "meta": {
+                "position": {
+                  "x": 0,
+                  "y": 300
+                }
+              }
+            },
+            {
+              "id": "orders-api",
+              "type": "aws.api-gateway",
+              "label": "Orders API",
+              "properties": {
+                "routes": [
+                  {
+                    "path": "/orders",
+                    "target": "accept-order"
+                  }
+                ]
+              },
+              "meta": {
+                "position": {
+                  "x": 320,
+                  "y": 300
+                }
+              }
+            },
+            {
+              "id": "accept-order",
+              "type": "aws.lambda",
+              "label": "Accept order",
+              "properties": {
+                "permissions": [
+                  {
+                    "resource": "order-topic",
+                    "access": "send"
+                  }
+                ],
+                "deadLetterQueue": true
+              },
+              "meta": {
+                "position": {
+                  "x": 640,
+                  "y": 300
+                }
+              }
+            },
+            {
+              "id": "order-topic",
+              "type": "aws.sns",
+              "label": "Order topic",
+              "properties": {
+                "subscriptions": [
+                  {
+                    "target": "order-queue"
+                  },
+                  {
+                    "target": "send-receipt"
+                  }
+                ]
+              },
+              "meta": {
+                "position": {
+                  "x": 960,
+                  "y": 300
+                }
+              }
+            },
+            {
+              "id": "order-queue",
+              "type": "aws.sqs",
+              "label": "Order queue",
+              "roles": ["order-queue"],
+              "properties": {
+                "deadLetterQueue": true
+              },
+              "meta": {
+                "position": {
+                  "x": 1280,
+                  "y": 160
+                }
+              }
+            },
+            {
+              "id": "process-order",
+              "type": "aws.lambda",
+              "label": "Process order",
+              "properties": {
+                "permissions": [
+                  {
+                    "resource": "order-queue",
+                    "access": "receive"
+                  },
+                  {
+                    "resource": "orders",
+                    "access": "write"
+                  }
+                ]
+              },
+              "meta": {
+                "position": {
+                  "x": 1600,
+                  "y": 160
+                }
+              }
+            },
+            {
+              "id": "send-receipt",
+              "type": "aws.lambda",
+              "label": "Send receipt",
+              "roles": ["receipt-sender"],
+              "properties": {
+                "permissions": [
+                  {
+                    "resource": "receipts",
+                    "access": "write"
+                  }
+                ]
+              },
+              "meta": {
+                "position": {
+                  "x": 1280,
+                  "y": 440
+                }
+              }
+            },
+            {
+              "id": "orders",
+              "type": "aws.dynamodb",
+              "label": "Orders table",
+              "roles": ["order-store"],
+              "meta": {
+                "position": {
+                  "x": 1920,
+                  "y": 160
+                }
+              }
+            },
+            {
+              "id": "receipts",
+              "type": "aws.s3",
+              "label": "Receipts",
+              "roles": ["receipt-store"],
+              "meta": {
+                "position": {
+                  "x": 1600,
+                  "y": 440
+                }
+              }
+            }
+          ],
+          "intents": [
+            {
+              "id": "customers-to-orders-api",
+              "from": "customers",
+              "to": "orders-api",
+              "action": "invoke",
+              "port": "https"
+            },
+            {
+              "id": "orders-api-to-accept-order",
+              "from": "orders-api",
+              "to": "accept-order",
+              "action": "invoke"
+            },
+            {
+              "id": "accept-order-to-order-topic",
+              "from": "accept-order",
+              "to": "order-topic",
+              "action": "send"
+            },
+            {
+              "id": "order-topic-to-order-queue",
+              "from": "order-topic",
+              "to": "order-queue",
+              "action": "send"
+            },
+            {
+              "id": "order-topic-to-send-receipt",
+              "from": "order-topic",
+              "to": "send-receipt",
+              "action": "invoke"
+            },
+            {
+              "id": "process-order-to-order-queue",
+              "from": "process-order",
+              "to": "order-queue",
+              "action": "receive"
+            },
+            {
+              "id": "process-order-to-orders",
+              "from": "process-order",
+              "to": "orders",
+              "action": "write"
+            },
+            {
+              "id": "send-receipt-to-receipts",
+              "from": "send-receipt",
+              "to": "receipts",
+              "action": "write"
+            }
+          ]
+        }
+      }
+    ]
+  }
+}
