@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.28.0](https://github.com/apostx/architect-mate/compare/v0.27.0...v0.28.0) (2026-12-28)
+
+
+### Features
+
+* add the challenge Read a secret without the internet (C26) ([bc9725d](https://github.com/apostx/architect-mate/commit/bc9725d043e2f578c3b91d49894dc40c3d6fea8d))
+
 ## [0.27.0](https://github.com/apostx/architect-mate/compare/v0.26.0...v0.27.0) (2026-12-28)
 
 
