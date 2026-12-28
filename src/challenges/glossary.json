@@ -272,6 +272,11 @@
       "id": "asynchronous-invocation",
       "term": "Asynchronous invocation",
       "definition": "Calling a function without waiting for its answer, as SNS, S3 and EventBridge call Lambda. Lambda retries a failed event twice, then drops it unless the function has a dead-letter queue or an on-failure destination."
+    },
+    {
+      "id": "session-store",
+      "term": "Session store",
+      "definition": "A shared place for what a web application remembers about each visitor between requests, such as the cart. With the sessions outside the servers or containers, any of them can serve any visitor, and replacing one loses nothing."
     }
   ]
 }

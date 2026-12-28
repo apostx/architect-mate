@@ -1,6 +1,6 @@
 # Challenges
 
-> **Status:** 2026-12-28 · C1 to C16, C18, C19, C20 and C21 are implemented, with guided walkthroughs, and checked with SolutionValidator 0.42.0. The others are candidates: C17 is blocked ([#101](https://github.com/apostx/solution-validator/issues/101)), and iterations 24 to 29 of the [roadmap](roadmap.md) plan C22 to C27.
+> **Status:** 2026-12-28 · C1 to C16, C18, C19, C20, C21 and C22 are implemented, with guided walkthroughs, and checked with SolutionValidator 0.42.0. The others are candidates: C17 is blocked ([#101](https://github.com/apostx/solution-validator/issues/101)), and iterations 25 to 29 of the [roadmap](roadmap.md) plan C23 to C27.
 
 This document records the direction for challenge content ([design.md §9](design.md#9-challenge-content--decided-2026-11-12)), candidate challenges, and what SolutionValidator cannot check yet.
 
@@ -858,13 +858,50 @@ Every requirement and every connection is decidable.
 - **Three typical mistakes:** the dead-letter queue on the processing function, no dead-letter queue for the receipts, the dead-letter queue on the accepting function.
 - **Glossary:** dead-letter queue and asynchronous invocation (new).
 
-### C22. Keep sessions in a shared cache (candidate)
+### C22. Keep sessions in a shared cache
 
-*C14's containers keep the shoppers' sessions in memory, so a shopper sent to another container loses the cart. An ElastiCache for Redis cluster in both zones keeps the sessions for every container.*
+**Implemented in Iteration 24** ([`src/challenges/keep-sessions-in-a-shared-cache.json`](../src/challenges/keep-sessions-in-a-shared-cache.json)), verified against SolutionValidator 0.42.0 on 2026-12-28. It is the twenty-first challenge in the list. It needed no new editor controls; ElastiCache clusters get a lightning bolt icon.
 
-- `reachable` from Visitors to the session store through the load balancer and the containers, on the Redis port, which the cache's security group allows only from the containers.
-- `redundant` (Multi-AZ), and `configured` with `encryption-in-transit` for the cache.
-- Checked briefly: passes with a security group on the Redis port.
+*C14's containers keep the shoppers' sessions in their own memory, so a shopper sent to another container, or a replaced one, loses the cart. A shared Redis cache keeps the sessions for every container. It must be reachable only from the containers, keep the carts when one availability zone fails, and carry the sessions encrypted.*
+
+**Setup:**
+- **Palette:** C14's (VPC, subnets in three zones, internet gateway, route tables, security groups, application load balancer, ECS service), and an ElastiCache cluster (Multi-AZ, encryption in transit). The engine is informational in the pack, so it is not offered.
+- **Provided:** Visitors (`core.internet`, locked).
+- **Roles:** `web-app`, `session-store`.
+- **Analysis:** logical level, `pack-defaults`.
+- **Difficulty:** advanced.
+
+| Requirement | SolutionValidator check |
+|---|---|
+| `use-app` | C14's: `reachable` from Visitors to the web application, `via` an application load balancer |
+| `ha-app` | C14's: `redundant` for the web application |
+| `share-sessions` | `reachable` from the web application to the session store, `port: "redis"` |
+| `ha-sessions` | `redundant` for the session store: Multi-AZ and subnets in two zones |
+| `encrypt-sessions` | `configured` for the session store, `controls: ["encryption-in-transit"]` |
+
+**Left out:** `not-reachable` from Visitors to the cache. An ElastiCache endpoint is private by the pack, also in a public subnet, so the requirement could never fail.
+
+**Verification** ([fixtures](../test/fixtures/challenges/keep-sessions-in-a-shared-cache/)):
+- **Pass:**
+  - the reference;
+  - a rule that lets in the containers on every port.
+- **Fail:**
+  - the cache in one zone, without Multi-AZ (`ha-sessions`, `NOT_REDUNDANT`);
+  - Multi-AZ in one subnet (`ha-sessions`);
+  - two subnets without Multi-AZ (`ha-sessions`);
+  - the cache lets in the load balancer instead of the containers (`share-sessions`);
+  - the rule is on HTTPS (`share-sessions`);
+  - no security group on the cache (`share-sessions`);
+  - no encryption in transit (`encrypt-sessions`);
+  - the containers in one zone (`ha-app`).
+- **Incomplete:** no session store yet.
+
+Every requirement and every connection is decidable.
+
+**Walkthrough:**
+- **Four steps:** start from the containers in two zones (with the cache added); let the containers reach the cache; run the cache in both zones; encrypt the sessions in transit.
+- **Three typical mistakes:** the cache in one zone, the cache lets in the load balancer, no encryption in transit.
+- **Glossary:** session store (new).
 
 ### C23. Share files between servers in two zones (candidate)
 

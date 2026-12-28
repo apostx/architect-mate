@@ -1,6 +1,6 @@
 # Roadmap
 
-> **Status:** 2026-12-28 · **Current iteration: 23 (Never lose a failed order), in review**, approved together with iterations 21 to 30 on 2026-12-28
+> **Status:** 2026-12-28 · **Current iteration: 24 (Keep sessions in a shared cache), in review**, approved together with iterations 21 to 30 on 2026-12-28
 
 Only the current iteration is a commitment. Later iterations are proposals: their scope is confirmed with the product owner before each one starts. Decisions and open questions are in [design.md](design.md).
 
@@ -29,8 +29,8 @@ Only the current iteration is a commitment. Later iterations are proposals: thei
 | 20 | Keep the payment key in a secret (C17 still blocked) | 0.20.0 | Done (released 2026-12-27) |
 | 21 | Every order reaches every service | 0.21.0 | Done (released 2026-12-28) |
 | 22 | Shield the public API | 0.22.0 | Done (released 2026-12-28) |
-| 23 | Never lose a failed order | 0.23.0 | In review (2026-12-28) |
-| 24 | Keep sessions in a shared cache | 0.24.0 | Approved 2026-12-28 |
+| 23 | Never lose a failed order | 0.23.0 | Done (released 2026-12-28) |
+| 24 | Keep sessions in a shared cache | 0.24.0 | In review (2026-12-28) |
 | 25 | Share files between servers in two zones | 0.25.0 | Approved 2026-12-28 |
 | 26 | Route order events with EventBridge | 0.26.0 | Approved 2026-12-28 |
 | 27 | One backup plan for every store | 0.27.0 | Approved 2026-12-28 |
@@ -275,13 +275,13 @@ Out of scope for iterations 11 to 20: new modes, scoring, accounts and persisten
 
 1. **C20, "Shield the public API"** ([challenges.md](challenges.md#c20-shield-the-public-api)): a web application firewall and access logs on every public API (`configured`). Verified against 0.42.0, with nine fixtures, a walkthrough of three steps and three typical mistakes, and one glossary term. A second API without protection is the third mistake: `configured` checks every API.
 
-## Iteration 23 — Never lose a failed order (in review)
+## Iteration 23 — Never lose a failed order (done, 0.23.0)
 
 1. **C21, "Never lose a failed order"** ([challenges.md](challenges.md#c21-never-lose-a-failed-order)): dead-letter queues for the orders and the receipts that fail (`configured` with `dead-letter-queue`): on the order queue, and on the function that the topic invokes asynchronously. Verified against 0.42.0, with nine fixtures, a walkthrough of three steps and three typical mistakes, and two glossary terms.
 
-## Iteration 24 — Keep sessions in a shared cache (approved 2026-12-28)
+## Iteration 24 — Keep sessions in a shared cache (in review)
 
-1. **C22, "Keep sessions in a shared cache"** ([challenges.md](challenges.md#c22-keep-sessions-in-a-shared-cache-candidate)): ElastiCache for Redis in two zones behind C14's containers, reachable only from them, with encryption in transit.
+1. **C22, "Keep sessions in a shared cache"** ([challenges.md](challenges.md#c22-keep-sessions-in-a-shared-cache)): ElastiCache for Redis in two zones behind C14's containers, reachable from them on the Redis port, with Multi-AZ and encryption in transit. Verified against 0.42.0, with eleven fixtures, a walkthrough of four steps and three typical mistakes, and one glossary term. ElastiCache clusters get a lightning bolt icon.
 
 ## Iteration 25 — Share files between servers in two zones (approved 2026-12-28)
 
