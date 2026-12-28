@@ -15,6 +15,7 @@ import privateAccessToObjectStorage from "./private-access-to-object-storage.jso
 import privateServersDownloadUpdates from "./private-servers-download-updates.json";
 import protectTheOrdersData from "./protect-the-orders-data.json";
 import serverlessOrdersApi from "./serverless-orders-api.json";
+import shieldThePublicApi from "./shield-the-public-api.json";
 import staticWebsite from "./static-website.json";
 import storeContactMessagesWithoutCode from "./store-contact-messages-without-code.json";
 import streamEventsToADataLake from "./stream-events-to-a-data-lake.json";
@@ -41,6 +42,7 @@ export const CHALLENGE_FILES: readonly unknown[] = [
   surviveARegionOutage,
   keepThePaymentKeyInASecret,
   everyOrderReachesEveryService,
+  shieldThePublicApi,
 ];
 
 /**

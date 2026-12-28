@@ -1,0 +1,150 @@
+{
+  "schemaVersion": 1,
+  "packs": ["core", "aws"],
+  "components": [
+    {
+      "id": "customers",
+      "type": "core.internet",
+      "label": "Customers",
+      "meta": {
+        "position": {
+          "x": 0,
+          "y": 300
+        }
+      }
+    },
+    {
+      "id": "shop-api",
+      "type": "aws.api-gateway",
+      "label": "Shop API",
+      "properties": {
+        "routes": [
+          {
+            "path": "/orders",
+            "target": "place-order"
+          },
+          {
+            "path": "/products",
+            "target": "list-products"
+          }
+        ],
+        "webAcl": true,
+        "accessLogging": true
+      },
+      "meta": {
+        "position": {
+          "x": 320,
+          "y": 300
+        }
+      }
+    },
+    {
+      "id": "place-order",
+      "type": "aws.lambda",
+      "label": "Place order",
+      "properties": {
+        "permissions": [
+          {
+            "resource": "orders",
+            "access": "write"
+          }
+        ]
+      },
+      "meta": {
+        "position": {
+          "x": 640,
+          "y": 160
+        }
+      }
+    },
+    {
+      "id": "list-products",
+      "type": "aws.lambda",
+      "label": "List products",
+      "properties": {
+        "permissions": [
+          {
+            "resource": "products",
+            "access": "write"
+          }
+        ]
+      },
+      "meta": {
+        "position": {
+          "x": 640,
+          "y": 440
+        }
+      }
+    },
+    {
+      "id": "orders",
+      "type": "aws.dynamodb",
+      "label": "Orders table",
+      "roles": ["order-store"],
+      "meta": {
+        "position": {
+          "x": 960,
+          "y": 160
+        }
+      }
+    },
+    {
+      "id": "products",
+      "type": "aws.dynamodb",
+      "label": "Products table",
+      "roles": ["product-store"],
+      "meta": {
+        "position": {
+          "x": 960,
+          "y": 440
+        }
+      }
+    }
+  ],
+  "intents": [
+    {
+      "id": "customers-to-shop-api",
+      "from": "customers",
+      "to": "shop-api",
+      "action": "invoke",
+      "port": "https"
+    },
+    {
+      "id": "shop-api-to-place-order",
+      "from": "shop-api",
+      "to": "place-order",
+      "action": "invoke"
+    },
+    {
+      "id": "shop-api-to-list-products",
+      "from": "shop-api",
+      "to": "list-products",
+      "action": "invoke"
+    },
+    {
+      "id": "place-order-to-orders",
+      "from": "place-order",
+      "to": "orders",
+      "action": "write"
+    },
+    {
+      "id": "list-products-to-products",
+      "from": "list-products",
+      "to": "products",
+      "action": "read"
+    }
+  ],
+  "meta": {
+    "note": "List products may write the products table but not read it.",
+    "expected": {
+      "status": "evaluated",
+      "verdict": "fail",
+      "requirements": {
+        "place-orders": "pass",
+        "browse-products": "fail",
+        "filter-requests": "pass",
+        "log-requests": "pass"
+      }
+    }
+  }
+}

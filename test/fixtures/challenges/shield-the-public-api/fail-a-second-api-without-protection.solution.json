@@ -1,0 +1,176 @@
+{
+  "schemaVersion": 1,
+  "packs": ["core", "aws"],
+  "components": [
+    {
+      "id": "customers",
+      "type": "core.internet",
+      "label": "Customers",
+      "meta": {
+        "position": {
+          "x": 0,
+          "y": 300
+        }
+      }
+    },
+    {
+      "id": "shop-api",
+      "type": "aws.api-gateway",
+      "label": "Shop API",
+      "properties": {
+        "routes": [
+          {
+            "path": "/orders",
+            "target": "place-order"
+          },
+          {
+            "path": "/products",
+            "target": "list-products"
+          }
+        ],
+        "webAcl": true,
+        "accessLogging": true
+      },
+      "meta": {
+        "position": {
+          "x": 320,
+          "y": 300
+        }
+      }
+    },
+    {
+      "id": "catalog-api",
+      "type": "aws.api-gateway",
+      "label": "Catalog API",
+      "properties": {
+        "routes": [
+          {
+            "path": "/products",
+            "target": "list-products"
+          }
+        ]
+      },
+      "meta": {
+        "position": {
+          "x": 320,
+          "y": 580
+        }
+      }
+    },
+    {
+      "id": "place-order",
+      "type": "aws.lambda",
+      "label": "Place order",
+      "properties": {
+        "permissions": [
+          {
+            "resource": "orders",
+            "access": "write"
+          }
+        ]
+      },
+      "meta": {
+        "position": {
+          "x": 640,
+          "y": 160
+        }
+      }
+    },
+    {
+      "id": "list-products",
+      "type": "aws.lambda",
+      "label": "List products",
+      "properties": {
+        "permissions": [
+          {
+            "resource": "products",
+            "access": "read"
+          }
+        ]
+      },
+      "meta": {
+        "position": {
+          "x": 640,
+          "y": 440
+        }
+      }
+    },
+    {
+      "id": "orders",
+      "type": "aws.dynamodb",
+      "label": "Orders table",
+      "roles": ["order-store"],
+      "meta": {
+        "position": {
+          "x": 960,
+          "y": 160
+        }
+      }
+    },
+    {
+      "id": "products",
+      "type": "aws.dynamodb",
+      "label": "Products table",
+      "roles": ["product-store"],
+      "meta": {
+        "position": {
+          "x": 960,
+          "y": 440
+        }
+      }
+    }
+  ],
+  "intents": [
+    {
+      "id": "customers-to-shop-api",
+      "from": "customers",
+      "to": "shop-api",
+      "action": "invoke",
+      "port": "https"
+    },
+    {
+      "id": "shop-api-to-place-order",
+      "from": "shop-api",
+      "to": "place-order",
+      "action": "invoke"
+    },
+    {
+      "id": "customers-to-catalog-api",
+      "from": "customers",
+      "to": "catalog-api",
+      "action": "invoke",
+      "port": "https"
+    },
+    {
+      "id": "catalog-api-to-list-products",
+      "from": "catalog-api",
+      "to": "list-products",
+      "action": "invoke"
+    },
+    {
+      "id": "place-order-to-orders",
+      "from": "place-order",
+      "to": "orders",
+      "action": "write"
+    },
+    {
+      "id": "list-products-to-products",
+      "from": "list-products",
+      "to": "products",
+      "action": "read"
+    }
+  ],
+  "meta": {
+    "note": "Typical mistake: a second API without protection. The products are on a Catalog API of their own, which has neither a web ACL nor access logs. Every public API is a way in: protect each one, or route both paths through one API.",
+    "expected": {
+      "status": "evaluated",
+      "verdict": "fail",
+      "requirements": {
+        "place-orders": "pass",
+        "browse-products": "pass",
+        "filter-requests": "fail",
+        "log-requests": "fail"
+      }
+    }
+  }
+}

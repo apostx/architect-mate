@@ -1,6 +1,6 @@
 # Challenges
 
-> **Status:** 2026-12-28 · C1 to C16, C18 and C19 are implemented, with guided walkthroughs, and checked with SolutionValidator 0.42.0. The others are candidates: C17 is blocked ([#101](https://github.com/apostx/solution-validator/issues/101)), and iterations 22 to 29 of the [roadmap](roadmap.md) plan C20 to C27.
+> **Status:** 2026-12-28 · C1 to C16, C18, C19 and C20 are implemented, with guided walkthroughs, and checked with SolutionValidator 0.42.0. The others are candidates: C17 is blocked ([#101](https://github.com/apostx/solution-validator/issues/101)), and iterations 23 to 29 of the [roadmap](roadmap.md) plan C21 to C27.
 
 This document records the direction for challenge content ([design.md §9](design.md#9-challenge-content--decided-2026-11-12)), candidate challenges, and what SolutionValidator cannot check yet.
 
@@ -761,12 +761,52 @@ Every requirement and every connection is decidable.
 - **Three typical mistakes:** one queue for both services, the topic calls the invoicing directly, sending to each queue instead of publishing.
 - **Glossary:** no new terms; it uses publish-subscribe, execution role, message queue, subscription, fan-out and decoupling.
 
-### C20. Shield the public API (candidate)
+### C20. Shield the public API
 
-*Bots probe the shop's public API. A web application firewall filters the requests, and access logs record each one.*
+**Implemented in Iteration 22** ([`src/challenges/shield-the-public-api.json`](../src/challenges/shield-the-public-api.json)), verified against SolutionValidator 0.42.0 on 2026-12-28. It is the nineteenth challenge in the list. It needed no new editor controls: the web ACL and access logging are checkboxes on the API.
 
-- `configured` with `web-application-firewall` and `access-logging` for the API (since 0.35.0), with C1's `reachable`.
-- Checked briefly: the controls on pass, off fail (`CONTROL_OFF`).
+*The shop's customers browse the products and place orders through a public HTTPS API. Bots probe it with malicious requests, so the shop wants them filtered before they reach the functions, and a log of every request.*
+
+**Setup:**
+- **Palette:**
+  - API Gateway (routes, web ACL, access logging);
+  - Lambda function (permissions);
+  - DynamoDB table.
+- **Provided:** Customers (`core.internet`, locked).
+- **Roles:** `order-store`, `product-store`.
+- **Analysis:** logical level, `pack-defaults`.
+- **Difficulty:** introductory.
+
+| Requirement | SolutionValidator check |
+|---|---|
+| `place-orders` | `reachable` from Customers to the order store, `via` an API Gateway API and a Lambda function, `action: write` |
+| `browse-products` | the same to the product store, `action: read` |
+| `filter-requests` | `configured` for every API Gateway API, `controls: ["web-application-firewall"]` |
+| `log-requests` | `configured` for every API Gateway API, `controls: ["access-logging"]` |
+
+The library checks that a web ACL is attached, not which rules it has; the walkthrough says so. Because `configured` checks every matching API, a second API without protection fails, with a row for each API ([design.md §27](design.md#27-results-per-component--decided-2026-12-27)).
+
+A connection from Customers straight to a function was considered as a typical mistake (it would bypass the firewall). The pack does not model function URLs, so that connection fails on its own and no requirement would; it is left out.
+
+**Verification** ([fixtures](../test/fixtures/challenges/shield-the-public-api/)):
+- **Pass:**
+  - the reference: one API with both routes, a web ACL and access logs;
+  - two APIs, each with a web ACL and access logs.
+- **Fail:**
+  - logs without a firewall (`filter-requests`, `CONTROL_OFF`);
+  - a firewall without logs (`log-requests`);
+  - a second API without protection (`filter-requests`, `log-requests`);
+  - no `/products` route (`browse-products`);
+  - the products function may only write (`browse-products`);
+  - no permission on the orders table (`place-orders`).
+- **Incomplete:** no product store yet.
+
+Every requirement and every connection is decidable.
+
+**Walkthrough:**
+- **Three steps:** route the orders and the products; filter the requests with a firewall; log every request.
+- **Three typical mistakes:** logs without a firewall, a firewall without logs, a second API without protection.
+- **Glossary:** web application firewall (new).
 
 ### C21. Never lose a failed order (candidate)
 
