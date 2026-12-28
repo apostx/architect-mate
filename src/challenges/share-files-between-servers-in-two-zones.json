@@ -1,0 +1,2172 @@
+{
+  "formatVersion": 1,
+  "difficulty": "advanced",
+  "summary": "A Regional EFS file system, mounted in both zones, keeps the shop's product images for every web server, encrypted with the shop's key and backed up.",
+  "scenario": [
+    "The online shop's web servers run in an Auto Scaling group in two availability zones, behind an application load balancer. Each server keeps the uploaded product images on its own disk, so an image uploaded through one server is missing on the others, and a replaced server loses them all.",
+    "The team wants the images on a file system that every server mounts. It must be reachable only from the servers, keep the images when one availability zone fails, encrypt them with a key the shop manages, and keep backups for a month.",
+    "How would you design it?"
+  ],
+  "analysis": {
+    "assumptions": "pack-defaults"
+  },
+  "palette": [
+    {
+      "type": "aws.vpc",
+      "properties": []
+    },
+    {
+      "type": "aws.subnet",
+      "properties": [],
+      "failureDomains": ["eu-west-1a", "eu-west-1b", "eu-west-1c"]
+    },
+    {
+      "type": "aws.internet-gateway",
+      "properties": []
+    },
+    {
+      "type": "aws.route-table",
+      "properties": []
+    },
+    {
+      "type": "aws.security-group",
+      "properties": []
+    },
+    {
+      "type": "aws.alb",
+      "properties": ["scheme", "targets"]
+    },
+    {
+      "type": "aws.autoscaling-group",
+      "properties": ["endpoint"]
+    },
+    {
+      "type": "aws.efs",
+      "properties": ["regional", "encrypted", "kmsKey", "automaticBackups"],
+      "references": {
+        "kmsKey": ["aws.kms-key"]
+      }
+    },
+    {
+      "type": "aws.kms-key",
+      "properties": []
+    }
+  ],
+  "task": {
+    "schemaVersion": 1,
+    "id": "share-files-between-servers-in-two-zones",
+    "title": "Share files between servers in two zones",
+    "packs": ["core", "aws"],
+    "provided": [
+      {
+        "id": "visitors",
+        "type": "core.internet",
+        "label": "Visitors",
+        "locked": true,
+        "meta": {
+          "position": {
+            "x": 0,
+            "y": 330
+          }
+        }
+      }
+    ],
+    "roles": [
+      {
+        "id": "app-tier",
+        "label": "Application servers",
+        "description": "The instances that run the shop's web application."
+      },
+      {
+        "id": "file-store",
+        "label": "File store",
+        "description": "The shared file system for the product images."
+      }
+    ],
+    "requirements": [
+      {
+        "id": "use-app",
+        "type": "reachable",
+        "description": "Requests reach the application servers through the load balancer: a chain of working connections leads from Visitors through an application load balancer to the application servers.",
+        "from": {
+          "id": "visitors"
+        },
+        "to": {
+          "role": "app-tier"
+        },
+        "via": [
+          {
+            "type": "aws.alb"
+          }
+        ]
+      },
+      {
+        "id": "ha-app",
+        "type": "redundant",
+        "description": "The application servers keep working when one availability zone fails: they run in subnets of two or more availability zones.",
+        "select": {
+          "role": "app-tier"
+        }
+      },
+      {
+        "id": "share-files",
+        "type": "reachable",
+        "description": "The application servers reach the file store over NFS: a chain of working connections leads from the application servers to the file store and uses the NFS port.",
+        "from": {
+          "role": "app-tier"
+        },
+        "to": {
+          "role": "file-store"
+        },
+        "port": "nfs"
+      },
+      {
+        "id": "ha-files",
+        "type": "redundant",
+        "description": "The files survive the failure of one availability zone: the file store keeps them in several zones (Regional storage).",
+        "select": {
+          "role": "file-store"
+        }
+      },
+      {
+        "id": "encrypt-files",
+        "type": "encrypted",
+        "description": "The files are encrypted at rest with a KMS key the shop manages.",
+        "select": {
+          "role": "file-store"
+        },
+        "customerManagedKey": true
+      },
+      {
+        "id": "backup-files",
+        "type": "recoverable",
+        "description": "The files can be restored from a backup of the last 30 days.",
+        "select": {
+          "role": "file-store"
+        },
+        "retentionDays": 30
+      }
+    ]
+  },
+  "walkthrough": {
+    "problems": [
+      {
+        "text": "Customers reach the shop through the load balancer, and the servers run in two availability zones.",
+        "requirements": ["use-app", "ha-app"],
+        "step": 1
+      },
+      {
+        "text": "The images survive the failure of one availability zone.",
+        "requirements": ["ha-files"],
+        "step": 1
+      },
+      {
+        "text": "Every server uses the same images.",
+        "requirements": ["share-files"],
+        "step": 2
+      },
+      {
+        "text": "The images are encrypted with the shop's key.",
+        "requirements": ["encrypt-files"],
+        "step": 3
+      },
+      {
+        "text": "A deleted image can be restored for a month.",
+        "requirements": ["backup-files"],
+        "step": 4
+      }
+    ],
+    "steps": [
+      {
+        "title": "Start from the web tier in two zones, and add a file system",
+        "explanation": [
+          "Build the web tier of Highly available web tier, without its database: an Auto Scaling group stretched over private subnets in two availability zones, behind a load balancer in public subnets, with security groups that let in only HTTPS to the load balancer and only the load balancer to the servers.",
+          "Add an EFS file system for the product images, stretched over both private subnets: it has a mount target in each, so every server mounts it in its own zone. A new file system is Regional: EFS keeps the files in several zones."
+        ],
+        "concepts": ["availability-zone", "shared-file-system"],
+        "solution": {
+          "schemaVersion": 1,
+          "packs": ["core", "aws"],
+          "components": [
+            {
+              "id": "visitors",
+              "type": "core.internet",
+              "label": "Visitors",
+              "meta": {
+                "position": {
+                  "x": 0,
+                  "y": 330
+                }
+              }
+            },
+            {
+              "id": "shop-vpc",
+              "type": "aws.vpc",
+              "label": "Shop VPC",
+              "meta": {
+                "position": {
+                  "x": 300,
+                  "y": 40
+                },
+                "size": {
+                  "width": 1160,
+                  "height": 1080
+                }
+              }
+            },
+            {
+              "id": "private-subnet-a",
+              "type": "aws.subnet",
+              "label": "Private subnet A",
+              "placement": ["shop-vpc"],
+              "properties": {
+                "availabilityZone": "eu-west-1a"
+              },
+              "meta": {
+                "position": {
+                  "x": 340,
+                  "y": 440
+                },
+                "size": {
+                  "width": 520,
+                  "height": 640
+                }
+              }
+            },
+            {
+              "id": "private-subnet-b",
+              "type": "aws.subnet",
+              "label": "Private subnet B",
+              "placement": ["shop-vpc"],
+              "properties": {
+                "availabilityZone": "eu-west-1b"
+              },
+              "meta": {
+                "position": {
+                  "x": 900,
+                  "y": 440
+                },
+                "size": {
+                  "width": 520,
+                  "height": 640
+                }
+              }
+            },
+            {
+              "id": "app-servers",
+              "type": "aws.autoscaling-group",
+              "label": "App servers",
+              "roles": ["app-tier"],
+              "placement": ["private-subnet-a", "private-subnet-b"],
+              "meta": {
+                "position": {
+                  "x": 500,
+                  "y": 540
+                },
+                "size": {
+                  "width": 760,
+                  "height": 150
+                }
+              }
+            },
+            {
+              "id": "public-subnet-a",
+              "type": "aws.subnet",
+              "label": "Public subnet A",
+              "placement": ["shop-vpc"],
+              "properties": {
+                "availabilityZone": "eu-west-1a"
+              },
+              "meta": {
+                "position": {
+                  "x": 340,
+                  "y": 100
+                },
+                "size": {
+                  "width": 520,
+                  "height": 300
+                }
+              }
+            },
+            {
+              "id": "public-subnet-b",
+              "type": "aws.subnet",
+              "label": "Public subnet B",
+              "placement": ["shop-vpc"],
+              "properties": {
+                "availabilityZone": "eu-west-1b"
+              },
+              "meta": {
+                "position": {
+                  "x": 900,
+                  "y": 100
+                },
+                "size": {
+                  "width": 520,
+                  "height": 300
+                }
+              }
+            },
+            {
+              "id": "internet-gateway",
+              "type": "aws.internet-gateway",
+              "label": "Internet gateway",
+              "properties": {
+                "attachedTo": ["shop-vpc"]
+              },
+              "meta": {
+                "position": {
+                  "x": 210,
+                  "y": 220
+                }
+              }
+            },
+            {
+              "id": "public-subnets-route-table",
+              "type": "aws.route-table",
+              "label": "Public subnets route table",
+              "properties": {
+                "routes": [
+                  {
+                    "destination": "internet",
+                    "gateway": "internet-gateway"
+                  }
+                ],
+                "associations": ["public-subnet-a", "public-subnet-b"]
+              }
+            },
+            {
+              "id": "shop-lb",
+              "type": "aws.alb",
+              "label": "Shop LB",
+              "placement": ["public-subnet-a", "public-subnet-b"],
+              "properties": {
+                "targets": [
+                  {
+                    "path": "/*",
+                    "target": "app-servers"
+                  }
+                ]
+              },
+              "meta": {
+                "position": {
+                  "x": 500,
+                  "y": 190
+                },
+                "size": {
+                  "width": 760,
+                  "height": 150
+                }
+              }
+            },
+            {
+              "id": "shop-lb-security-group",
+              "type": "aws.security-group",
+              "label": "Shop LB security group",
+              "properties": {
+                "attachedTo": ["shop-lb"],
+                "rules": [
+                  {
+                    "direction": "inbound",
+                    "peer": "internet",
+                    "ports": ["https"]
+                  },
+                  {
+                    "direction": "outbound",
+                    "peer": "any"
+                  }
+                ]
+              }
+            },
+            {
+              "id": "app-servers-security-group",
+              "type": "aws.security-group",
+              "label": "App servers security group",
+              "properties": {
+                "attachedTo": ["app-servers"],
+                "rules": [
+                  {
+                    "direction": "inbound",
+                    "peer": "shop-lb-security-group",
+                    "ports": ["http"]
+                  },
+                  {
+                    "direction": "outbound",
+                    "peer": "any"
+                  }
+                ]
+              }
+            },
+            {
+              "id": "product-images",
+              "type": "aws.efs",
+              "label": "Product images",
+              "roles": ["file-store"],
+              "placement": ["private-subnet-a", "private-subnet-b"],
+              "meta": {
+                "position": {
+                  "x": 500,
+                  "y": 840
+                },
+                "size": {
+                  "width": 760,
+                  "height": 150
+                }
+              }
+            }
+          ],
+          "intents": [
+            {
+              "id": "visitors-to-shop-lb",
+              "from": "visitors",
+              "to": "shop-lb",
+              "action": "invoke",
+              "port": "https"
+            },
+            {
+              "id": "shop-lb-to-app-servers",
+              "from": "shop-lb",
+              "to": "app-servers",
+              "action": "invoke",
+              "port": "http"
+            }
+          ]
+        }
+      },
+      {
+        "title": "Let the servers mount the file system",
+        "explanation": [
+          "Connect the servers to the file system on the NFS port. Give the file system a security group that lets in the servers' security group on NFS, and nothing else."
+        ],
+        "concepts": ["security-group", "least-privilege"],
+        "solution": {
+          "schemaVersion": 1,
+          "packs": ["core", "aws"],
+          "components": [
+            {
+              "id": "visitors",
+              "type": "core.internet",
+              "label": "Visitors",
+              "meta": {
+                "position": {
+                  "x": 0,
+                  "y": 330
+                }
+              }
+            },
+            {
+              "id": "shop-vpc",
+              "type": "aws.vpc",
+              "label": "Shop VPC",
+              "meta": {
+                "position": {
+                  "x": 300,
+                  "y": 40
+                },
+                "size": {
+                  "width": 1160,
+                  "height": 1080
+                }
+              }
+            },
+            {
+              "id": "private-subnet-a",
+              "type": "aws.subnet",
+              "label": "Private subnet A",
+              "placement": ["shop-vpc"],
+              "properties": {
+                "availabilityZone": "eu-west-1a"
+              },
+              "meta": {
+                "position": {
+                  "x": 340,
+                  "y": 440
+                },
+                "size": {
+                  "width": 520,
+                  "height": 640
+                }
+              }
+            },
+            {
+              "id": "private-subnet-b",
+              "type": "aws.subnet",
+              "label": "Private subnet B",
+              "placement": ["shop-vpc"],
+              "properties": {
+                "availabilityZone": "eu-west-1b"
+              },
+              "meta": {
+                "position": {
+                  "x": 900,
+                  "y": 440
+                },
+                "size": {
+                  "width": 520,
+                  "height": 640
+                }
+              }
+            },
+            {
+              "id": "app-servers",
+              "type": "aws.autoscaling-group",
+              "label": "App servers",
+              "roles": ["app-tier"],
+              "placement": ["private-subnet-a", "private-subnet-b"],
+              "meta": {
+                "position": {
+                  "x": 500,
+                  "y": 540
+                },
+                "size": {
+                  "width": 760,
+                  "height": 150
+                }
+              }
+            },
+            {
+              "id": "public-subnet-a",
+              "type": "aws.subnet",
+              "label": "Public subnet A",
+              "placement": ["shop-vpc"],
+              "properties": {
+                "availabilityZone": "eu-west-1a"
+              },
+              "meta": {
+                "position": {
+                  "x": 340,
+                  "y": 100
+                },
+                "size": {
+                  "width": 520,
+                  "height": 300
+                }
+              }
+            },
+            {
+              "id": "public-subnet-b",
+              "type": "aws.subnet",
+              "label": "Public subnet B",
+              "placement": ["shop-vpc"],
+              "properties": {
+                "availabilityZone": "eu-west-1b"
+              },
+              "meta": {
+                "position": {
+                  "x": 900,
+                  "y": 100
+                },
+                "size": {
+                  "width": 520,
+                  "height": 300
+                }
+              }
+            },
+            {
+              "id": "internet-gateway",
+              "type": "aws.internet-gateway",
+              "label": "Internet gateway",
+              "properties": {
+                "attachedTo": ["shop-vpc"]
+              },
+              "meta": {
+                "position": {
+                  "x": 210,
+                  "y": 220
+                }
+              }
+            },
+            {
+              "id": "public-subnets-route-table",
+              "type": "aws.route-table",
+              "label": "Public subnets route table",
+              "properties": {
+                "routes": [
+                  {
+                    "destination": "internet",
+                    "gateway": "internet-gateway"
+                  }
+                ],
+                "associations": ["public-subnet-a", "public-subnet-b"]
+              }
+            },
+            {
+              "id": "shop-lb",
+              "type": "aws.alb",
+              "label": "Shop LB",
+              "placement": ["public-subnet-a", "public-subnet-b"],
+              "properties": {
+                "targets": [
+                  {
+                    "path": "/*",
+                    "target": "app-servers"
+                  }
+                ]
+              },
+              "meta": {
+                "position": {
+                  "x": 500,
+                  "y": 190
+                },
+                "size": {
+                  "width": 760,
+                  "height": 150
+                }
+              }
+            },
+            {
+              "id": "shop-lb-security-group",
+              "type": "aws.security-group",
+              "label": "Shop LB security group",
+              "properties": {
+                "attachedTo": ["shop-lb"],
+                "rules": [
+                  {
+                    "direction": "inbound",
+                    "peer": "internet",
+                    "ports": ["https"]
+                  },
+                  {
+                    "direction": "outbound",
+                    "peer": "any"
+                  }
+                ]
+              }
+            },
+            {
+              "id": "app-servers-security-group",
+              "type": "aws.security-group",
+              "label": "App servers security group",
+              "properties": {
+                "attachedTo": ["app-servers"],
+                "rules": [
+                  {
+                    "direction": "inbound",
+                    "peer": "shop-lb-security-group",
+                    "ports": ["http"]
+                  },
+                  {
+                    "direction": "outbound",
+                    "peer": "any"
+                  }
+                ]
+              }
+            },
+            {
+              "id": "product-images",
+              "type": "aws.efs",
+              "label": "Product images",
+              "roles": ["file-store"],
+              "placement": ["private-subnet-a", "private-subnet-b"],
+              "meta": {
+                "position": {
+                  "x": 500,
+                  "y": 840
+                },
+                "size": {
+                  "width": 760,
+                  "height": 150
+                }
+              }
+            },
+            {
+              "id": "product-images-security-group",
+              "type": "aws.security-group",
+              "label": "Product images security group",
+              "properties": {
+                "attachedTo": ["product-images"],
+                "rules": [
+                  {
+                    "direction": "inbound",
+                    "peer": "app-servers-security-group",
+                    "ports": ["nfs"]
+                  }
+                ]
+              }
+            }
+          ],
+          "intents": [
+            {
+              "id": "visitors-to-shop-lb",
+              "from": "visitors",
+              "to": "shop-lb",
+              "action": "invoke",
+              "port": "https"
+            },
+            {
+              "id": "shop-lb-to-app-servers",
+              "from": "shop-lb",
+              "to": "app-servers",
+              "action": "invoke",
+              "port": "http"
+            },
+            {
+              "id": "app-servers-to-product-images",
+              "from": "app-servers",
+              "to": "product-images",
+              "action": "write",
+              "port": "nfs"
+            }
+          ]
+        }
+      },
+      {
+        "title": "Encrypt the files with the shop's key",
+        "explanation": [
+          "Turn on encryption at rest, and choose a KMS key the shop manages. EFS uses the key itself, so the servers need no grant on it: they read and write the files as before.",
+          "Encryption can only be chosen when a file system is created; changing it later means copying the files to a new one."
+        ],
+        "concepts": ["encryption-at-rest", "customer-managed-key"],
+        "solution": {
+          "schemaVersion": 1,
+          "packs": ["core", "aws"],
+          "components": [
+            {
+              "id": "visitors",
+              "type": "core.internet",
+              "label": "Visitors",
+              "meta": {
+                "position": {
+                  "x": 0,
+                  "y": 330
+                }
+              }
+            },
+            {
+              "id": "shop-vpc",
+              "type": "aws.vpc",
+              "label": "Shop VPC",
+              "meta": {
+                "position": {
+                  "x": 300,
+                  "y": 40
+                },
+                "size": {
+                  "width": 1160,
+                  "height": 1080
+                }
+              }
+            },
+            {
+              "id": "private-subnet-a",
+              "type": "aws.subnet",
+              "label": "Private subnet A",
+              "placement": ["shop-vpc"],
+              "properties": {
+                "availabilityZone": "eu-west-1a"
+              },
+              "meta": {
+                "position": {
+                  "x": 340,
+                  "y": 440
+                },
+                "size": {
+                  "width": 520,
+                  "height": 640
+                }
+              }
+            },
+            {
+              "id": "private-subnet-b",
+              "type": "aws.subnet",
+              "label": "Private subnet B",
+              "placement": ["shop-vpc"],
+              "properties": {
+                "availabilityZone": "eu-west-1b"
+              },
+              "meta": {
+                "position": {
+                  "x": 900,
+                  "y": 440
+                },
+                "size": {
+                  "width": 520,
+                  "height": 640
+                }
+              }
+            },
+            {
+              "id": "app-servers",
+              "type": "aws.autoscaling-group",
+              "label": "App servers",
+              "roles": ["app-tier"],
+              "placement": ["private-subnet-a", "private-subnet-b"],
+              "meta": {
+                "position": {
+                  "x": 500,
+                  "y": 540
+                },
+                "size": {
+                  "width": 760,
+                  "height": 150
+                }
+              }
+            },
+            {
+              "id": "public-subnet-a",
+              "type": "aws.subnet",
+              "label": "Public subnet A",
+              "placement": ["shop-vpc"],
+              "properties": {
+                "availabilityZone": "eu-west-1a"
+              },
+              "meta": {
+                "position": {
+                  "x": 340,
+                  "y": 100
+                },
+                "size": {
+                  "width": 520,
+                  "height": 300
+                }
+              }
+            },
+            {
+              "id": "public-subnet-b",
+              "type": "aws.subnet",
+              "label": "Public subnet B",
+              "placement": ["shop-vpc"],
+              "properties": {
+                "availabilityZone": "eu-west-1b"
+              },
+              "meta": {
+                "position": {
+                  "x": 900,
+                  "y": 100
+                },
+                "size": {
+                  "width": 520,
+                  "height": 300
+                }
+              }
+            },
+            {
+              "id": "internet-gateway",
+              "type": "aws.internet-gateway",
+              "label": "Internet gateway",
+              "properties": {
+                "attachedTo": ["shop-vpc"]
+              },
+              "meta": {
+                "position": {
+                  "x": 210,
+                  "y": 220
+                }
+              }
+            },
+            {
+              "id": "public-subnets-route-table",
+              "type": "aws.route-table",
+              "label": "Public subnets route table",
+              "properties": {
+                "routes": [
+                  {
+                    "destination": "internet",
+                    "gateway": "internet-gateway"
+                  }
+                ],
+                "associations": ["public-subnet-a", "public-subnet-b"]
+              }
+            },
+            {
+              "id": "shop-lb",
+              "type": "aws.alb",
+              "label": "Shop LB",
+              "placement": ["public-subnet-a", "public-subnet-b"],
+              "properties": {
+                "targets": [
+                  {
+                    "path": "/*",
+                    "target": "app-servers"
+                  }
+                ]
+              },
+              "meta": {
+                "position": {
+                  "x": 500,
+                  "y": 190
+                },
+                "size": {
+                  "width": 760,
+                  "height": 150
+                }
+              }
+            },
+            {
+              "id": "shop-lb-security-group",
+              "type": "aws.security-group",
+              "label": "Shop LB security group",
+              "properties": {
+                "attachedTo": ["shop-lb"],
+                "rules": [
+                  {
+                    "direction": "inbound",
+                    "peer": "internet",
+                    "ports": ["https"]
+                  },
+                  {
+                    "direction": "outbound",
+                    "peer": "any"
+                  }
+                ]
+              }
+            },
+            {
+              "id": "app-servers-security-group",
+              "type": "aws.security-group",
+              "label": "App servers security group",
+              "properties": {
+                "attachedTo": ["app-servers"],
+                "rules": [
+                  {
+                    "direction": "inbound",
+                    "peer": "shop-lb-security-group",
+                    "ports": ["http"]
+                  },
+                  {
+                    "direction": "outbound",
+                    "peer": "any"
+                  }
+                ]
+              }
+            },
+            {
+              "id": "shop-key",
+              "type": "aws.kms-key",
+              "label": "Shop key",
+              "meta": {
+                "position": {
+                  "x": 1520,
+                  "y": 860
+                }
+              }
+            },
+            {
+              "id": "product-images",
+              "type": "aws.efs",
+              "label": "Product images",
+              "roles": ["file-store"],
+              "placement": ["private-subnet-a", "private-subnet-b"],
+              "properties": {
+                "encrypted": true,
+                "kmsKey": "shop-key"
+              },
+              "meta": {
+                "position": {
+                  "x": 500,
+                  "y": 840
+                },
+                "size": {
+                  "width": 760,
+                  "height": 150
+                }
+              }
+            },
+            {
+              "id": "product-images-security-group",
+              "type": "aws.security-group",
+              "label": "Product images security group",
+              "properties": {
+                "attachedTo": ["product-images"],
+                "rules": [
+                  {
+                    "direction": "inbound",
+                    "peer": "app-servers-security-group",
+                    "ports": ["nfs"]
+                  }
+                ]
+              }
+            }
+          ],
+          "intents": [
+            {
+              "id": "visitors-to-shop-lb",
+              "from": "visitors",
+              "to": "shop-lb",
+              "action": "invoke",
+              "port": "https"
+            },
+            {
+              "id": "shop-lb-to-app-servers",
+              "from": "shop-lb",
+              "to": "app-servers",
+              "action": "invoke",
+              "port": "http"
+            },
+            {
+              "id": "app-servers-to-product-images",
+              "from": "app-servers",
+              "to": "product-images",
+              "action": "write",
+              "port": "nfs"
+            }
+          ]
+        }
+      },
+      {
+        "title": "Back up the files",
+        "explanation": [
+          "Turn on automatic backups. AWS Backup's default plan for EFS takes a backup every day and keeps it for 35 days, so a deleted or overwritten image can be restored."
+        ],
+        "concepts": ["backup-retention"],
+        "solution": {
+          "schemaVersion": 1,
+          "packs": ["core", "aws"],
+          "components": [
+            {
+              "id": "visitors",
+              "type": "core.internet",
+              "label": "Visitors",
+              "meta": {
+                "position": {
+                  "x": 0,
+                  "y": 330
+                }
+              }
+            },
+            {
+              "id": "shop-vpc",
+              "type": "aws.vpc",
+              "label": "Shop VPC",
+              "meta": {
+                "position": {
+                  "x": 300,
+                  "y": 40
+                },
+                "size": {
+                  "width": 1160,
+                  "height": 1080
+                }
+              }
+            },
+            {
+              "id": "private-subnet-a",
+              "type": "aws.subnet",
+              "label": "Private subnet A",
+              "placement": ["shop-vpc"],
+              "properties": {
+                "availabilityZone": "eu-west-1a"
+              },
+              "meta": {
+                "position": {
+                  "x": 340,
+                  "y": 440
+                },
+                "size": {
+                  "width": 520,
+                  "height": 640
+                }
+              }
+            },
+            {
+              "id": "private-subnet-b",
+              "type": "aws.subnet",
+              "label": "Private subnet B",
+              "placement": ["shop-vpc"],
+              "properties": {
+                "availabilityZone": "eu-west-1b"
+              },
+              "meta": {
+                "position": {
+                  "x": 900,
+                  "y": 440
+                },
+                "size": {
+                  "width": 520,
+                  "height": 640
+                }
+              }
+            },
+            {
+              "id": "app-servers",
+              "type": "aws.autoscaling-group",
+              "label": "App servers",
+              "roles": ["app-tier"],
+              "placement": ["private-subnet-a", "private-subnet-b"],
+              "meta": {
+                "position": {
+                  "x": 500,
+                  "y": 540
+                },
+                "size": {
+                  "width": 760,
+                  "height": 150
+                }
+              }
+            },
+            {
+              "id": "public-subnet-a",
+              "type": "aws.subnet",
+              "label": "Public subnet A",
+              "placement": ["shop-vpc"],
+              "properties": {
+                "availabilityZone": "eu-west-1a"
+              },
+              "meta": {
+                "position": {
+                  "x": 340,
+                  "y": 100
+                },
+                "size": {
+                  "width": 520,
+                  "height": 300
+                }
+              }
+            },
+            {
+              "id": "public-subnet-b",
+              "type": "aws.subnet",
+              "label": "Public subnet B",
+              "placement": ["shop-vpc"],
+              "properties": {
+                "availabilityZone": "eu-west-1b"
+              },
+              "meta": {
+                "position": {
+                  "x": 900,
+                  "y": 100
+                },
+                "size": {
+                  "width": 520,
+                  "height": 300
+                }
+              }
+            },
+            {
+              "id": "internet-gateway",
+              "type": "aws.internet-gateway",
+              "label": "Internet gateway",
+              "properties": {
+                "attachedTo": ["shop-vpc"]
+              },
+              "meta": {
+                "position": {
+                  "x": 210,
+                  "y": 220
+                }
+              }
+            },
+            {
+              "id": "public-subnets-route-table",
+              "type": "aws.route-table",
+              "label": "Public subnets route table",
+              "properties": {
+                "routes": [
+                  {
+                    "destination": "internet",
+                    "gateway": "internet-gateway"
+                  }
+                ],
+                "associations": ["public-subnet-a", "public-subnet-b"]
+              }
+            },
+            {
+              "id": "shop-lb",
+              "type": "aws.alb",
+              "label": "Shop LB",
+              "placement": ["public-subnet-a", "public-subnet-b"],
+              "properties": {
+                "targets": [
+                  {
+                    "path": "/*",
+                    "target": "app-servers"
+                  }
+                ]
+              },
+              "meta": {
+                "position": {
+                  "x": 500,
+                  "y": 190
+                },
+                "size": {
+                  "width": 760,
+                  "height": 150
+                }
+              }
+            },
+            {
+              "id": "shop-lb-security-group",
+              "type": "aws.security-group",
+              "label": "Shop LB security group",
+              "properties": {
+                "attachedTo": ["shop-lb"],
+                "rules": [
+                  {
+                    "direction": "inbound",
+                    "peer": "internet",
+                    "ports": ["https"]
+                  },
+                  {
+                    "direction": "outbound",
+                    "peer": "any"
+                  }
+                ]
+              }
+            },
+            {
+              "id": "app-servers-security-group",
+              "type": "aws.security-group",
+              "label": "App servers security group",
+              "properties": {
+                "attachedTo": ["app-servers"],
+                "rules": [
+                  {
+                    "direction": "inbound",
+                    "peer": "shop-lb-security-group",
+                    "ports": ["http"]
+                  },
+                  {
+                    "direction": "outbound",
+                    "peer": "any"
+                  }
+                ]
+              }
+            },
+            {
+              "id": "shop-key",
+              "type": "aws.kms-key",
+              "label": "Shop key",
+              "meta": {
+                "position": {
+                  "x": 1520,
+                  "y": 860
+                }
+              }
+            },
+            {
+              "id": "product-images",
+              "type": "aws.efs",
+              "label": "Product images",
+              "roles": ["file-store"],
+              "placement": ["private-subnet-a", "private-subnet-b"],
+              "properties": {
+                "encrypted": true,
+                "kmsKey": "shop-key",
+                "automaticBackups": true
+              },
+              "meta": {
+                "position": {
+                  "x": 500,
+                  "y": 840
+                },
+                "size": {
+                  "width": 760,
+                  "height": 150
+                }
+              }
+            },
+            {
+              "id": "product-images-security-group",
+              "type": "aws.security-group",
+              "label": "Product images security group",
+              "properties": {
+                "attachedTo": ["product-images"],
+                "rules": [
+                  {
+                    "direction": "inbound",
+                    "peer": "app-servers-security-group",
+                    "ports": ["nfs"]
+                  }
+                ]
+              }
+            }
+          ],
+          "intents": [
+            {
+              "id": "visitors-to-shop-lb",
+              "from": "visitors",
+              "to": "shop-lb",
+              "action": "invoke",
+              "port": "https"
+            },
+            {
+              "id": "shop-lb-to-app-servers",
+              "from": "shop-lb",
+              "to": "app-servers",
+              "action": "invoke",
+              "port": "http"
+            },
+            {
+              "id": "app-servers-to-product-images",
+              "from": "app-servers",
+              "to": "product-images",
+              "action": "write",
+              "port": "nfs"
+            }
+          ]
+        }
+      }
+    ],
+    "mistakes": [
+      {
+        "title": "One Zone storage",
+        "explanation": "One Zone storage keeps the files in a single availability zone. It costs less, but when that zone fails, the images are gone for the servers in the other zone too. Keep the file system Regional.",
+        "solution": {
+          "schemaVersion": 1,
+          "packs": ["core", "aws"],
+          "components": [
+            {
+              "id": "visitors",
+              "type": "core.internet",
+              "label": "Visitors",
+              "meta": {
+                "position": {
+                  "x": 0,
+                  "y": 330
+                }
+              }
+            },
+            {
+              "id": "shop-vpc",
+              "type": "aws.vpc",
+              "label": "Shop VPC",
+              "meta": {
+                "position": {
+                  "x": 300,
+                  "y": 40
+                },
+                "size": {
+                  "width": 1160,
+                  "height": 1080
+                }
+              }
+            },
+            {
+              "id": "private-subnet-a",
+              "type": "aws.subnet",
+              "label": "Private subnet A",
+              "placement": ["shop-vpc"],
+              "properties": {
+                "availabilityZone": "eu-west-1a"
+              },
+              "meta": {
+                "position": {
+                  "x": 340,
+                  "y": 440
+                },
+                "size": {
+                  "width": 520,
+                  "height": 640
+                }
+              }
+            },
+            {
+              "id": "private-subnet-b",
+              "type": "aws.subnet",
+              "label": "Private subnet B",
+              "placement": ["shop-vpc"],
+              "properties": {
+                "availabilityZone": "eu-west-1b"
+              },
+              "meta": {
+                "position": {
+                  "x": 900,
+                  "y": 440
+                },
+                "size": {
+                  "width": 520,
+                  "height": 640
+                }
+              }
+            },
+            {
+              "id": "app-servers",
+              "type": "aws.autoscaling-group",
+              "label": "App servers",
+              "roles": ["app-tier"],
+              "placement": ["private-subnet-a", "private-subnet-b"],
+              "meta": {
+                "position": {
+                  "x": 500,
+                  "y": 540
+                },
+                "size": {
+                  "width": 760,
+                  "height": 150
+                }
+              }
+            },
+            {
+              "id": "public-subnet-a",
+              "type": "aws.subnet",
+              "label": "Public subnet A",
+              "placement": ["shop-vpc"],
+              "properties": {
+                "availabilityZone": "eu-west-1a"
+              },
+              "meta": {
+                "position": {
+                  "x": 340,
+                  "y": 100
+                },
+                "size": {
+                  "width": 520,
+                  "height": 300
+                }
+              }
+            },
+            {
+              "id": "public-subnet-b",
+              "type": "aws.subnet",
+              "label": "Public subnet B",
+              "placement": ["shop-vpc"],
+              "properties": {
+                "availabilityZone": "eu-west-1b"
+              },
+              "meta": {
+                "position": {
+                  "x": 900,
+                  "y": 100
+                },
+                "size": {
+                  "width": 520,
+                  "height": 300
+                }
+              }
+            },
+            {
+              "id": "internet-gateway",
+              "type": "aws.internet-gateway",
+              "label": "Internet gateway",
+              "properties": {
+                "attachedTo": ["shop-vpc"]
+              },
+              "meta": {
+                "position": {
+                  "x": 210,
+                  "y": 220
+                }
+              }
+            },
+            {
+              "id": "public-subnets-route-table",
+              "type": "aws.route-table",
+              "label": "Public subnets route table",
+              "properties": {
+                "routes": [
+                  {
+                    "destination": "internet",
+                    "gateway": "internet-gateway"
+                  }
+                ],
+                "associations": ["public-subnet-a", "public-subnet-b"]
+              }
+            },
+            {
+              "id": "shop-lb",
+              "type": "aws.alb",
+              "label": "Shop LB",
+              "placement": ["public-subnet-a", "public-subnet-b"],
+              "properties": {
+                "targets": [
+                  {
+                    "path": "/*",
+                    "target": "app-servers"
+                  }
+                ]
+              },
+              "meta": {
+                "position": {
+                  "x": 500,
+                  "y": 190
+                },
+                "size": {
+                  "width": 760,
+                  "height": 150
+                }
+              }
+            },
+            {
+              "id": "shop-lb-security-group",
+              "type": "aws.security-group",
+              "label": "Shop LB security group",
+              "properties": {
+                "attachedTo": ["shop-lb"],
+                "rules": [
+                  {
+                    "direction": "inbound",
+                    "peer": "internet",
+                    "ports": ["https"]
+                  },
+                  {
+                    "direction": "outbound",
+                    "peer": "any"
+                  }
+                ]
+              }
+            },
+            {
+              "id": "app-servers-security-group",
+              "type": "aws.security-group",
+              "label": "App servers security group",
+              "properties": {
+                "attachedTo": ["app-servers"],
+                "rules": [
+                  {
+                    "direction": "inbound",
+                    "peer": "shop-lb-security-group",
+                    "ports": ["http"]
+                  },
+                  {
+                    "direction": "outbound",
+                    "peer": "any"
+                  }
+                ]
+              }
+            },
+            {
+              "id": "shop-key",
+              "type": "aws.kms-key",
+              "label": "Shop key",
+              "meta": {
+                "position": {
+                  "x": 1520,
+                  "y": 860
+                }
+              }
+            },
+            {
+              "id": "product-images",
+              "type": "aws.efs",
+              "label": "Product images",
+              "roles": ["file-store"],
+              "placement": ["private-subnet-a", "private-subnet-b"],
+              "properties": {
+                "regional": false,
+                "encrypted": true,
+                "kmsKey": "shop-key",
+                "automaticBackups": true
+              },
+              "meta": {
+                "position": {
+                  "x": 500,
+                  "y": 840
+                },
+                "size": {
+                  "width": 760,
+                  "height": 150
+                }
+              }
+            },
+            {
+              "id": "product-images-security-group",
+              "type": "aws.security-group",
+              "label": "Product images security group",
+              "properties": {
+                "attachedTo": ["product-images"],
+                "rules": [
+                  {
+                    "direction": "inbound",
+                    "peer": "app-servers-security-group",
+                    "ports": ["nfs"]
+                  }
+                ]
+              }
+            }
+          ],
+          "intents": [
+            {
+              "id": "visitors-to-shop-lb",
+              "from": "visitors",
+              "to": "shop-lb",
+              "action": "invoke",
+              "port": "https"
+            },
+            {
+              "id": "shop-lb-to-app-servers",
+              "from": "shop-lb",
+              "to": "app-servers",
+              "action": "invoke",
+              "port": "http"
+            },
+            {
+              "id": "app-servers-to-product-images",
+              "from": "app-servers",
+              "to": "product-images",
+              "action": "write",
+              "port": "nfs"
+            }
+          ]
+        }
+      },
+      {
+        "title": "A key AWS manages",
+        "explanation": "The files are encrypted, but with the key AWS manages for EFS, so the shop cannot control or audit who uses it. Choose the shop's KMS key.",
+        "solution": {
+          "schemaVersion": 1,
+          "packs": ["core", "aws"],
+          "components": [
+            {
+              "id": "visitors",
+              "type": "core.internet",
+              "label": "Visitors",
+              "meta": {
+                "position": {
+                  "x": 0,
+                  "y": 330
+                }
+              }
+            },
+            {
+              "id": "shop-vpc",
+              "type": "aws.vpc",
+              "label": "Shop VPC",
+              "meta": {
+                "position": {
+                  "x": 300,
+                  "y": 40
+                },
+                "size": {
+                  "width": 1160,
+                  "height": 1080
+                }
+              }
+            },
+            {
+              "id": "private-subnet-a",
+              "type": "aws.subnet",
+              "label": "Private subnet A",
+              "placement": ["shop-vpc"],
+              "properties": {
+                "availabilityZone": "eu-west-1a"
+              },
+              "meta": {
+                "position": {
+                  "x": 340,
+                  "y": 440
+                },
+                "size": {
+                  "width": 520,
+                  "height": 640
+                }
+              }
+            },
+            {
+              "id": "private-subnet-b",
+              "type": "aws.subnet",
+              "label": "Private subnet B",
+              "placement": ["shop-vpc"],
+              "properties": {
+                "availabilityZone": "eu-west-1b"
+              },
+              "meta": {
+                "position": {
+                  "x": 900,
+                  "y": 440
+                },
+                "size": {
+                  "width": 520,
+                  "height": 640
+                }
+              }
+            },
+            {
+              "id": "app-servers",
+              "type": "aws.autoscaling-group",
+              "label": "App servers",
+              "roles": ["app-tier"],
+              "placement": ["private-subnet-a", "private-subnet-b"],
+              "meta": {
+                "position": {
+                  "x": 500,
+                  "y": 540
+                },
+                "size": {
+                  "width": 760,
+                  "height": 150
+                }
+              }
+            },
+            {
+              "id": "public-subnet-a",
+              "type": "aws.subnet",
+              "label": "Public subnet A",
+              "placement": ["shop-vpc"],
+              "properties": {
+                "availabilityZone": "eu-west-1a"
+              },
+              "meta": {
+                "position": {
+                  "x": 340,
+                  "y": 100
+                },
+                "size": {
+                  "width": 520,
+                  "height": 300
+                }
+              }
+            },
+            {
+              "id": "public-subnet-b",
+              "type": "aws.subnet",
+              "label": "Public subnet B",
+              "placement": ["shop-vpc"],
+              "properties": {
+                "availabilityZone": "eu-west-1b"
+              },
+              "meta": {
+                "position": {
+                  "x": 900,
+                  "y": 100
+                },
+                "size": {
+                  "width": 520,
+                  "height": 300
+                }
+              }
+            },
+            {
+              "id": "internet-gateway",
+              "type": "aws.internet-gateway",
+              "label": "Internet gateway",
+              "properties": {
+                "attachedTo": ["shop-vpc"]
+              },
+              "meta": {
+                "position": {
+                  "x": 210,
+                  "y": 220
+                }
+              }
+            },
+            {
+              "id": "public-subnets-route-table",
+              "type": "aws.route-table",
+              "label": "Public subnets route table",
+              "properties": {
+                "routes": [
+                  {
+                    "destination": "internet",
+                    "gateway": "internet-gateway"
+                  }
+                ],
+                "associations": ["public-subnet-a", "public-subnet-b"]
+              }
+            },
+            {
+              "id": "shop-lb",
+              "type": "aws.alb",
+              "label": "Shop LB",
+              "placement": ["public-subnet-a", "public-subnet-b"],
+              "properties": {
+                "targets": [
+                  {
+                    "path": "/*",
+                    "target": "app-servers"
+                  }
+                ]
+              },
+              "meta": {
+                "position": {
+                  "x": 500,
+                  "y": 190
+                },
+                "size": {
+                  "width": 760,
+                  "height": 150
+                }
+              }
+            },
+            {
+              "id": "shop-lb-security-group",
+              "type": "aws.security-group",
+              "label": "Shop LB security group",
+              "properties": {
+                "attachedTo": ["shop-lb"],
+                "rules": [
+                  {
+                    "direction": "inbound",
+                    "peer": "internet",
+                    "ports": ["https"]
+                  },
+                  {
+                    "direction": "outbound",
+                    "peer": "any"
+                  }
+                ]
+              }
+            },
+            {
+              "id": "app-servers-security-group",
+              "type": "aws.security-group",
+              "label": "App servers security group",
+              "properties": {
+                "attachedTo": ["app-servers"],
+                "rules": [
+                  {
+                    "direction": "inbound",
+                    "peer": "shop-lb-security-group",
+                    "ports": ["http"]
+                  },
+                  {
+                    "direction": "outbound",
+                    "peer": "any"
+                  }
+                ]
+              }
+            },
+            {
+              "id": "shop-key",
+              "type": "aws.kms-key",
+              "label": "Shop key",
+              "meta": {
+                "position": {
+                  "x": 1520,
+                  "y": 860
+                }
+              }
+            },
+            {
+              "id": "product-images",
+              "type": "aws.efs",
+              "label": "Product images",
+              "roles": ["file-store"],
+              "placement": ["private-subnet-a", "private-subnet-b"],
+              "properties": {
+                "encrypted": true,
+                "automaticBackups": true
+              },
+              "meta": {
+                "position": {
+                  "x": 500,
+                  "y": 840
+                },
+                "size": {
+                  "width": 760,
+                  "height": 150
+                }
+              }
+            },
+            {
+              "id": "product-images-security-group",
+              "type": "aws.security-group",
+              "label": "Product images security group",
+              "properties": {
+                "attachedTo": ["product-images"],
+                "rules": [
+                  {
+                    "direction": "inbound",
+                    "peer": "app-servers-security-group",
+                    "ports": ["nfs"]
+                  }
+                ]
+              }
+            }
+          ],
+          "intents": [
+            {
+              "id": "visitors-to-shop-lb",
+              "from": "visitors",
+              "to": "shop-lb",
+              "action": "invoke",
+              "port": "https"
+            },
+            {
+              "id": "shop-lb-to-app-servers",
+              "from": "shop-lb",
+              "to": "app-servers",
+              "action": "invoke",
+              "port": "http"
+            },
+            {
+              "id": "app-servers-to-product-images",
+              "from": "app-servers",
+              "to": "product-images",
+              "action": "write",
+              "port": "nfs"
+            }
+          ]
+        }
+      },
+      {
+        "title": "No backups",
+        "explanation": "Regional storage survives a zone failure, but it does not undo a deleted image: the deletion is stored in every zone. Turn on automatic backups.",
+        "solution": {
+          "schemaVersion": 1,
+          "packs": ["core", "aws"],
+          "components": [
+            {
+              "id": "visitors",
+              "type": "core.internet",
+              "label": "Visitors",
+              "meta": {
+                "position": {
+                  "x": 0,
+                  "y": 330
+                }
+              }
+            },
+            {
+              "id": "shop-vpc",
+              "type": "aws.vpc",
+              "label": "Shop VPC",
+              "meta": {
+                "position": {
+                  "x": 300,
+                  "y": 40
+                },
+                "size": {
+                  "width": 1160,
+                  "height": 1080
+                }
+              }
+            },
+            {
+              "id": "private-subnet-a",
+              "type": "aws.subnet",
+              "label": "Private subnet A",
+              "placement": ["shop-vpc"],
+              "properties": {
+                "availabilityZone": "eu-west-1a"
+              },
+              "meta": {
+                "position": {
+                  "x": 340,
+                  "y": 440
+                },
+                "size": {
+                  "width": 520,
+                  "height": 640
+                }
+              }
+            },
+            {
+              "id": "private-subnet-b",
+              "type": "aws.subnet",
+              "label": "Private subnet B",
+              "placement": ["shop-vpc"],
+              "properties": {
+                "availabilityZone": "eu-west-1b"
+              },
+              "meta": {
+                "position": {
+                  "x": 900,
+                  "y": 440
+                },
+                "size": {
+                  "width": 520,
+                  "height": 640
+                }
+              }
+            },
+            {
+              "id": "app-servers",
+              "type": "aws.autoscaling-group",
+              "label": "App servers",
+              "roles": ["app-tier"],
+              "placement": ["private-subnet-a", "private-subnet-b"],
+              "meta": {
+                "position": {
+                  "x": 500,
+                  "y": 540
+                },
+                "size": {
+                  "width": 760,
+                  "height": 150
+                }
+              }
+            },
+            {
+              "id": "public-subnet-a",
+              "type": "aws.subnet",
+              "label": "Public subnet A",
+              "placement": ["shop-vpc"],
+              "properties": {
+                "availabilityZone": "eu-west-1a"
+              },
+              "meta": {
+                "position": {
+                  "x": 340,
+                  "y": 100
+                },
+                "size": {
+                  "width": 520,
+                  "height": 300
+                }
+              }
+            },
+            {
+              "id": "public-subnet-b",
+              "type": "aws.subnet",
+              "label": "Public subnet B",
+              "placement": ["shop-vpc"],
+              "properties": {
+                "availabilityZone": "eu-west-1b"
+              },
+              "meta": {
+                "position": {
+                  "x": 900,
+                  "y": 100
+                },
+                "size": {
+                  "width": 520,
+                  "height": 300
+                }
+              }
+            },
+            {
+              "id": "internet-gateway",
+              "type": "aws.internet-gateway",
+              "label": "Internet gateway",
+              "properties": {
+                "attachedTo": ["shop-vpc"]
+              },
+              "meta": {
+                "position": {
+                  "x": 210,
+                  "y": 220
+                }
+              }
+            },
+            {
+              "id": "public-subnets-route-table",
+              "type": "aws.route-table",
+              "label": "Public subnets route table",
+              "properties": {
+                "routes": [
+                  {
+                    "destination": "internet",
+                    "gateway": "internet-gateway"
+                  }
+                ],
+                "associations": ["public-subnet-a", "public-subnet-b"]
+              }
+            },
+            {
+              "id": "shop-lb",
+              "type": "aws.alb",
+              "label": "Shop LB",
+              "placement": ["public-subnet-a", "public-subnet-b"],
+              "properties": {
+                "targets": [
+                  {
+                    "path": "/*",
+                    "target": "app-servers"
+                  }
+                ]
+              },
+              "meta": {
+                "position": {
+                  "x": 500,
+                  "y": 190
+                },
+                "size": {
+                  "width": 760,
+                  "height": 150
+                }
+              }
+            },
+            {
+              "id": "shop-lb-security-group",
+              "type": "aws.security-group",
+              "label": "Shop LB security group",
+              "properties": {
+                "attachedTo": ["shop-lb"],
+                "rules": [
+                  {
+                    "direction": "inbound",
+                    "peer": "internet",
+                    "ports": ["https"]
+                  },
+                  {
+                    "direction": "outbound",
+                    "peer": "any"
+                  }
+                ]
+              }
+            },
+            {
+              "id": "app-servers-security-group",
+              "type": "aws.security-group",
+              "label": "App servers security group",
+              "properties": {
+                "attachedTo": ["app-servers"],
+                "rules": [
+                  {
+                    "direction": "inbound",
+                    "peer": "shop-lb-security-group",
+                    "ports": ["http"]
+                  },
+                  {
+                    "direction": "outbound",
+                    "peer": "any"
+                  }
+                ]
+              }
+            },
+            {
+              "id": "shop-key",
+              "type": "aws.kms-key",
+              "label": "Shop key",
+              "meta": {
+                "position": {
+                  "x": 1520,
+                  "y": 860
+                }
+              }
+            },
+            {
+              "id": "product-images",
+              "type": "aws.efs",
+              "label": "Product images",
+              "roles": ["file-store"],
+              "placement": ["private-subnet-a", "private-subnet-b"],
+              "properties": {
+                "encrypted": true,
+                "kmsKey": "shop-key"
+              },
+              "meta": {
+                "position": {
+                  "x": 500,
+                  "y": 840
+                },
+                "size": {
+                  "width": 760,
+                  "height": 150
+                }
+              }
+            },
+            {
+              "id": "product-images-security-group",
+              "type": "aws.security-group",
+              "label": "Product images security group",
+              "properties": {
+                "attachedTo": ["product-images"],
+                "rules": [
+                  {
+                    "direction": "inbound",
+                    "peer": "app-servers-security-group",
+                    "ports": ["nfs"]
+                  }
+                ]
+              }
+            }
+          ],
+          "intents": [
+            {
+              "id": "visitors-to-shop-lb",
+              "from": "visitors",
+              "to": "shop-lb",
+              "action": "invoke",
+              "port": "https"
+            },
+            {
+              "id": "shop-lb-to-app-servers",
+              "from": "shop-lb",
+              "to": "app-servers",
+              "action": "invoke",
+              "port": "http"
+            },
+            {
+              "id": "app-servers-to-product-images",
+              "from": "app-servers",
+              "to": "product-images",
+              "action": "write",
+              "port": "nfs"
+            }
+          ]
+        }
+      }
+    ]
+  }
+}

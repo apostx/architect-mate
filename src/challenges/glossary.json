@@ -282,6 +282,11 @@
       "id": "bucket-replication",
       "term": "Bucket replication",
       "definition": "S3 copies each new object from a bucket to the buckets it replicates to, for example in another region, usually within minutes. Replication goes one way, and it needs versioning on both buckets, which S3 checks when you set it up."
+    },
+    {
+      "id": "shared-file-system",
+      "term": "Shared file system",
+      "definition": "A file system that many servers or containers mount at the same time, over NFS for EFS, so that they all see the same files. EFS reaches the servers through a mount target in each subnet, and a Regional file system keeps the files in several availability zones."
     }
   ]
 }
