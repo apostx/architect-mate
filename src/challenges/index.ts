@@ -9,6 +9,7 @@ import { type GlossaryTerm, parseGlossary } from "./glossary";
 import glossaryFile from "./glossary.json";
 import highlyAvailableWebTier from "./highly-available-web-tier.json";
 import keepACopyOfTheOrdersInAnotherRegion from "./keep-a-copy-of-the-orders-in-another-region.json";
+import keepSessionsInASharedCache from "./keep-sessions-in-a-shared-cache.json";
 import keepThePaymentKeyInASecret from "./keep-the-payment-key-in-a-secret.json";
 import neverLoseAFailedOrder from "./never-lose-a-failed-order.json";
 import onlySignedInCustomersSeeTheirOrders from "./only-signed-in-customers-see-their-orders.json";
@@ -45,6 +46,7 @@ export const CHALLENGE_FILES: readonly unknown[] = [
   everyOrderReachesEveryService,
   shieldThePublicApi,
   neverLoseAFailedOrder,
+  keepSessionsInASharedCache,
 ];
 
 /**
