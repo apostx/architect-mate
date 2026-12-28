@@ -41,6 +41,10 @@
           {
             "resource": "orders",
             "access": "write"
+          },
+          {
+            "resource": "invoices",
+            "access": "write"
           }
         ]
       },
@@ -67,6 +71,36 @@
           "y": 140
         }
       }
+    },
+    {
+      "id": "invoices",
+      "type": "aws.s3",
+      "label": "Invoices",
+      "roles": ["invoice-store"],
+      "properties": {
+        "region": "eu-west-1",
+        "replicateTo": ["invoices-copy"]
+      },
+      "meta": {
+        "position": {
+          "x": 920,
+          "y": 420
+        }
+      }
+    },
+    {
+      "id": "invoices-copy",
+      "type": "aws.s3",
+      "label": "Invoices copy",
+      "properties": {
+        "region": "eu-central-1"
+      },
+      "meta": {
+        "position": {
+          "x": 1240,
+          "y": 420
+        }
+      }
     }
   ],
   "intents": [
@@ -88,6 +122,12 @@
       "from": "place-order",
       "to": "orders",
       "action": "write"
+    },
+    {
+      "id": "place-order-to-invoices",
+      "from": "place-order",
+      "to": "invoices",
+      "action": "write"
     }
   ],
   "meta": {
@@ -97,7 +137,9 @@
       "verdict": "pass",
       "requirements": {
         "place-orders": "pass",
+        "store-invoices": "pass",
         "orders-copy": "pass",
+        "invoices-copy": "pass",
         "orders-restore": "pass"
       }
     }

@@ -277,6 +277,11 @@
       "id": "session-store",
       "term": "Session store",
       "definition": "A shared place for what a web application remembers about each visitor between requests, such as the cart. With the sessions outside the servers or containers, any of them can serve any visitor, and replacing one loses nothing."
+    },
+    {
+      "id": "bucket-replication",
+      "term": "Bucket replication",
+      "definition": "S3 copies each new object from a bucket to the buckets it replicates to, for example in another region, usually within minutes. Replication goes one way, and it needs versioning on both buckets, which S3 checks when you set it up."
     }
   ]
 }

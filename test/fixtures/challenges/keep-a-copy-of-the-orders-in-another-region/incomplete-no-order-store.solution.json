@@ -36,10 +36,48 @@
       "id": "place-order",
       "type": "aws.lambda",
       "label": "Place order",
+      "properties": {
+        "permissions": [
+          {
+            "resource": "invoices",
+            "access": "write"
+          }
+        ]
+      },
       "meta": {
         "position": {
           "x": 640,
           "y": 160
+        }
+      }
+    },
+    {
+      "id": "invoices",
+      "type": "aws.s3",
+      "label": "Invoices",
+      "roles": ["invoice-store"],
+      "properties": {
+        "region": "eu-west-1",
+        "replicateTo": ["invoices-copy"]
+      },
+      "meta": {
+        "position": {
+          "x": 920,
+          "y": 420
+        }
+      }
+    },
+    {
+      "id": "invoices-copy",
+      "type": "aws.s3",
+      "label": "Invoices copy",
+      "properties": {
+        "region": "eu-central-1"
+      },
+      "meta": {
+        "position": {
+          "x": 1240,
+          "y": 420
         }
       }
     }
@@ -57,6 +95,12 @@
       "from": "orders-api",
       "to": "place-order",
       "action": "invoke"
+    },
+    {
+      "id": "place-order-to-invoices",
+      "from": "place-order",
+      "to": "invoices",
+      "action": "write"
     }
   ],
   "meta": {
