@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.21.0](https://github.com/apostx/architect-mate/compare/v0.20.0...v0.21.0) (2026-12-28)
+
+
+### Features
+
+* add the challenge Every order reaches every service (C19) ([cd3df21](https://github.com/apostx/architect-mate/commit/cd3df21b50a1196045bccbfc85e89875d1bc0005))
+
 ## [0.20.0](https://github.com/apostx/architect-mate/compare/v0.19.0...v0.20.0) (2026-12-27)
 
 
