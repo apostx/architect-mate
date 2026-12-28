@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.26.0](https://github.com/apostx/architect-mate/compare/v0.25.0...v0.26.0) (2026-12-28)
+
+
+### Features
+
+* add the challenge Route order events with EventBridge (C24) ([2f426f6](https://github.com/apostx/architect-mate/commit/2f426f63b6d8dfdc0acc970da9d3dbe2cdddec09))
+
 ## [0.25.0](https://github.com/apostx/architect-mate/compare/v0.24.0...v0.25.0) (2026-12-28)
 
 
