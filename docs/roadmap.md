@@ -1,6 +1,6 @@
 # Roadmap
 
-> **Status:** 2026-12-28 · **Current iteration: 25 (Share files between servers in two zones), in review**, approved together with iterations 21 to 30 on 2026-12-28
+> **Status:** 2026-12-28 · **Current iteration: 26 (Route order events with EventBridge), in review**, approved together with iterations 21 to 30 on 2026-12-28
 
 Only the current iteration is a commitment. Later iterations are proposals: their scope is confirmed with the product owner before each one starts. Decisions and open questions are in [design.md](design.md).
 
@@ -31,8 +31,8 @@ Only the current iteration is a commitment. Later iterations are proposals: thei
 | 22 | Shield the public API | 0.22.0 | Done (released 2026-12-28) |
 | 23 | Never lose a failed order | 0.23.0 | Done (released 2026-12-28) |
 | 24 | Keep sessions in a shared cache | 0.24.0 | Done (released 2026-12-28) |
-| 25 | Share files between servers in two zones | 0.25.0 | In review (2026-12-28) |
-| 26 | Route order events with EventBridge | 0.26.0 | Approved 2026-12-28 |
+| 25 | Share files between servers in two zones | 0.25.0 | Done (released 2026-12-28) |
+| 26 | Route order events with EventBridge | 0.26.0 | In review (2026-12-28) |
 | 27 | One backup plan for every store | 0.27.0 | Approved 2026-12-28 |
 | 28 | Read a secret without the internet | 0.28.0 | Approved 2026-12-28 |
 | 29 | Connect two VPCs | 0.29.0 | Approved 2026-12-28 |
@@ -283,14 +283,14 @@ Out of scope for iterations 11 to 20: new modes, scoring, accounts and persisten
 
 1. **C22, "Keep sessions in a shared cache"** ([challenges.md](challenges.md#c22-keep-sessions-in-a-shared-cache)): ElastiCache for Redis in two zones behind C14's containers, reachable from them on the Redis port, with Multi-AZ and encryption in transit. Verified against 0.42.0, with eleven fixtures, a walkthrough of four steps and three typical mistakes, and one glossary term. ElastiCache clusters get a lightning bolt icon.
 
-## Iteration 25 — Share files between servers in two zones (in review)
+## Iteration 25 — Share files between servers in two zones (done, 0.25.0)
 
 1. **Upgrade to SolutionValidator 0.44.0**, in its own pull request. 0.43.0 changed only the Google Cloud pack. 0.44.0 resolves [#124](https://github.com/apostx/solution-validator/issues/124) (keys of RDS and EFS), [#130](https://github.com/apostx/solution-validator/issues/130) (group size), [#131](https://github.com/apostx/solution-validator/issues/131) (one-way S3 replication), [#132](https://github.com/apostx/solution-validator/issues/132) and [#135](https://github.com/apostx/solution-validator/issues/135) (wording). C15 gains the invoices bucket, replicated to a second region, with the typical mistake of setting replication on the copy. The game labels the ids of the library's lists with "and" too.
 2. **C23, "Share files between servers in two zones"** ([challenges.md](challenges.md#c23-share-files-between-servers-in-two-zones)): an EFS file system for an Auto Scaling group in two zones: Regional, encrypted with the shop's key (possible since 0.44.0) and backed up. Verified against 0.44.0, with eleven fixtures, a walkthrough of four steps and three typical mistakes, and one glossary term. The zones of the mount targets are not checked ([#142](https://github.com/apostx/solution-validator/issues/142), reported). EFS file systems get a folder icon.
 
-## Iteration 26 — Route order events with EventBridge (approved 2026-12-28)
+## Iteration 26 — Route order events with EventBridge (in review)
 
-1. **C24, "Route order events with EventBridge"** ([challenges.md](challenges.md#c24-route-order-events-with-eventbridge-candidate)): an event bus with a rule for each service. The EventBridge card is new; its rules are a list like a topic's subscriptions.
+1. **C24, "Route order events with EventBridge"** ([challenges.md](challenges.md#c24-route-order-events-with-eventbridge)): each order becomes an event on an EventBridge bus, and a rule for each service delivers it to the warehouse and to the invoicing; every path to a store must pass the bus. Verified against 0.44.0, with nine fixtures, a walkthrough of three steps and three typical mistakes, and two glossary terms. EventBridge buses get an icon, and the optional free text of a new list item starts empty.
 
 ## Iteration 27 — One backup plan for every store (approved 2026-12-28)
 

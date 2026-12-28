@@ -271,6 +271,7 @@ export function PropertyEditor({
                 key={field}
                 name={field}
                 schema={fieldSchema}
+                optional={!itemSchema.required?.includes(field)}
                 value={(item as Record<string, unknown>)?.[field]}
                 components={components}
                 onChange={(next) =>
@@ -402,7 +403,10 @@ function hasReference(schema: ObjectSchema): boolean {
   );
 }
 
-/** A new list item with every field filled, so that the solution stays valid. */
+/**
+ * A new list item with its fields filled, so that the solution stays valid. Optional free text,
+ * such as the filter of an event rule, starts empty.
+ */
 function newItem(
   schema: ObjectSchema,
   components: readonly ComponentOption[],
@@ -412,7 +416,7 @@ function newItem(
     if (fieldSchema.type !== "string") continue;
     if (fieldSchema["x-component-ref"]) item[field] = components[0]?.id;
     else if (fieldSchema.enum) item[field] = fieldSchema.enum[0];
-    else item[field] = "/";
+    else if (schema.required?.includes(field) ?? true) item[field] = "/";
   }
   return item;
 }
@@ -420,12 +424,15 @@ function newItem(
 function ItemField({
   name,
   schema,
+  optional,
   value,
   components,
   onChange,
 }: {
   name: string;
   schema: FieldSchema;
+  /** The item may leave the field out: clearing its text removes it. */
+  optional: boolean;
   value: unknown;
   components: readonly ComponentOption[];
   onChange(value: unknown): void;
@@ -480,7 +487,13 @@ function ItemField({
   return (
     <label className="field compact">
       <span className="field-label">{title}</span>
-      <input type="text" value={current} onChange={(event) => onChange(event.target.value)} />
+      <input
+        type="text"
+        value={current}
+        onChange={(event) =>
+          onChange(optional && event.target.value === "" ? undefined : event.target.value)
+        }
+      />
     </label>
   );
 }

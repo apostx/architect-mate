@@ -1,6 +1,6 @@
 # Challenges
 
-> **Status:** 2026-12-28 · C1 to C16, C18, C19, C20, C21, C22 and C23 are implemented, with guided walkthroughs, and checked with SolutionValidator 0.44.0. The others are candidates: C17 is blocked ([#101](https://github.com/apostx/solution-validator/issues/101)), and iterations 26 to 29 of the [roadmap](roadmap.md) plan C24 to C27.
+> **Status:** 2026-12-28 · C1 to C16, C18, C19, C20, C21, C22, C23 and C24 are implemented, with guided walkthroughs, and checked with SolutionValidator 0.44.0. The others are candidates: C17 is blocked ([#101](https://github.com/apostx/solution-validator/issues/101)), and iterations 27 to 29 of the [roadmap](roadmap.md) plan C25 to C27.
 
 This document records the direction for challenge content ([design.md §9](design.md#9-challenge-content--decided-2026-11-12)), candidate challenges, and what SolutionValidator cannot check yet.
 
@@ -958,13 +958,48 @@ Every requirement and every connection is decidable.
 - **Three typical mistakes:** One Zone storage, a key AWS manages, no backups.
 - **Glossary:** shared file system (new).
 
-### C24. Route order events with EventBridge (candidate)
+### C24. Route order events with EventBridge
 
-*Each order becomes an event on an EventBridge bus. One rule sends it to the warehouse's function, and another to the invoicing's.*
+**Implemented in Iteration 26** ([`src/challenges/route-order-events-with-eventbridge.json`](../src/challenges/route-order-events-with-eventbridge.json)), verified against SolutionValidator 0.44.0 on 2026-12-28. It is the twenty-third challenge in the list. It needed no new editor controls: the bus's rules are a list like the subscriptions of a topic. EventBridge buses get an icon of their own, and the optional free text of a new list item, such as a rule's filter, now starts empty instead of "/".
 
-- `reachable` with `via` the bus, `viaEvery` and `everyMessage` to each store. A missing rule fails the store it would reach.
-- A new EventBridge card. Its rules are a list of a target and a filter; the filter is informational in the pack.
-- Checked briefly: two rules pass, and one rule fails the other store.
+*The shop accepts orders through a public HTTPS API and a Lambda function. The warehouse ships each order and the invoicing writes an invoice for it. The accepting function announces each order once, as an event, without knowing who uses it, and a new service can start listening without a change to it.*
+
+**Setup:**
+- **Palette:** API Gateway, Lambda function, EventBridge event bus (rules, whose targets are Lambda functions), DynamoDB table, S3 bucket.
+- **Provided:** Customers (`core.internet`, locked).
+- **Roles:** `order-store`, `invoice-store`.
+- **Analysis:** logical level, `pack-defaults`.
+- **Difficulty:** intermediate.
+
+| Requirement | SolutionValidator check |
+|---|---|
+| `publish-events` | `reachable` from Customers to an EventBridge bus, `via` a Lambda function, `action: "send"` |
+| `ship-orders` | `reachable` from Customers to the order store, `via` an EventBridge bus then a Lambda function, `viaEvery`, `action: "write"` |
+| `invoice-orders` | the same for the invoice store |
+
+The bus forwards along its rules: a rule stands for the delivery and for the bus's permission to invoke its target, and a connection without a rule does not work. `viaEvery` makes sure every path to a store passes the bus, so an accepting function that also writes a store, or calls each service directly, fails.
+
+**Not checked:** the rules' patterns. The pack marks the filter as informational, so a rule matches every event; the walkthrough says so. Each service having its own function is not checked either: one function that writes both stores passes, and a fixture records it.
+
+**Verification** ([fixtures](../test/fixtures/challenges/route-order-events-with-eventbridge/)):
+- **Pass:**
+  - the reference;
+  - one rule to a function that writes both stores.
+- **Fail:**
+  - one rule for both services (`invoice-orders`);
+  - a connection without a rule (`invoice-orders`);
+  - the accepting function also writes the table (`ship-orders`, `PATH_BYPASSES_VIA`);
+  - calling each service directly (all three);
+  - the invoicing function may not write (`invoice-orders`);
+  - no send permission (all three).
+- **Incomplete:** no invoice store yet.
+
+Every requirement and every connection is decidable.
+
+**Walkthrough:**
+- **Three steps:** send each order to an event bus; add a rule for the warehouse; add a rule for the invoicing.
+- **Three typical mistakes:** one rule for both services, the accepting function also writes the table, calling each service directly.
+- **Glossary:** event bus and event rule (new).
 
 ### C25. One backup plan for every store (candidate)
 
