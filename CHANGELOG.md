@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.29.0](https://github.com/apostx/architect-mate/compare/v0.28.0...v0.29.0) (2026-12-28)
+
+
+### Features
+
+* add the challenge Connect two VPCs (C27) ([c8bac37](https://github.com/apostx/architect-mate/commit/c8bac3771ffd7119bede4093afed2d0463a78c30))
+
 ## [0.28.0](https://github.com/apostx/architect-mate/compare/v0.27.0...v0.28.0) (2026-12-28)
 
 
