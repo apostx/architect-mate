@@ -274,6 +274,18 @@ select {
   align-self: flex-start;
 }
 
+/* Undo and Redo in the top bar (design.md §32). */
+.history-buttons {
+  display: inline-flex;
+  gap: 6px;
+}
+
+.secondary-button.icon-only {
+  width: 40px;
+  padding: 0;
+  justify-content: center;
+}
+
 .icon-button {
   display: grid;
   place-items: center;

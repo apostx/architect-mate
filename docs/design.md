@@ -108,7 +108,8 @@ The product owner delegated the editing interactions and the logical properties 
 - **Deleting:** the inspector's Delete button, or Delete/Backspace on the canvas. Deleting a component also deletes its connections and the references to it in other components' settings (for example a permission on a deleted table), so the solution stays valid.
 - **Evaluating:** the Evaluate button. The results drawer opens below the canvas and the view fits the whole design. An incomplete solution (a role not assigned, or errors the library reports) is not evaluated; the drawer says what is missing. Otherwise it shows the overall result, each requirement's verdict with the library's evidence, and every connection's verdict with the evidence of the checks that did not pass; the connections on the canvas take their verdict's color (pass solid, fail dashed, undecidable dotted). After any change other than moving a component, the results are kept but marked as outdated and the canvas colors are removed, until the next evaluation.
 - **Wording:** evidence is rendered from the library's codes and parameters with the player's names, and says "connection" and "permission" where the library says "intent" and "grant" (`src/game/messages.ts`). No reason is added that the library did not give.
-- **Not built:** undo (planned for iteration 30 of the [roadmap](roadmap.md), within the session), saving the design (persistence is not approved), keyboard-only connecting.
+- **Undo and redo:** the top bar's buttons, or Ctrl+Z and Ctrl+Shift+Z (§32).
+- **Not built:** saving the design (persistence is not approved), keyboard-only connecting.
 
 ## 15. Challenge file format — Decided (2026-11-12): delegated
 
@@ -392,7 +393,37 @@ Whether traffic crosses the link is SolutionValidator's verdict: without the rou
 
 **Not built:** subnets of the other network as destinations (the pack allows them; the select offers whole networks), transit gateways and hubs, VPN connections, and the links drawn on the canvas between the card and its networks.
 
-## 32. Open questions
+## 32. Undo and redo — Decided (2026-12-28)
+
+**Variant A, "two buttons in the top bar"**, was chosen on 2026-12-28 under the delegation for iterations 21 to 40 (§8), from two designs on page 16 of the design canvas. The other, B, was a floating bar at the bottom of the canvas. It named what Undo would take back ("Moved Shop–Reporting peering") and counted the steps. It told the player what would happen, but every kind of change would need a name written for it, and the bar covered the canvas where designs grow.
+
+**Implemented** in `src/game/history.ts` and `src/ui/ChallengeScreen.tsx`:
+
+- **Buttons:**
+  - Undo and Redo are icon buttons in the top bar, before Show brief.
+  - Their tooltips give the shortcut ("Undo (Ctrl+Z)"; "⌘Z" on a Mac).
+  - Each is disabled when there is nothing to undo or redo.
+- **Shortcuts:**
+  - Undo: Ctrl+Z.
+  - Redo: Ctrl+Shift+Z or Ctrl+Y.
+  - On a Mac, ⌘Z and ⇧⌘Z.
+  - In a text or number field, the field's own undo applies.
+- **One step:**
+  - adding or removing a component or a connection;
+  - a move or a resize, when the drag ends;
+  - a change in the inspector.
+
+  Typing in one field (a name, a number, an item's text) is one step until another change. Selecting, evaluating and opening the walkthrough are not steps.
+- **History:**
+  - Undo goes back up to 100 steps.
+  - A new change after an undo drops the steps that could be redone.
+  - The history ends with the challenge: nothing is saved, because persistence is not approved (§19).
+- **In the walkthrough** both buttons are disabled, because the player's own design is kept as it was.
+- **After an undo,** the results say that the design changed since the evaluation, as after any change. Leaving after undoing every change does not ask, because the design is back at the start.
+
+**Not built:** naming the step in the button (variant B), a list of the steps, and undo inside the walkthrough.
+
+## 33. Open questions
 
 These come from the vision or from the work so far. None is decided; ask the product owner before building anything that depends on them.
 
@@ -401,4 +432,4 @@ These come from the vision or from the work so far. None is decided; ask the pro
 | Q5 | Is a sandbox (free design) mode wanted later? | Not a first-release requirement. |
 | Q8 | Should GitHub Pages serve every `main` push or only releases? | Currently every push to `main`. |
 
-Decided: Q1 (§11), Q2 (§12), Q3 (§14), Q4 (§13), Q6 (§15), Q7 (§16), Q9 (§17), Q10 (§18). The network editor's layout, the high availability editing, the encryption key select, the sign-in badge, the receive chevrons, the gateway endpoint controls, the number box, the rows per component, the region setting, the failover record's targets, the interface endpoint's card and the VPC peering card were chosen without an open question (§20 to §31).
+Decided: Q1 (§11), Q2 (§12), Q3 (§14), Q4 (§13), Q6 (§15), Q7 (§16), Q9 (§17), Q10 (§18). The network editor's layout, the high availability editing, the encryption key select, the sign-in badge, the receive chevrons, the gateway endpoint controls, the number box, the rows per component, the region setting, the failover record's targets, the interface endpoint's card, the VPC peering card and undo were chosen without an open question (§20 to §32).
