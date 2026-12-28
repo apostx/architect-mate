@@ -262,6 +262,16 @@
       "id": "web-application-firewall",
       "term": "Web application firewall (WAF)",
       "definition": "A filter in front of a web application or API that inspects each HTTP request and blocks those that match its rules, such as SQL injection, cross-site scripting or too many requests from one address. In AWS WAF the rules are a web ACL, attached to an API Gateway stage, a CloudFront distribution or a load balancer."
+    },
+    {
+      "id": "dead-letter-queue",
+      "term": "Dead-letter queue",
+      "definition": "A queue for the messages or events that fail again and again. Instead of being retried until they expire or are dropped, they wait there for a person or a tool to look at them, and can be sent back once the cause is fixed."
+    },
+    {
+      "id": "asynchronous-invocation",
+      "term": "Asynchronous invocation",
+      "definition": "Calling a function without waiting for its answer, as SNS, S3 and EventBridge call Lambda. Lambda retries a failed event twice, then drops it unless the function has a dead-letter queue or an on-failure destination."
     }
   ]
 }
