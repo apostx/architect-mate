@@ -1,0 +1,144 @@
+{
+  "schemaVersion": 1,
+  "packs": ["core", "aws"],
+  "components": [
+    {
+      "id": "customers",
+      "type": "core.internet",
+      "label": "Customers",
+      "meta": {
+        "position": {
+          "x": 0,
+          "y": 240
+        }
+      }
+    },
+    {
+      "id": "orders-api",
+      "type": "aws.api-gateway",
+      "label": "Orders API",
+      "properties": {
+        "routes": [
+          {
+            "path": "/orders",
+            "target": "place-order"
+          }
+        ]
+      },
+      "meta": {
+        "position": {
+          "x": 320,
+          "y": 240
+        }
+      }
+    },
+    {
+      "id": "place-order",
+      "type": "aws.lambda",
+      "label": "Place order",
+      "properties": {
+        "permissions": [
+          {
+            "resource": "orders",
+            "access": "write"
+          },
+          {
+            "resource": "invoices",
+            "access": "write"
+          }
+        ]
+      },
+      "meta": {
+        "position": {
+          "x": 640,
+          "y": 240
+        }
+      }
+    },
+    {
+      "id": "orders",
+      "type": "aws.dynamodb",
+      "label": "Orders table",
+      "roles": ["order-store"],
+      "properties": {
+        "region": "eu-west-1"
+      },
+      "meta": {
+        "position": {
+          "x": 960,
+          "y": 100
+        }
+      }
+    },
+    {
+      "id": "invoices",
+      "type": "aws.s3",
+      "label": "Invoices",
+      "roles": ["invoice-store"],
+      "properties": {
+        "region": "eu-west-1"
+      },
+      "meta": {
+        "position": {
+          "x": 960,
+          "y": 380
+        }
+      }
+    },
+    {
+      "id": "daily-backups",
+      "type": "aws.backup-plan",
+      "label": "Daily backups",
+      "properties": {
+        "resources": ["orders", "invoices"],
+        "retentionDays": 35
+      },
+      "meta": {
+        "position": {
+          "x": 1280,
+          "y": 240
+        }
+      }
+    }
+  ],
+  "intents": [
+    {
+      "id": "customers-to-orders-api",
+      "from": "customers",
+      "to": "orders-api",
+      "action": "invoke",
+      "port": "https"
+    },
+    {
+      "id": "orders-api-to-place-order",
+      "from": "orders-api",
+      "to": "place-order",
+      "action": "invoke"
+    },
+    {
+      "id": "place-order-to-orders",
+      "from": "place-order",
+      "to": "orders",
+      "action": "write"
+    },
+    {
+      "id": "place-order-to-invoices",
+      "from": "place-order",
+      "to": "invoices",
+      "action": "write"
+    }
+  ],
+  "meta": {
+    "note": "The plan keeps its backups in eu-west-1 only.",
+    "expected": {
+      "status": "evaluated",
+      "verdict": "fail",
+      "requirements": {
+        "place-orders": "pass",
+        "store-invoices": "pass",
+        "backup-orders": "fail",
+        "backup-invoices": "fail"
+      }
+    }
+  }
+}

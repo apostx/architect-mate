@@ -26,6 +26,11 @@ export function regionOf(registry: Registry, component: Component): string | und
   return typeof value === "string" ? value : undefined;
 }
 
+/** The property that lists the regions a type copies its backups to, such as a backup plan's. */
+export function copyRegionsProperty(registry: Registry, type: string): string | undefined {
+  return registry.getType(type)?.traits.backup?.copyRegions?.property;
+}
+
 /** The regions a component keeps replicas in, in the order the player chose them. */
 export function replicaRegionsOf(registry: Registry, component: Component): readonly string[] {
   const property = replicaRegionsProperty(registry, component.type);
@@ -37,7 +42,8 @@ export function replicaRegionsOf(registry: Registry, component: Component): read
 
 /**
  * The values a property's editor offers, when the challenge lists regions for the type: its
- * region and its replica regions. `undefined` for every other property.
+ * region, its replica regions and the regions it copies backups to. `undefined` for every other
+ * property.
  */
 export function regionChoices(
   registry: Registry,
@@ -48,6 +54,7 @@ export function regionChoices(
   const bound = [
     regionProperty(registry, entry.type),
     replicaRegionsProperty(registry, entry.type),
+    copyRegionsProperty(registry, entry.type),
   ];
   return bound.includes(property) ? entry.regions : undefined;
 }

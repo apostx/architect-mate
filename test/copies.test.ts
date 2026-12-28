@@ -106,7 +106,7 @@ describe("C15, Keep a copy of the orders in another region", () => {
     expect(failures("The replica as the only backup")).toEqual({
       "orders-restore": [
         "Orders table does not set point-in-time recovery; the default, false, applies.",
-        "Orders table keeps no backups.",
+        "Orders table keeps no backups of its own.",
       ],
     });
     expect(failures("Replication set on the copy")).toEqual({

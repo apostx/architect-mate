@@ -146,6 +146,12 @@ const PATHS: Record<string, ReactNode> = {
       <path d="M12 3v6M12 15v6M3 12h6M15 12h6" />
     </>
   ),
+  history: (
+    <>
+      <path d="M3 12a9 9 0 1 0 3-6.7L3 8" />
+      <path d="M3 3v5h5M12 7v5l3 2" />
+    </>
+  ),
   bolt: <path d="M13 3 5 14h6l-1 7 8-11h-6l1-7z" />,
 };
 
@@ -179,6 +185,7 @@ const TYPE_ICONS: Record<string, IconName> = {
   "aws.elasticache": "bolt",
   "aws.efs": "folder",
   "aws.eventbridge": "hub",
+  "aws.backup-plan": "history",
 };
 
 const CATEGORY_ICONS: Record<string, IconName> = {

@@ -3,13 +3,7 @@ import { describe, expect, it } from "vitest";
 import { loadChallenges } from "../src/challenges/index";
 import { evaluate } from "../src/game/evaluate";
 import { renderEvidence } from "../src/game/messages";
-import {
-  rangeHint,
-  readInteger,
-  startSettingsOff,
-  unitOf,
-  withoutUnit,
-} from "../src/game/settings";
+import { rangeHint, readInteger, startSettings, unitOf, withoutUnit } from "../src/game/settings";
 import { addComponent } from "../src/game/solution";
 import { stepChanges } from "../src/game/walkthrough";
 import { createGameRegistry } from "../src/validation/registry";
@@ -68,11 +62,11 @@ describe("C13, A database that survives a zone failure", () => {
       intents: [],
     };
     const added = addComponent(start, registry, "aws.rds", { x: 0, y: 0 });
-    const next = startSettingsOff(added.solution, registry, c13.palette, added.id);
+    const next = startSettings(added.solution, registry, c13.palette, added.id);
     // Only the listed setting without a pack default: Multi-AZ and the others keep theirs.
     expect(next.components[0]?.properties).toEqual({ requireTls: false });
     // A setting the player has chosen stays.
-    const chosen = startSettingsOff(
+    const chosen = startSettings(
       {
         ...next,
         components: [{ ...added.solution.components[0], properties: { requireTls: true } }],
@@ -84,7 +78,7 @@ describe("C13, A database that survives a zone failure", () => {
     expect(chosen.components[0]?.properties).toEqual({ requireTls: true });
     // Types the challenge does not list settings for are left alone.
     const servers = addComponent(start, registry, "aws.autoscaling-group", { x: 0, y: 0 });
-    expect(startSettingsOff(servers.solution, registry, c13.palette, servers.id)).toBe(
+    expect(startSettings(servers.solution, registry, c13.palette, servers.id)).toBe(
       servers.solution,
     );
   });
@@ -104,6 +98,8 @@ describe("C13, A database that survives a zone failure", () => {
     expect(readInteger(" 0 ", retention)).toEqual({ ok: true, value: 0 });
     expect(readInteger("35", retention)).toEqual({ ok: true, value: 35 });
     expect(readInteger("", retention)).toEqual({ ok: true, value: undefined });
+    // Without a pack default, an empty box would leave the setting undecidable.
+    expect(readInteger("", { type: "integer", minimum: 1 })).toEqual({ ok: false });
     for (const text of ["36", "-1", "7.5", "1e1", "seven"]) {
       expect(readInteger(text, retention)).toEqual({ ok: false });
     }

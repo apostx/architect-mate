@@ -367,7 +367,7 @@ function IntegerField({
           onBlur={() => setDraft(null)}
         />
         {unit && <span className="number-unit">{unit}</span>}
-        {value !== undefined && (
+        {value !== undefined && schema.default !== undefined && (
           <button
             type="button"
             className="link-button number-default"
