@@ -1,10 +1,10 @@
 {
   "formatVersion": 1,
   "difficulty": "intermediate",
-  "summary": "The orders table keeps a replica in a second region, so the orders survive the loss of a whole region, and point-in-time recovery undoes mistakes.",
+  "summary": "The orders table keeps a replica and the invoices bucket a copy in a second region, so both survive the loss of a whole region, and point-in-time recovery undoes mistakes.",
   "scenario": [
-    "The online shop keeps its orders in a DynamoDB table, written by a Lambda function behind a public HTTPS API, all in eu-west-1 (Ireland).",
-    "The board asks what happens if the whole region fails. The orders must survive the loss of a region, with a copy in a second region, and the shop must still be able to undo a mistake from the last week.",
+    "The online shop keeps its orders in a DynamoDB table, written by a Lambda function behind a public HTTPS API, which also stores an invoice for each order in an S3 bucket, all in eu-west-1 (Ireland).",
+    "The board asks what happens if the whole region fails. The orders and the invoices must survive the loss of a region, each with a copy in a second region, and the shop must still be able to undo a mistake in the orders from the last week.",
     "How would you design it?"
   ],
   "analysis": {
@@ -23,6 +23,14 @@
       "type": "aws.dynamodb",
       "properties": ["region", "replicaRegions", "pointInTimeRecovery"],
       "regions": ["eu-west-1", "eu-central-1", "us-east-1"]
+    },
+    {
+      "type": "aws.s3",
+      "properties": ["region", "replicateTo"],
+      "regions": ["eu-west-1", "eu-central-1", "us-east-1"],
+      "references": {
+        "replicateTo": ["aws.s3"]
+      }
     }
   ],
   "task": {
@@ -49,6 +57,11 @@
         "id": "order-store",
         "label": "Order store",
         "description": "The table that keeps the orders."
+      },
+      {
+        "id": "invoice-store",
+        "label": "Invoice store",
+        "description": "The bucket that the function writes the invoices to."
       }
     ],
     "requirements": [
@@ -70,11 +83,37 @@
         "action": "write"
       },
       {
+        "id": "store-invoices",
+        "type": "reachable",
+        "description": "Each order gets an invoice: a chain of working connections leads from Customers through a Lambda function to the invoice store and ends with a write.",
+        "from": {
+          "id": "customers"
+        },
+        "to": {
+          "role": "invoice-store"
+        },
+        "via": [
+          {
+            "type": "aws.lambda"
+          }
+        ],
+        "action": "write"
+      },
+      {
         "id": "orders-copy",
         "type": "redundant",
         "description": "The orders survive the loss of a whole region: the order store keeps a copy in a second region.",
         "select": {
           "role": "order-store"
+        },
+        "level": "region"
+      },
+      {
+        "id": "invoices-copy",
+        "type": "redundant",
+        "description": "The invoices survive the loss of a whole region: the invoice store keeps a copy in a second region.",
+        "select": {
+          "role": "invoice-store"
         },
         "level": "region"
       },
@@ -93,8 +132,8 @@
   "walkthrough": {
     "problems": [
       {
-        "text": "Customers can place orders.",
-        "requirements": ["place-orders"],
+        "text": "Customers can place orders, and each order gets an invoice.",
+        "requirements": ["place-orders", "store-invoices"],
         "step": 1
       },
       {
@@ -103,17 +142,22 @@
         "step": 2
       },
       {
+        "text": "The invoices survive it too.",
+        "requirements": ["invoices-copy"],
+        "step": 3
+      },
+      {
         "text": "A mistake from the last week can be undone.",
         "requirements": ["orders-restore"],
-        "step": 3
+        "step": 4
       }
     ],
     "steps": [
       {
         "title": "Let customers place orders",
         "explanation": [
-          "As in the serverless orders API: a public API Gateway API routes /orders to a Lambda function, whose execution role may write to the orders table.",
-          "The table runs in one region, eu-west-1 (Ireland), the region the challenge gives a new table. If that region fails, the orders are gone until it is back."
+          "As in the serverless orders API: a public API Gateway API routes /orders to a Lambda function, whose execution role may write to the orders table and to the invoices bucket.",
+          "The table and the bucket run in one region, eu-west-1 (Ireland), the region the challenge gives a new table or bucket. If that region fails, the orders and the invoices are gone until it is back."
         ],
         "concepts": ["serverless", "execution-role", "region"],
         "solution": {
@@ -159,6 +203,10 @@
                   {
                     "resource": "orders",
                     "access": "write"
+                  },
+                  {
+                    "resource": "invoices",
+                    "access": "write"
                   }
                 ]
               },
@@ -183,6 +231,21 @@
                   "y": 140
                 }
               }
+            },
+            {
+              "id": "invoices",
+              "type": "aws.s3",
+              "label": "Invoices",
+              "roles": ["invoice-store"],
+              "properties": {
+                "region": "eu-west-1"
+              },
+              "meta": {
+                "position": {
+                  "x": 920,
+                  "y": 420
+                }
+              }
             }
           ],
           "intents": [
@@ -203,6 +266,12 @@
               "id": "place-order-to-orders",
               "from": "place-order",
               "to": "orders",
+              "action": "write"
+            },
+            {
+              "id": "place-order-to-invoices",
+              "from": "place-order",
+              "to": "invoices",
               "action": "write"
             }
           ]
@@ -258,6 +327,10 @@
                   {
                     "resource": "orders",
                     "access": "write"
+                  },
+                  {
+                    "resource": "invoices",
+                    "access": "write"
                   }
                 ]
               },
@@ -283,6 +356,21 @@
                   "y": 140
                 }
               }
+            },
+            {
+              "id": "invoices",
+              "type": "aws.s3",
+              "label": "Invoices",
+              "roles": ["invoice-store"],
+              "properties": {
+                "region": "eu-west-1"
+              },
+              "meta": {
+                "position": {
+                  "x": 920,
+                  "y": 420
+                }
+              }
             }
           ],
           "intents": [
@@ -303,6 +391,152 @@
               "id": "place-order-to-orders",
               "from": "place-order",
               "to": "orders",
+              "action": "write"
+            },
+            {
+              "id": "place-order-to-invoices",
+              "from": "place-order",
+              "to": "invoices",
+              "action": "write"
+            }
+          ]
+        }
+      },
+      {
+        "title": "Replicate the invoices to another region",
+        "explanation": [
+          "Add a second bucket in eu-central-1, and set the invoices bucket to replicate to it. S3 copies each new invoice to the second bucket, usually within minutes.",
+          "Replication goes one way: from the bucket that names the other under Replicate to. Invoices written to the copy are not copied back."
+        ],
+        "concepts": ["bucket-replication"],
+        "solution": {
+          "schemaVersion": 1,
+          "packs": ["core", "aws"],
+          "components": [
+            {
+              "id": "customers",
+              "type": "core.internet",
+              "label": "Customers",
+              "meta": {
+                "position": {
+                  "x": 0,
+                  "y": 160
+                }
+              }
+            },
+            {
+              "id": "orders-api",
+              "type": "aws.api-gateway",
+              "label": "Orders API",
+              "properties": {
+                "routes": [
+                  {
+                    "path": "/orders",
+                    "target": "place-order"
+                  }
+                ]
+              },
+              "meta": {
+                "position": {
+                  "x": 320,
+                  "y": 160
+                }
+              }
+            },
+            {
+              "id": "place-order",
+              "type": "aws.lambda",
+              "label": "Place order",
+              "properties": {
+                "permissions": [
+                  {
+                    "resource": "orders",
+                    "access": "write"
+                  },
+                  {
+                    "resource": "invoices",
+                    "access": "write"
+                  }
+                ]
+              },
+              "meta": {
+                "position": {
+                  "x": 640,
+                  "y": 160
+                }
+              }
+            },
+            {
+              "id": "orders",
+              "type": "aws.dynamodb",
+              "label": "Orders table",
+              "roles": ["order-store"],
+              "properties": {
+                "region": "eu-west-1",
+                "replicaRegions": ["eu-central-1"]
+              },
+              "meta": {
+                "position": {
+                  "x": 920,
+                  "y": 140
+                }
+              }
+            },
+            {
+              "id": "invoices",
+              "type": "aws.s3",
+              "label": "Invoices",
+              "roles": ["invoice-store"],
+              "properties": {
+                "region": "eu-west-1",
+                "replicateTo": ["invoices-copy"]
+              },
+              "meta": {
+                "position": {
+                  "x": 920,
+                  "y": 420
+                }
+              }
+            },
+            {
+              "id": "invoices-copy",
+              "type": "aws.s3",
+              "label": "Invoices copy",
+              "properties": {
+                "region": "eu-central-1"
+              },
+              "meta": {
+                "position": {
+                  "x": 1240,
+                  "y": 420
+                }
+              }
+            }
+          ],
+          "intents": [
+            {
+              "id": "customers-to-orders-api",
+              "from": "customers",
+              "to": "orders-api",
+              "action": "invoke",
+              "port": "https"
+            },
+            {
+              "id": "orders-api-to-place-order",
+              "from": "orders-api",
+              "to": "place-order",
+              "action": "invoke"
+            },
+            {
+              "id": "place-order-to-orders",
+              "from": "place-order",
+              "to": "orders",
+              "action": "write"
+            },
+            {
+              "id": "place-order-to-invoices",
+              "from": "place-order",
+              "to": "invoices",
               "action": "write"
             }
           ]
@@ -357,6 +591,10 @@
                   {
                     "resource": "orders",
                     "access": "write"
+                  },
+                  {
+                    "resource": "invoices",
+                    "access": "write"
                   }
                 ]
               },
@@ -383,6 +621,36 @@
                   "y": 140
                 }
               }
+            },
+            {
+              "id": "invoices",
+              "type": "aws.s3",
+              "label": "Invoices",
+              "roles": ["invoice-store"],
+              "properties": {
+                "region": "eu-west-1",
+                "replicateTo": ["invoices-copy"]
+              },
+              "meta": {
+                "position": {
+                  "x": 920,
+                  "y": 420
+                }
+              }
+            },
+            {
+              "id": "invoices-copy",
+              "type": "aws.s3",
+              "label": "Invoices copy",
+              "properties": {
+                "region": "eu-central-1"
+              },
+              "meta": {
+                "position": {
+                  "x": 1240,
+                  "y": 420
+                }
+              }
             }
           ],
           "intents": [
@@ -403,6 +671,12 @@
               "id": "place-order-to-orders",
               "from": "place-order",
               "to": "orders",
+              "action": "write"
+            },
+            {
+              "id": "place-order-to-invoices",
+              "from": "place-order",
+              "to": "invoices",
               "action": "write"
             }
           ]
@@ -456,6 +730,10 @@
                   {
                     "resource": "orders",
                     "access": "write"
+                  },
+                  {
+                    "resource": "invoices",
+                    "access": "write"
                   }
                 ]
               },
@@ -482,6 +760,36 @@
                   "y": 140
                 }
               }
+            },
+            {
+              "id": "invoices",
+              "type": "aws.s3",
+              "label": "Invoices",
+              "roles": ["invoice-store"],
+              "properties": {
+                "region": "eu-west-1",
+                "replicateTo": ["invoices-copy"]
+              },
+              "meta": {
+                "position": {
+                  "x": 920,
+                  "y": 420
+                }
+              }
+            },
+            {
+              "id": "invoices-copy",
+              "type": "aws.s3",
+              "label": "Invoices copy",
+              "properties": {
+                "region": "eu-central-1"
+              },
+              "meta": {
+                "position": {
+                  "x": 1240,
+                  "y": 420
+                }
+              }
             }
           ],
           "intents": [
@@ -502,6 +810,12 @@
               "id": "place-order-to-orders",
               "from": "place-order",
               "to": "orders",
+              "action": "write"
+            },
+            {
+              "id": "place-order-to-invoices",
+              "from": "place-order",
+              "to": "invoices",
               "action": "write"
             }
           ]
@@ -553,6 +867,10 @@
                   {
                     "resource": "orders",
                     "access": "write"
+                  },
+                  {
+                    "resource": "invoices",
+                    "access": "write"
                   }
                 ]
               },
@@ -576,6 +894,36 @@
                 "position": {
                   "x": 920,
                   "y": 140
+                }
+              }
+            },
+            {
+              "id": "invoices",
+              "type": "aws.s3",
+              "label": "Invoices",
+              "roles": ["invoice-store"],
+              "properties": {
+                "region": "eu-west-1",
+                "replicateTo": ["invoices-copy"]
+              },
+              "meta": {
+                "position": {
+                  "x": 920,
+                  "y": 420
+                }
+              }
+            },
+            {
+              "id": "invoices-copy",
+              "type": "aws.s3",
+              "label": "Invoices copy",
+              "properties": {
+                "region": "eu-central-1"
+              },
+              "meta": {
+                "position": {
+                  "x": 1240,
+                  "y": 420
                 }
               }
             },
@@ -613,6 +961,12 @@
               "id": "place-order-to-orders",
               "from": "place-order",
               "to": "orders",
+              "action": "write"
+            },
+            {
+              "id": "place-order-to-invoices",
+              "from": "place-order",
+              "to": "invoices",
               "action": "write"
             }
           ]
@@ -664,6 +1018,10 @@
                   {
                     "resource": "orders",
                     "access": "write"
+                  },
+                  {
+                    "resource": "invoices",
+                    "access": "write"
                   }
                 ]
               },
@@ -689,6 +1047,36 @@
                   "y": 140
                 }
               }
+            },
+            {
+              "id": "invoices",
+              "type": "aws.s3",
+              "label": "Invoices",
+              "roles": ["invoice-store"],
+              "properties": {
+                "region": "eu-west-1",
+                "replicateTo": ["invoices-copy"]
+              },
+              "meta": {
+                "position": {
+                  "x": 920,
+                  "y": 420
+                }
+              }
+            },
+            {
+              "id": "invoices-copy",
+              "type": "aws.s3",
+              "label": "Invoices copy",
+              "properties": {
+                "region": "eu-central-1"
+              },
+              "meta": {
+                "position": {
+                  "x": 1240,
+                  "y": 420
+                }
+              }
             }
           ],
           "intents": [
@@ -709,6 +1097,149 @@
               "id": "place-order-to-orders",
               "from": "place-order",
               "to": "orders",
+              "action": "write"
+            },
+            {
+              "id": "place-order-to-invoices",
+              "from": "place-order",
+              "to": "invoices",
+              "action": "write"
+            }
+          ]
+        }
+      },
+      {
+        "title": "Replication set on the copy",
+        "explanation": "The copy in eu-central-1 replicates to the invoices bucket, but the function writes to the invoices bucket, and nothing copies its invoices to eu-central-1. Set Replicate to on the invoices bucket instead.",
+        "solution": {
+          "schemaVersion": 1,
+          "packs": ["core", "aws"],
+          "components": [
+            {
+              "id": "customers",
+              "type": "core.internet",
+              "label": "Customers",
+              "meta": {
+                "position": {
+                  "x": 0,
+                  "y": 160
+                }
+              }
+            },
+            {
+              "id": "orders-api",
+              "type": "aws.api-gateway",
+              "label": "Orders API",
+              "properties": {
+                "routes": [
+                  {
+                    "path": "/orders",
+                    "target": "place-order"
+                  }
+                ]
+              },
+              "meta": {
+                "position": {
+                  "x": 320,
+                  "y": 160
+                }
+              }
+            },
+            {
+              "id": "place-order",
+              "type": "aws.lambda",
+              "label": "Place order",
+              "properties": {
+                "permissions": [
+                  {
+                    "resource": "orders",
+                    "access": "write"
+                  },
+                  {
+                    "resource": "invoices",
+                    "access": "write"
+                  }
+                ]
+              },
+              "meta": {
+                "position": {
+                  "x": 640,
+                  "y": 160
+                }
+              }
+            },
+            {
+              "id": "orders",
+              "type": "aws.dynamodb",
+              "label": "Orders table",
+              "roles": ["order-store"],
+              "properties": {
+                "region": "eu-west-1",
+                "replicaRegions": ["eu-central-1"],
+                "pointInTimeRecovery": true
+              },
+              "meta": {
+                "position": {
+                  "x": 920,
+                  "y": 140
+                }
+              }
+            },
+            {
+              "id": "invoices",
+              "type": "aws.s3",
+              "label": "Invoices",
+              "roles": ["invoice-store"],
+              "properties": {
+                "region": "eu-west-1"
+              },
+              "meta": {
+                "position": {
+                  "x": 920,
+                  "y": 420
+                }
+              }
+            },
+            {
+              "id": "invoices-copy",
+              "type": "aws.s3",
+              "label": "Invoices copy",
+              "properties": {
+                "region": "eu-central-1",
+                "replicateTo": ["invoices"]
+              },
+              "meta": {
+                "position": {
+                  "x": 1240,
+                  "y": 420
+                }
+              }
+            }
+          ],
+          "intents": [
+            {
+              "id": "customers-to-orders-api",
+              "from": "customers",
+              "to": "orders-api",
+              "action": "invoke",
+              "port": "https"
+            },
+            {
+              "id": "orders-api-to-place-order",
+              "from": "orders-api",
+              "to": "place-order",
+              "action": "invoke"
+            },
+            {
+              "id": "place-order-to-orders",
+              "from": "place-order",
+              "to": "orders",
+              "action": "write"
+            },
+            {
+              "id": "place-order-to-invoices",
+              "from": "place-order",
+              "to": "invoices",
               "action": "write"
             }
           ]

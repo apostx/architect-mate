@@ -109,6 +109,12 @@ describe("C15, Keep a copy of the orders in another region", () => {
         "Orders table keeps no backups.",
       ],
     });
+    expect(failures("Replication set on the copy")).toEqual({
+      "invoices-copy": [
+        "Invoices and any copies of it are in one region.",
+        "Region of Invoices and any copies of it: eu-west-1.",
+      ],
+    });
   });
 
   it("names the replica regions in the walkthrough", () => {
@@ -117,6 +123,17 @@ describe("C15, Keep a copy of the orders in another region", () => {
     const context = { registry, challenge: c15, solution: second.solution };
     expect(stepChanges(registry, context, first.solution, second.solution).changes).toEqual([
       "On Orders table, Replica regions: eu-central-1",
+    ]);
+  });
+
+  it("names the bucket that the invoices replicate to", () => {
+    const [, second, third] = walkthrough.steps;
+    if (!second || !third) throw new Error("No steps");
+    const context = { registry, challenge: c15, solution: third.solution };
+    expect(stepChanges(registry, context, second.solution, third.solution).changes).toEqual([
+      "Invoices copy, an S3 bucket",
+      "On Invoices copy, Region: eu-central-1",
+      "On Invoices, Replicate to: Invoices copy",
     ]);
   });
 });
